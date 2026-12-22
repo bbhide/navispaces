@@ -28,7 +28,7 @@ database, so the sales desk goes back to the five sample leads.
 |---|---|---|
 | Map, filters, clusters, 3D towers | Working. MapLibre with OpenFreeMap tiles, so no API key is needed. Towers are blocks sized from tower and floor counts | Real footprints where available |
 | All-in cost | Working, standard Navi Mumbai rates in `lib/cost.ts` | Rates confirmed by an accountant, per-project charges from cost sheets |
-| Comparison | Working for any two projects | Same |
+| Comparison | Working for two to four projects | Same |
 | Phone sign-in | Working, but the code is shown on screen | SMS through a registered sender and template |
 | Consent | Two optional boxes, recorded with wording and time; editable; data can be deleted | Same |
 | Activity tracking and lead score | Working, including activity from before sign-in | Weights tuned on real bookings |
@@ -60,5 +60,5 @@ number in `lib/site.ts`, and get written permission for any developer images or 
 
 ## Deployment
 
-The live site is https://navispaces.reraready.site. [DEPLOYMENT.md](DEPLOYMENT.md) covers how it is set up, how to
+The live site is https://navispaces.com. [DEPLOYMENT.md](DEPLOYMENT.md) covers how it is set up, how to
 release a change, backups and troubleshooting. The server files are in `deploy/`.

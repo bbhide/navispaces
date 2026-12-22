@@ -399,14 +399,22 @@ body:has(.furnished) .tray { display: none; }
 /* Compare */
 .cmp { width: 100%; border-collapse: collapse; background: var(--surface); border: 2px solid var(--ink); }
 .cmp th, .cmp td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-.cmp th[scope="row"] { width: 24%; font-weight: 500; color: var(--slate); font-size: 0.9rem; }
-.cmp thead th { border-bottom: 2px solid var(--ink); background: var(--wash); width: 38%; }
+.cmp th[scope="row"] { width: 24%; font-weight: 500; color: var(--slate); font-size: 0.9rem; background: var(--surface); }
+.cmp thead th { border-bottom: 2px solid var(--ink); background: var(--wash); width: calc(76% / var(--count, 2)); }
+.cmp-corner { background: var(--wash); border-bottom: 2px solid var(--ink); }
 .cmp thead h2 { font-size: 1.5rem; }
+/* Three or four projects: narrower label column, smaller names, and a floor under each column so it scrolls sideways instead of crushing. */
+.cmp[data-count="3"], .cmp[data-count="4"] { min-width: calc(8rem + var(--count) * 11rem); }
+.cmp[data-count="3"] th[scope="row"], .cmp[data-count="4"] th[scope="row"] { width: 16%; }
+.cmp[data-count="3"] thead th, .cmp[data-count="4"] thead th { width: calc(84% / var(--count)); }
+.cmp[data-count="3"] thead h2 { font-size: 1.25rem; }
+.cmp[data-count="4"] thead h2 { font-size: 1.1rem; }
+.cmp[data-count="3"] .better, .cmp[data-count="4"] .better { display: table; margin: 0.2rem 0 0; }
 .cmp td { font-weight: 600; }
 .cmp td small { display: block; font-weight: 400; color: var(--slate); }
 .better { display: inline-block; margin-left: 0.4rem; font-size: 0.75rem; font-weight: 700; background: var(--board); border: 1.5px solid var(--ink); border-radius: 3px; padding: 0 0.35rem; vertical-align: 2px; }
 .cmp-wrap { overflow-x: auto; }
-.picker { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.75rem; align-items: end; margin: 1rem 0 1.5rem; }
+.picker { display: grid; grid-template-columns: repeat(var(--slots, 2), minmax(0, 1fr)) auto; gap: 0.75rem; align-items: end; margin: 1rem 0 1.5rem; }
 
 /* Node page */
 .node-head { display: grid; gap: 0.75rem; padding-bottom: 1.5rem; }
@@ -544,6 +552,10 @@ body:has(.furnished) .tray { display: none; }
   .rera svg { width: 96px; height: 96px; }
   .head { gap: 0.6rem; }
   .cmp th[scope="row"] { width: 28%; }
+  /* On a phone the row labels stay put while three or four projects scroll sideways. */
+  /* Separate borders, or the collapsed table border leaves a sliver beside the pinned labels. */
+  .cmp[data-count="3"], .cmp[data-count="4"] { min-width: calc(6.5rem + var(--count) * 9.5rem); border-collapse: separate; border-spacing: 0; }
+  .cmp[data-count="3"] th[scope="row"], .cmp[data-count="4"] th[scope="row"], .cmp[data-count="3"] .cmp-corner, .cmp[data-count="4"] .cmp-corner { position: sticky; left: 0; z-index: 1; width: 6.5rem; min-width: 6.5rem; padding-left: 0.6rem; padding-right: 0.5rem; font-size: 0.82rem; box-shadow: 1px 0 0 var(--line); }
 }
 @media (prefers-reduced-motion: reduce) {
   .lead.is-new { animation: none; }

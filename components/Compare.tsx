@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { compareHref, COUNT_WORD, listNames, MAX_COMPARE } from "@/lib/compare";
 
 interface Pick { slug: string; name: string }
 interface CompareValue {
@@ -38,7 +39,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
   const picks = useMemo<Pick[]>(() => {
     try {
       const saved = JSON.parse(raw);
-      return Array.isArray(saved) ? saved.slice(0, 2) : [];
+      return Array.isArray(saved) ? saved.slice(0, MAX_COMPARE) : [];
     } catch {
       return [];
     }
@@ -50,7 +51,7 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
   const has = useCallback((slug: string) => picks.some((p) => p.slug === slug), [picks]);
   const toggle = (p: Pick) => {
     if (has(p.slug)) save(picks.filter((x) => x.slug !== p.slug));
-    else save([...picks, p].slice(-2)); // a third pick replaces the oldest
+    else save([...picks, p].slice(-MAX_COMPARE)); // one pick too many replaces the oldest
   };
   return (
     <Ctx value={{ picks, has, toggle, clear: () => save([]) }}>
@@ -58,11 +59,11 @@ export function CompareProvider({ children }: { children: React.ReactNode }) {
       {picks.length > 0 && (
         <div className="tray" role="region" aria-label="Comparison">
           <span className="tray-names">
-            {picks.length === 1 ? `${picks[0].name} picked. Pick one more to compare.` : `${picks[0].name} and ${picks[1].name}`}
+            {picks.length === 1 ? `${picks[0].name} picked. Pick one more to compare.` : listNames(picks.map((p) => p.name))}
           </span>
           <button className="btn btn-quiet btn-small" onClick={() => save([])}>Clear</button>
-          {picks.length === 2 && (
-            <Link className="btn btn-small" href={`/compare?a=${picks[0].slug}&b=${picks[1].slug}`}>Compare these two</Link>
+          {picks.length > 1 && (
+            <Link className="btn btn-small" href={compareHref(picks.map((p) => p.slug))}>Compare these {COUNT_WORD[picks.length]}</Link>
           )}
         </div>
       )}
