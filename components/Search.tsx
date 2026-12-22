@@ -24,26 +24,78 @@ interface Props {
 export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
   const [f, setF] = useState<FilterState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
+  // Phones show either the map with a strip of cards, or the full list. Wider screens show both and ignore this.
+  const [view, setView] = useState<"map" | "list">("map");
   const shown = useMemo(() => applyFilters(cards, f), [cards, f]);
   const list = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const quiet = useRef(false);
+  const quietTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   function change(patch: Partial<FilterState>) {
     const next = { ...f, ...patch };
     setF(next);
     setSelected(null);
+    hush(600);
+    list.current?.scrollTo({ left: 0, top: 0 });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => track("search", null, { ...next }), 1200);
   }
-  useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(settle.current); clearTimeout(quietTimer.current); }, []);
+
+  /** Scrolling the strip from code must not count as the visitor swiping to a card. */
+  function hush(ms: number) {
+    quiet.current = true;
+    clearTimeout(quietTimer.current);
+    quietTimer.current = setTimeout(() => { quiet.current = false; }, ms);
+  }
+
+  /** Brings a project's card into view: down the list on wide screens, along the strip on phones. */
+  function reveal(slug: string, behavior: ScrollBehavior) {
+    hush(700);
+    list.current?.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior });
+  }
 
   function select(slug: string) {
     setSelected(slug);
-    list.current?.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    reveal(slug, "smooth");
+  }
+
+  /** A tap on a card. From the phone's list this also goes back to the map, where the effect below finds the card. */
+  function pick(slug: string) {
+    setSelected(slug);
+    if (view === "list") setView("map");
+    else reveal(slug, "smooth");
+  }
+
+  useEffect(() => {
+    if (view === "map" && selected) reveal(selected, "auto");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+
+  /** On phones the cards are a sideways strip: the card swiped to the middle becomes the selected project. */
+  function onStripScroll() {
+    const el = list.current;
+    if (!el || el.scrollWidth <= el.clientWidth + 8) return; // not a sideways strip
+    clearTimeout(settle.current);
+    settle.current = setTimeout(() => {
+      if (quiet.current) return;
+      const box = el.getBoundingClientRect();
+      const middle = box.left + box.width / 2;
+      let best: string | null = null;
+      let gap = Infinity;
+      el.querySelectorAll<HTMLElement>("[data-slug]").forEach((card) => {
+        const r = card.getBoundingClientRect();
+        const d = Math.abs(r.left + r.width / 2 - middle);
+        if (d < gap) { gap = d; best = card.dataset.slug ?? null; }
+      });
+      if (best) setSelected(best);
+    }, 140);
   }
 
   return (
-    <div className={embedded ? "search search-embedded" : "search"}>
+    <div className={embedded ? "search search-embedded" : "search"} data-view={view}>
       <div className="search-list">
         <div className="search-top">
           {embedded ? <h2 style={{ fontSize: "1.4rem", marginBottom: "0.75rem" }}>{heading}</h2> : <h1>{heading}</h1>}
@@ -56,21 +108,21 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
               </div>
             )}
             <label className="field">
-              Bedrooms
+              <span>Bedrooms</span>
               <select value={f.bhk} onChange={(e) => change({ bhk: Number(e.target.value) })}>
-                <option value={0}>Any</option><option value={1}>1 BHK</option><option value={2}>2 BHK</option><option value={3}>3 BHK</option>
+                <option value={0}>Any BHK</option><option value={1}>1 BHK</option><option value={2}>2 BHK</option><option value={3}>3 BHK</option>
               </select>
             </label>
             <label className="field">
-              Budget
+              <span>Budget</span>
               <select value={f.budget} onChange={(e) => change({ budget: Number(e.target.value) })}>
                 {BUDGETS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </label>
             <label className="field">
-              Possession
+              <span>Possession</span>
               <select value={f.status} onChange={(e) => change({ status: e.target.value })}>
-                <option value="any">Any</option><option value="ready">Ready to move</option>
+                <option value="any">Any stage</option><option value="ready">Ready to move</option>
                 <option value="under-construction">Under construction</option><option value="new-launch">New launch</option>
               </select>
             </label>
@@ -80,7 +132,7 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
           <span>{shown.length} {shown.length === 1 ? "project" : "projects"}</span>
           <span>{priceRange(shown)}</span>
         </p>
-        <div className="search-scroll" ref={list}>
+        <div className="search-scroll" ref={list} onScroll={onStripScroll}>
           {shown.length === 0 && (
             <div className="empty">
               <p>No project matches all of these.</p>
@@ -88,7 +140,7 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
             </div>
           )}
           {shown.map((c) => (
-            <article key={c.slug} className="card" data-slug={c.slug} aria-current={selected === c.slug} onClick={() => setSelected(c.slug)}>
+            <article key={c.slug} className="card" data-slug={c.slug} aria-current={selected === c.slug} onClick={() => pick(c.slug)}>
               <Elevation towers={c.towers} floors={c.floors} />
               <div>
                 <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
@@ -109,6 +161,11 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
       <div className="search-map">
         <MapView cards={shown} selected={selected} onSelect={select} />
       </div>
+      {(shown.length > 0 || view === "list") && (
+        <button className="btn btn-small view-toggle" onClick={() => setView(view === "map" ? "list" : "map")}>
+          {view === "map" ? `Show list (${shown.length})` : "Show map"}
+        </button>
+      )}
     </div>
   );
 }

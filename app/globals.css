@@ -79,6 +79,8 @@ button, input, select { font: inherit; color: inherit; }
 .head nav a:hover { color: #fff; background: #1f4034; }
 .head .btn { min-height: 36px; background: transparent; border-color: #5d7a6f; white-space: nowrap; }
 .head .btn:hover { background: #1f4034; }
+.notice-short { display: none; }
+.view-toggle { display: none; }
 .notice { max-width: none; margin: 0; background: var(--wash); border-bottom: 1px solid var(--line); padding: 0.4rem 1rem; font-size: 0.85rem; color: var(--slate); }
 
 .account { position: relative; }
@@ -324,11 +326,68 @@ button, input, select { font: inherit; color: inherit; }
   .login { border-radius: 10px; border-bottom: 2px solid var(--ink); }
 }
 @media (max-width: 860px) {
-  .search { grid-template-columns: 1fr; grid-template-rows: 44dvh auto; height: auto; }
-  .search-embedded { height: auto; }
-  .search-map { order: -1; height: 44dvh; }
-  .search-list { border-right: 0; }
-  .search-scroll { overflow: visible; }
+  /* Search on a phone: the map fills the screen under a slim filter bar. Projects are a strip of cards along the
+     bottom of the map, and a button swaps the map for the full list. */
+  :root { --notice-h: 30px; --strip-h: 118px; }
+  body:has(.tray) { --tray-h: 60px; }
+  .notice { height: var(--notice-h); padding: 0 1rem; line-height: calc(var(--notice-h) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notice-short { display: inline; }
+  .notice-full { display: none; }
+  .tray { height: 60px; flex-wrap: nowrap; padding: 0 0.75rem; }
+  .tray-names { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
+  .tray .btn { white-space: nowrap; }
+
+  .search {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr);
+    height: calc(100dvh - var(--head-h) - var(--notice-h) - var(--tray-h, 0px)); min-height: 400px;
+  }
+  /* Inside a page the search runs edge to edge, so its cards are as wide as on the home page. */
+  .search-embedded { height: min(78dvh, 640px); margin-inline: -1rem; border-inline: 0; border-radius: 0; }
+  .search-list { display: contents; }
+  .search-top { grid-row: 1; padding: 0.5rem 0.75rem 0.6rem; background: var(--surface); }
+  .search-top h1, .search-top h2 { font-size: 1.05rem !important; margin-bottom: 0.45rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .filters { gap: 0.4rem; }
+  .seg button { min-height: 38px; }
+  .filters .field span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .filters .field select { min-height: 38px; font-size: 1rem; padding: 0 0.3rem; }
+  .count { grid-row: 2; background: var(--surface); padding: 0.45rem 0.75rem; }
+  .search[data-view="map"] .count { display: none; }
+  .search-map { grid-row: 3; grid-column: 1; --map-inset-bottom: 126px; }
+  .search[data-view="list"] .search-map { visibility: hidden; }
+  .search-scroll { grid-row: 3; grid-column: 1; z-index: 4; }
+
+  .search[data-view="map"] .search-scroll {
+    align-self: end; height: var(--strip-h); display: flex; gap: 10px; padding: 0 12px 10px;
+    overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 12px;
+    overscroll-behavior-x: contain; scrollbar-width: none;
+  }
+  .search[data-view="map"] .search-scroll::-webkit-scrollbar { display: none; }
+  .search[data-view="map"] .card, .search[data-view="map"] .empty {
+    flex: 0 0 min(86%, 340px); scroll-snap-align: center; background: var(--surface);
+    border: 2px solid var(--ink); border-radius: 6px; box-shadow: 0 3px 10px rgba(16, 38, 31, 0.22);
+  }
+  .search[data-view="map"] .card { grid-template-columns: 50px minmax(0, 1fr); gap: 0.6rem; padding: 0.5rem 0.65rem; align-content: center; }
+  .search[data-view="map"] .card[aria-current="true"] { box-shadow: inset 5px 0 0 var(--board), 0 3px 10px rgba(16, 38, 31, 0.22); }
+  .search[data-view="map"] .card .elev { width: 50px; height: 50px; }
+  .search[data-view="map"] .card h3 { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search[data-view="map"] .card-price { margin-top: 0.1rem; font-size: 1rem; }
+  .search[data-view="map"] .card-facts { margin: 0.05rem 0 0.25rem; font-size: 0.8rem; }
+  .search[data-view="map"] .card-facts span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search[data-view="map"] .card-facts span:first-child { display: none; }
+  .search[data-view="map"] .card-actions { gap: 0.6rem; white-space: nowrap; }
+  .search[data-view="map"] .empty { flex-basis: 100%; padding: 0.6rem 0.75rem; }
+  .search[data-view="map"] .empty p { margin: 0 0 0.4rem; }
+  .search[data-view="map"] .empty .btn { min-height: 38px; font-size: 0.9rem; white-space: nowrap; padding: 0 0.7rem; }
+
+  .search[data-view="list"] .search-scroll { overflow-y: auto; background: var(--surface); padding-bottom: 72px; }
+
+  .view-toggle {
+    display: inline-flex; grid-row: 3; grid-column: 1; z-index: 6; align-self: end; justify-self: center;
+    margin-bottom: calc(var(--strip-h) + 6px); box-shadow: 0 3px 10px rgba(16, 38, 31, 0.3);
+  }
+  .search[data-view="list"] .view-toggle { margin-bottom: 14px; }
+  .search-map .map-note { bottom: auto; top: 56px; max-width: 62%; font-size: 0.75rem; padding: 0.2rem 0.45rem; }
+  .search-map .maplibregl-ctrl-bottom-right, .search-map .maplibregl-ctrl-bottom-left { bottom: var(--strip-h); }
   .hero, .calc, .where, .two, .conn { grid-template-columns: 1fr; gap: 1.25rem; }
   .conn-table th, .conn-table td { padding: 0.5rem 0.5rem; font-size: 0.9rem; }
   .hero-art { height: 220px; order: -1; }

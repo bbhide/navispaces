@@ -109,6 +109,25 @@ export function MapView({ cards, selected, onSelect }: Props) {
     };
   }, []);
 
+  // On phones a strip of cards covers the bottom of the map. The stylesheet says how much, so the map centres above it.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const apply = () => {
+      const bottom = parseFloat(getComputedStyle(el.current!).getPropertyValue("--map-inset-bottom")) || 0;
+      if (map.getPadding().bottom !== bottom) map.setPadding({ top: 0, left: 0, right: 0, bottom });
+      // Start with the map credits folded behind their "i" button on phones, where they would cover the list button.
+      if (bottom > 0) {
+        const credits = el.current!.querySelector(".maplibregl-ctrl-attrib");
+        credits?.classList.remove("maplibregl-compact-show");
+        credits?.removeAttribute("open");
+      }
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    return () => window.removeEventListener("resize", apply);
+  }, [ready]);
+
   // New filter result: redraw pins and towers, and frame them.
   useEffect(() => {
     const map = mapRef.current;
@@ -156,7 +175,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
 
 const TILT = { pitch: 60, bearing: -24 };
 /** Towers are too small to see when zoomed out further than this. */
-const TOWER_ZOOM = 13.6;
+const TOWER_ZOOM = 12.8;
 
 /**
  * Frames the projects. Flat shows all of them. In 3D, projects spread across several areas would leave the towers too

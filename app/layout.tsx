@@ -26,8 +26,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <CompareProvider>
             <Header name={SITE.name} />
             <p className="notice">
-              Prototype with sample data. Project names, prices and registration numbers are invented. Stations, schools and
-              hospitals are real.
+              <span className="notice-short">Prototype. Projects and prices are sample data.</span>
+              <span className="notice-full">
+                Prototype with sample data. Project names, prices and registration numbers are invented. Stations, schools
+                and hospitals are real.
+              </span>
             </p>
             {children}
           </CompareProvider>
