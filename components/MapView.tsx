@@ -13,11 +13,14 @@ interface Props {
   onSelect: (slug: string) => void;
 }
 
+/** Stands for "no asking price" in the map's data, where the smallest price of a cluster is worked out. */
+const NO_PRICE = 1e12;
+
 const pins = (cards: Card[]): GeoJSON.FeatureCollection => ({
   type: "FeatureCollection",
   features: cards.map((c) => ({
     type: "Feature",
-    properties: { slug: c.slug, name: c.name, priceMin: c.priceMin },
+    properties: { slug: c.slug, name: c.name, priceMin: c.priceMin ?? NO_PRICE },
     geometry: { type: "Point", coordinates: [c.lon, c.lat] },
   })),
 });
@@ -62,7 +65,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
             if (!map || !map.isSourceLoaded("projects")) return;
             const seen = new Set<string>();
             for (const f of map.querySourceFeatures("projects")) {
-              const p = f.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; minPrice?: number; slug?: string; priceMin?: number };
+              const p = f.properties as { cluster?: boolean; cluster_id?: number; point_count?: number; minPrice?: number; slug?: string; name?: string; priceMin?: number };
               const id = p.cluster ? `c${p.cluster_id}` : p.slug!;
               if (seen.has(id)) continue;
               seen.add(id);
@@ -72,15 +75,16 @@ export function MapView({ cards, selected, onSelect }: Props) {
               b.type = "button";
               if (p.cluster) {
                 b.className = "pin pin-cluster";
-                b.innerHTML = `${p.point_count} projects<small>from ${price(p.minPrice!)}</small>`;
+                b.innerHTML = `${p.point_count} projects${p.minPrice! < NO_PRICE ? `<small>from ${price(p.minPrice!)}</small>` : ""}`;
                 b.onclick = async () => {
                   const zoom = await (map!.getSource("projects") as GeoJSONSource).getClusterExpansionZoom(p.cluster_id!);
                   map!.easeTo({ center: coords, zoom: zoom + 0.4 });
                 };
               } else {
                 b.className = "pin";
-                b.textContent = price(p.priceMin!);
-                b.setAttribute("aria-label", `${p.slug!.replace(/-/g, " ")}, from ${price(p.priceMin!)}`);
+                const priced = p.priceMin! < NO_PRICE;
+                b.textContent = priced ? price(p.priceMin!) : p.name!;
+                b.setAttribute("aria-label", priced ? `${p.name}, from ${price(p.priceMin!)}` : `${p.name}, no asking price`);
                 b.dataset.slug = p.slug;
                 b.onclick = () => state.current.onSelect(p.slug!);
               }

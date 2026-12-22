@@ -5,7 +5,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./Auth";
 
-export function Header({ name }: { name: string }) {
+/** The areas in the menu. The layout may pass others; there is no room for every node here. */
+const AREAS = [{ slug: "panvel", name: "Panvel" }, { slug: "kharghar", name: "Kharghar" }, { slug: "ulwe", name: "Ulwe" }];
+
+export function Header({ name, areas = AREAS }: { name: string; areas?: { slug: string; name: string }[] }) {
   return (
     <header className="head">
       <Link href="/" className="wordmark">
@@ -13,9 +16,7 @@ export function Header({ name }: { name: string }) {
       </Link>
       <nav aria-label="Main">
         <Link href="/">Map</Link>
-        <Link href="/navi-mumbai/panvel">Panvel</Link>
-        <Link href="/navi-mumbai/kharghar">Kharghar</Link>
-        <Link href="/navi-mumbai/ulwe">Ulwe</Link>
+        {areas.map((a) => <Link key={a.slug} href={`/navi-mumbai/${a.slug}`}>{a.name}</Link>)}
         <Link href="/compare">Compare</Link>
       </nav>
       <Account />

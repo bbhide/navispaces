@@ -5,21 +5,27 @@ Live site: https://navispaces.com
 https://www.navispaces.com and the address it was first tested on, https://navispaces.reraready.site, forward to it
 page for page. That is set in `deploy/nginx.conf`.
 
-This repo is public, so the server address and the sales desk key are left out on purpose. Commands below use
-`SERVER` for the server's IP address, which is on the instance page in the Lightsail console.
+This repo is public, so the server address and every secret are left out on purpose. Commands below use `SERVER` for
+the server's IP address, which is on the instance page in the Lightsail console.
+
+**Not yet run on a server:** the releases layout, rollback, TLS, backups, the Cloudflare script, staging and the
+recovery procedure below were written and checked on a laptop only. Try each on staging first and fix this file.
 
 ## How it fits together
 
-    Visitor --https--> Cloudflare --http, port 80--> nginx --> Next.js on 127.0.0.1:3000 --> database files on disk
+    Visitor --https--> Cloudflare --> nginx --> Next.js on 127.0.0.1:3000 --> database
 
 | Part | Where | Notes |
 |---|---|---|
-| DNS and HTTPS | Cloudflare, domain `navispaces.com` | A records for the bare domain and `www`, proxied. The older `navispaces` record on `reraready.site` is kept |
-| Server | AWS Lightsail, Ubuntu 24.04, 2 GB memory plus 2 GB swap | Only ports 22 and 80 need to be open |
-| Web server | nginx, `/etc/nginx/sites-available/navispaces` | Copy of `deploy/nginx.conf`. Also limits request rates |
-| App | `/srv/navispaces`, systemd service `navispaces` | Copy of `deploy/navispaces.service`. Starts on boot, restarts on failure |
-| Settings | `/etc/navispaces.env` | Holds `DESK_KEY`. Readable by root only, never committed |
-| Leads database | `/var/lib/navispaces` | The only copy. See Backups |
+| DNS, HTTPS, cache | Cloudflare, domain `navispaces.com` | A records for the bare domain and `www`, proxied |
+| Server | AWS Lightsail, Ubuntu 24.04, 2 GB memory plus 2 GB swap | |
+| Web server | nginx, `/etc/nginx/sites-available/navispaces` | Built by `update.sh` from `deploy/nginx*.conf`. Also limits request rates |
+| Code | `/srv/navispaces`, a clone of this repo | The scripts run from here |
+| Releases | `/srv/navispaces/releases/<commit>`, `current` links to the live one | The last five are kept |
+| App | systemd service `navispaces` | `deploy/navispaces.service`. Starts on boot, restarts on failure |
+| Scheduled jobs | `navispaces-backup.timer`, `navispaces-escalate.timer` | Nightly backup; callback escalation every five minutes |
+| Settings | `/etc/navispaces.env` and two more, below | Readable by root only, never committed |
+| Database | `/var/lib/navispaces` (PGlite), or Postgres when `DATABASE_URL` is set | |
 
 The map uses OpenStreetMap data served by OpenFreeMap. It needs no API key and no Google Maps account.
 
@@ -33,33 +39,80 @@ Every change goes laptop, GitHub, server, in that order. Nothing is copied to th
    git add -A && git commit -m "What changed" && git push
    ```
 
-2. Pull and deploy on the server:
+2. Wait for the GitHub Actions run to go green, then on the server:
 
    ```bash
    ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
    ```
 
-The script pulls `main`, installs packages, builds, restarts the app and checks that it answers. It also installs
-`deploy/nginx.conf` and `deploy/navispaces.service` if they changed. It ends with `deployed` and the commit that is now
-live.
+3. From the laptop, run the checks in "Check a release".
 
-It stops without deploying if files were edited on the server. If the new nginx config is not valid, it puts the old
-one back.
+What `update.sh` does, in order:
 
-The build replaces files the running app uses, so the site can be unreliable until it finishes, usually under a
-minute. If the build fails, fix it and deploy again promptly.
+1. Stops if files were edited on the server, then pulls `main`.
+2. Refuses a commit whose GitHub Actions run is failing, unfinished or missing. If it cannot ask GitHub (no `gh` and
+   no `GITHUB_TOKEN`), it warns and carries on. `SKIP_CI_CHECK=1` overrides it in an emergency.
+3. Builds in `releases/<commit>`. The running site is not touched. A failed build leaves nothing behind.
+4. With `DATABASE_URL` set, runs `npm run db:migrate` before the build and the switch.
+5. Points `current` at the new release, restarts, and asks `/api/health` for the new commit. If that fails, it puts
+   the previous release back by itself.
+6. Clears the Cloudflare cache, installs nginx config and timers if they changed, and removes old releases.
 
-The only thing kept outside the repo is `/etc/navispaces.env`, because it holds the desk key.
+The restart takes a few seconds, during which nginx answers 502.
+
+After changing `/etc/navispaces.env`, run `sudo systemctl restart navispaces`. After changing a `NEXT_PUBLIC_*`
+value, `SITE_URL` or `DATABASE_URL`, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
+time.
+
+**Migrations are forward only and are not undone by a rollback.** A migration must leave the previous release
+working: add first, remove in a later release.
+
+### The first release with this layout
+
+The server as it is today builds and runs inside `/srv/navispaces`. The next ordinary `update.sh` moves it: the old
+script pulls, hands over to the new one, which builds under `releases/` while the old build keeps serving, then
+changes the service to run from `current`. If the new release does not pass the health check, the old service file is
+put back and the old build serves again. The old `.next` and `node_modules` are removed on the release after that.
+
+The same release changes what the app needs, so do these **before** it, in this order:
+
+1. Take a backup by hand and copy it off the server (the database changes are not undone by the fallback):
+
+   ```bash
+   sudo systemctl stop navispaces; sudo tar -czf ~/navispaces-$(date +%F).tar.gz -C /var/lib navispaces; sudo systemctl start navispaces
+   ```
+
+2. Add to `/etc/navispaces.env`: `OTP_KEY` (`openssl rand -hex 32`), `JOB_KEY` (`openssl rand -hex 16`), and either
+   the `MSG91_*` settings with `SMS_SENDER=msg91`, or, only while the site is a demo, `ALLOW_SCREEN_OTP=1`. Without
+   one of these, nobody can sign in.
+3. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
+   closed to everyone.
+4. Release, then add the first admin ("Staff").
 
 ### Undo a release
 
-Revert the commit and push, then deploy as above:
+On the server, in seconds, with no build:
+
+```bash
+/srv/navispaces/deploy/rollback.sh            # the release that was live before
+/srv/navispaces/deploy/rollback.sh --list     # what is kept
+/srv/navispaces/deploy/rollback.sh <commit>   # a particular one
+```
+
+Then revert on the laptop and push, or the next `update.sh` brings the bad commit back:
 
 ```bash
 git revert --no-edit HEAD && git push
 ```
 
 ## Check a release
+
+```bash
+scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)"
+```
+
+It checks status codes, the http redirect, headers, `robots.txt`, `/api/health` and that lead data is closed. Then by
+hand:
 
 1. Open the site and confirm the map shows price pins.
 2. Open a project page and confirm its small map loads.
@@ -68,17 +121,119 @@ git revert --no-edit HEAD && git push
 Check the production build, not only `npm run dev`. The two load stylesheets in a different order, which once hid
 the map on the live site while it worked in development.
 
+`/api/health` answers 200 with the release commit, the database kind and the age of the last backup, after a real
+query. It answers 503 when the query fails. A late backup is reported (`"stale":true`) but does not change the status.
+
+## Environment variables
+
+`/etc/navispaces.env`, read by the app and its jobs. Mode 600, owner root.
+
+| Name | What it is |
+|---|---|
+| `DATABASE_URL` | Postgres address. Unset means PGlite in `DATA_DIR` |
+| `DATA_DIR` | Set in the service file to `/var/lib/navispaces` |
+| `OTP_KEY` | Key for hashing sign-in codes. Required in production |
+| `SMS_SENDER` | `msg91` for real SMS, `screen` to show the code on the page (default) |
+| `ALLOW_SCREEN_OTP` | `1` allows `screen` in production. Demo only; anyone can sign in as any number |
+| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | `MSG91_*`: the SMS provider's key and DLT template |
+| `SMS_DAILY_CAP` | Ceiling on messages a day. Default 500 |
+| `TURNSTILE_SECRET` | Cloudflare Turnstile. Set together with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither |
+| `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) |
+| `CF_ACCESS_AUD` | Audience tag of the Access application |
+| `NOTIFY_SENDER`, `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | Callback alerts to sales. Nothing is sent until the last three are set |
+| `JOB_KEY` | Lets the escalation timer call the app. The timer stays off without it |
+| `R2_*` | Object storage for media. Names to be added with the admin upload work |
+
+`/etc/navispaces-deploy.env`, read by `update.sh` and `rollback.sh`. All optional. Mode 600, root.
+
+| Name | What it is |
+|---|---|
+| `SITE_URL` | Default `https://navispaces.com`. Analytics load only for that value |
+| `DOMAIN` | Host name put into the nginx config. Default `navispaces.com` |
+| `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) |
+| `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions |
+| `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | For clearing the cache after a release. A token with Cache Purge only. Needs the `cf` CLI on the server |
+| `NEXT_PUBLIC_*` | Public values compiled into pages, such as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` |
+
+`/etc/navispaces-backup.env` is described under "Backups".
+
 ## Cloudflare settings
 
-| Setting | Value | Why |
-|---|---|---|
-| DNS, `navispaces.com` and `www` A records | Server IP, proxied | Same for the older `navispaces` record on `reraready.site` |
-| SSL/TLS mode | Flexible, on each domain | The server listens on port 80 only. Full or Full (strict) gives error 522. A domain new to Cloudflare may start on Full, so set this on `navispaces.com` too |
-| Always Use HTTPS | On | Sign-in cookies are only sent over https, so sign-in fails on the http address |
+`deploy/cloudflare.sh` holds these as `cf` commands. Run it from a signed-in machine. **It has not been run against
+the account**, and some command names in it are unconfirmed: it says which. Try `DRY_RUN=1` first.
 
-With Flexible, traffic between Cloudflare and the server is not encrypted, and that includes phone numbers and the
-desk key. Before collecting real leads, add a Cloudflare origin certificate to nginx, open port 443 and switch to
-Full (strict).
+| Setting | Value | Command |
+|---|---|---|
+| DNS, `navispaces.com` and `www` | A records, server IP, proxied | dashboard |
+| Always Use HTTPS | On | `cloudflare.sh https` |
+| Authenticated Origin Pulls | On | `cloudflare.sh aop` |
+| SSL/TLS mode | Full (strict), after the certificate is installed | `cloudflare.sh ssl-strict` |
+| Cache rule | Catalogue pages for 10 minutes; `/api`, `/desk`, `/admin` never | `cloudflare.sh cache-rule` |
+| Clear the cache | After each release | `cloudflare.sh purge` |
+
+Add the cache rule only after `CLOUDFLARE_API_TOKEN` is on the server, so releases clear it. A page that starts to
+differ by visitor must be taken out of the rule.
+
+Always Use HTTPS was recorded as On but `http://navispaces.com` answered 200 on 22 December. After running the
+command, confirm `curl -I http://navispaces.com` gives 301. If it does not, look for a Page Rule or Configuration Rule
+that turns it off, and check the DNS record is proxied.
+
+### Move to https all the way
+
+Until this is done, traffic from Cloudflare to the server is plain http, including phone numbers. Keep this order;
+another order gives errors or a redirect loop.
+
+1. `cloudflare.sh https` and `cloudflare.sh aop`. Both are harmless with the server as it is.
+2. In Cloudflare, SSL/TLS, Origin Server, create an origin certificate for `navispaces.com` and `*.navispaces.com`.
+   Download the Authenticated Origin Pulls CA file from Cloudflare's documentation page for it. On the server:
+
+   ```bash
+   sudo install -d -m 755 /etc/ssl/navispaces
+   sudo nano /etc/ssl/navispaces/origin.pem                     # the certificate
+   sudo nano /etc/ssl/navispaces/origin.key                     # its private key
+   sudo nano /etc/ssl/navispaces/cloudflare-origin-pull-ca.pem  # Cloudflare's CA
+   sudo chmod 600 /etc/ssl/navispaces/origin.key
+   ```
+
+3. Open port 443 in the Lightsail firewall, then run `update.sh`. It adds the 443 server; port 80 keeps working.
+4. `cloudflare.sh ssl-strict`, then run `check-release.sh`. If the site errors, set the mode back to Flexible in the
+   dashboard and read `sudo tail /var/log/nginx/error.log`.
+5. Add `HTTPS_ONLY=1` to `/etc/navispaces-deploy.env` and run `update.sh`. Port 80 now only redirects, and other host
+   names get no answer on either port.
+6. Limit the Lightsail firewall to Cloudflare. In the instance's Networking tab, restrict HTTPS (443) to the ranges
+   at https://www.cloudflare.com/ips/, for IPv4 and IPv6, and delete the port 80 rule. Leave SSH.
+7. `navispaces.reraready.site` is in another zone, which this certificate does not cover. Before closing port 80, add
+   a redirect rule to `https://navispaces.com` in the `reraready.site` zone so the old address keeps working.
+8. HSTS starts at one day (`deploy/nginx-tls.conf`). After a week without trouble, change `max-age` to `31536000`,
+   commit and release.
+
+The shared origin-pull certificate proves a request came through Cloudflare, not through our zone. The firewall and
+the certificate together are what keep people from going around Cloudflare.
+
+## Cloudflare Access
+
+Protects the staff pages; the app also checks Cloudflare's signed header and matches the email to the staff list.
+In Zero Trust, add one self-hosted application covering `navispaces.com/desk`, `/api/desk`, `/admin` and `/api/admin`,
+with a policy that allows the named staff emails. Put its audience tag in `CF_ACCESS_AUD`.
+
+## Staff
+
+Staff are added with `scripts/staff.mjs` (`add`, `off`, `list`). On the server with PGlite (only one process can open the
+database, so the app is stopped):
+
+```bash
+cd /srv/navispaces/current
+sudo systemctl stop navispaces
+sudo -u navispaces DATA_DIR=/var/lib/navispaces node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
+sudo systemctl start navispaces
+```
+
+With Postgres the app can stay up:
+
+```bash
+cd /srv/navispaces/current
+DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
+```
 
 ## Analytics
 
@@ -95,26 +250,87 @@ They never load on `/desk` or `/admin`, because those pages show buyers' phone n
 Never send a phone number in an event. To count call back requests as conversions, mark `generate_lead` as a key
 event in the Analytics property.
 
-## Sales desk key
-
-`/desk` asks for this key. To see it, on the server:
-
-```bash
-sudo cat /etc/navispaces.env
-```
-
-To change it, edit that file and run `sudo systemctl restart navispaces`.
-
 ## Backups
 
-Nothing is backed up automatically. The database must be stopped while it is copied, which takes the site down for a
-few seconds. On the server:
+`scripts/backup.sh` runs nightly at 02:00 India time: it dumps the database, encrypts it to a public key, copies it to
+S3-compatible object storage, checks the stored size, records the time for `/api/health`, and deletes copies older
+than 35 days. With `DATABASE_URL` it uses `pg_dump`. With PGlite it stops the app for the few seconds the copy takes,
+because the files belong to the one running process.
+
+A nightly copy can lose up to a day of leads. The five-minute target needs managed Postgres with point-in-time
+restore; this backup is then the second copy.
+
+### Turn it on
+
+1. On a laptop, never on the server, make a key pair: `age-keygen -o navispaces-backup.key` (or a gpg key). Keep the
+   private key in the team's password manager and a second safe place. Without it the backups cannot be read.
+2. Create a private bucket and an access key limited to it. A 35 day lifecycle rule on the bucket is a good second
+   guard.
+3. On the server:
+
+   ```bash
+   sudo apt-get install -y age postgresql-client   # or gnupg, already installed
+   sudo snap install aws-cli --classic
+   sudo install -m 600 /dev/null /etc/navispaces-backup.env
+   sudo nano /etc/navispaces-backup.env
+   ```
+
+   ```
+   BACKUP_S3_BUCKET=
+   BACKUP_S3_ENDPOINT=          # R2 or other S3-compatible store; leave the line out for AWS S3
+   AWS_ACCESS_KEY_ID=
+   AWS_SECRET_ACCESS_KEY=
+   AWS_DEFAULT_REGION=auto      # the bucket's region on AWS
+   BACKUP_AGE_RECIPIENT=        # or BACKUP_GPG_KEY_FILE=/etc/navispaces-backup.pub.asc
+   ```
+
+4. Run `update.sh` (it enables the timer), then run one now and read the result:
+
+   ```bash
+   sudo systemctl start navispaces-backup && sudo journalctl -u navispaces-backup -n 20 --no-pager
+   ```
+
+`pg_dump` must be the same major version as the database server or newer.
+
+### Restore
+
+Download the file to a safe machine, then decrypt it with the private key:
 
 ```bash
-sudo systemctl stop navispaces; sudo tar -czf ~/navispaces-$(date +%F).tar.gz -C /var/lib navispaces; sudo systemctl start navispaces
+age -d -i navispaces-backup.key -o backup STAMP.pgdump.age      # or: gpg -d -o backup STAMP.pgdump.gpg
 ```
 
-Then copy the file off the server. It contains phone numbers, so store it somewhere private.
+Postgres, into an empty database: `pg_restore --no-owner --dbname "$NEW_DATABASE_URL" backup`
+
+PGlite: copy the decrypted `.tar.gz` to the server, then
+
+```bash
+sudo systemctl stop navispaces
+sudo mv /var/lib/navispaces /var/lib/navispaces.old
+sudo tar -xzf backup.tar.gz -C /var/lib
+sudo chown -R navispaces:navispaces /var/lib/navispaces
+sudo systemctl start navispaces
+```
+
+Delete the decrypted copy afterwards. It contains phone numbers. Before reopening the site after a restore, apply any
+"delete my data" requests made since the backup was taken.
+
+## Staging
+
+A second small instance at `staging.navispaces.com`, where changes are tried and the client reviews them.
+
+1. New Lightsail instance, set up as under "Set up a new server", with its own database (its own PGlite folder, or a
+   separate Postgres database and user). Never copy live leads into it.
+2. Its own secrets: new `OTP_KEY`, `JOB_KEY`, and `ALLOW_SCREEN_OTP=1` unless testing real SMS.
+3. In `/etc/navispaces-deploy.env`: `SITE_URL=https://staging.navispaces.com` and `DOMAIN=staging.navispaces.com`.
+   Leave `CLOUDFLARE_API_TOKEN` out: a purge would clear the live site's cache.
+4. Proxied A record `staging` to its address. The same origin certificate (`*.navispaces.com`) works.
+5. Cloudflare Access application over the whole of `staging.navispaces.com`, allowing staff and the client's
+   emails. It needs its own application and therefore its own `CF_ACCESS_AUD`. For scripted checks, add a service
+   token and set `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` when running `check-release.sh`.
+
+It releases with the same `update.sh`. SSL mode applies to the whole zone, so staging needs its certificate before
+`ssl-strict`.
 
 ## Set up a new server
 
@@ -132,17 +348,17 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    sudo install -d -m 755 /etc/apt/keyrings
    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-   sudo apt-get update && sudo apt-get install -y nodejs nginx
+   sudo apt-get update && sudo apt-get install -y nodejs nginx rsync
    ```
 
-3. Get the code, create the app's user and generate a desk key.
+3. Get the code and create the app's user and settings file.
 
    ```bash
    sudo install -d -o ubuntu -g ubuntu /srv/navispaces
    git clone https://github.com/bbhide/navispaces.git /srv/navispaces
    sudo useradd --system --home /var/lib/navispaces --shell /usr/sbin/nologin navispaces
-   printf "DESK_KEY=%s\n" "$(openssl rand -hex 16)" | sudo tee /etc/navispaces.env >/dev/null
-   sudo chmod 600 /etc/navispaces.env
+   sudo install -m 600 /dev/null /etc/navispaces.env
+   sudo nano /etc/navispaces.env     # see "Environment variables"
    ```
 
 4. Tell nginx which addresses belong to Cloudflare, so rate limits apply per visitor. Repeat this if Cloudflare
@@ -152,32 +368,120 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    { for r in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do echo "set_real_ip_from $r;"; done; echo "real_ip_header CF-Connecting-IP;"; } | sudo tee /etc/nginx/conf.d/cloudflare-realip.conf
    ```
 
-5. Install the service and the site, then build and start.
+5. Put the certificate files in place (see "Move to https all the way", step 2), link the nginx site, and deploy.
+   `update.sh` installs the service, the site and the timers.
 
    ```bash
-   sudo install -m 644 /srv/navispaces/deploy/navispaces.service /etc/systemd/system/navispaces.service
-   sudo install -m 644 /srv/navispaces/deploy/nginx.conf /etc/nginx/sites-available/navispaces
+   sudo touch /etc/nginx/sites-available/navispaces
    sudo ln -sf ../sites-available/navispaces /etc/nginx/sites-enabled/navispaces
-   sudo nginx -t && sudo systemctl reload nginx
-   sudo systemctl daemon-reload && sudo systemctl enable navispaces
+   sudo systemctl daemon-reload
    /srv/navispaces/deploy/update.sh
+   sudo systemctl enable navispaces
    ```
 
-6. Open port 80 in the Lightsail firewall, then point the Cloudflare A record at the server.
+6. Open ports 443 (and 80, until `HTTPS_ONLY=1`) in the Lightsail firewall, then point the Cloudflare A record at the
+   server.
 
-To move existing leads, stop the app on both servers and unpack a backup into `/var/lib` on the new one, then run
-`sudo chown -R navispaces:navispaces /var/lib/navispaces`.
+To move existing leads, restore a backup (above).
+
+## Recovery rehearsal
+
+Targets: **no more than five minutes of leads lost, and back within one hour.** Rehearse before go-live, then at
+least monthly; the go-live list wants one within the last 30 days. Use a new instance and leave the live one alone.
+
+1. Note the start time. Create the instance and follow "Set up a new server", from this file only.
+2. Settings from the password manager, not from the old server. Do not copy `JOB_KEY`, the email settings or
+   `MSG91_*` to a rehearsal: it must not message real people.
+3. Database: with managed Postgres, restore to a new database at a chosen time (point-in-time restore in the
+   provider's console) and point `DATABASE_URL` at it. With PGlite, restore the latest nightly backup.
+4. Run `check-release.sh` against it (before DNS moves: `curl --resolve`, or a test host name).
+5. Compare the newest lead and event times with the chosen restore time. The gap is the data lost.
+6. In a real recovery, point the A record at the new server. In a rehearsal, destroy the instance and the restored
+   database; they hold real phone numbers.
+
+| Date | Who | Minutes to back up and running | Minutes of data lost | What was wrong with these steps |
+|---|---|---|---|---|
+| | | | | |
+
+With PGlite and nightly copies the data target **cannot** be met (up to 24 hours lost). Record it as failed until
+Postgres with point-in-time restore is in place.
+
+## Runbook
+
+| Role | Name | Phone |
+|---|---|---|
+| On call | [to be named] | [ ] |
+| Backup for on call | [to be named] | [ ] |
+| Data owner, decides on a breach | [to be named] | [ ] |
+| Lawyer | [to be named] | [ ] |
+
+### Alerts
+
+An outside monitor checks `https://navispaces.com/api/health` every minute and alerts on anything but 200, and on the
+text `"stale":true`. It has to be set up in that service. The error rate, SMS and disk alerts below still need a tool
+to raise them.
+
+| Alert | What to do |
+|---|---|
+| Health check failing | Open the site. `sudo systemctl status navispaces nginx`, then `sudo journalctl -u navispaces -n 100`. 503 means the database: check the provider, disk space and `DATABASE_URL`. If it began with a release, `rollback.sh` |
+| Error rate high | Read the logs for the first error. If it began with a release, `rollback.sh` |
+| SMS failures | Check the MSG91 balance, template status and service page. The log shows the HTTP status |
+| SMS spend above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, turn on Turnstile, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
+| Disk above 80% | `df -h`, then `sudo du -sh /srv/navispaces/releases/* /var/lib/navispaces /var/log`. Remove releases that are not live; `sudo journalctl --vacuum-time=14d` |
+| Last backup older than 26 hours | `systemctl list-timers navispaces-backup.timer`, `sudo journalctl -u navispaces-backup -n 50`, fix, then `sudo systemctl start navispaces-backup`. Confirm the app is running |
+
+### Rotate a secret
+
+After editing a settings file, `sudo systemctl restart navispaces`. Rotate at once when someone with access leaves.
+
+| Secret | How |
+|---|---|
+| `DATABASE_URL` | New password or second database user at the provider, update the file, restart, remove the old one |
+| `OTP_KEY` | Replace and restart. Codes already sent stop working; buyers ask again. Anything else hashed with it is reset too |
+| `JOB_KEY` | Replace and restart |
+| `MSG91_AUTH_KEY` | New key in MSG91, replace, restart, delete the old key |
+| `TURNSTILE_SECRET` | Rotate in Cloudflare Turnstile, replace, restart |
+| `EMAIL_API_KEY` | New key at the email provider, replace, restart, delete the old |
+| `CF_ACCESS_AUD` | Not a secret. Changes only if the Access application is recreated |
+| `R2_*` | New R2 token, replace, restart, delete the old |
+| Backup storage key | New key limited to the bucket, replace in the backup file, run a backup, delete the old |
+| Backup encryption key | New pair, replace the public key, run a backup. Keep the old private key for 35 days |
+| `GITHUB_TOKEN`, `CLOUDFLARE_API_TOKEN` | Create new, replace in the deploy file, revoke the old |
+| Origin certificate | Create a new one in Cloudflare, replace the two files, `sudo nginx -t && sudo systemctl reload nginx`, revoke the old |
+| SSH key | Replace in `~ubuntu/.ssh/authorized_keys` and in Lightsail |
+
+### Remove a staff member
+
+1. `staff.mjs off EMAIL` (see "Staff"). Their history stays.
+2. Remove the email from the Cloudflare Access policy, and revoke their sessions in Zero Trust.
+3. Remove their access to Cloudflare, GitHub, AWS, MSG91, the email provider and the password manager.
+4. Rotate any secret they could read. Reassign their open leads.
+
+### Suspected breach of personal data
+
+1. Tell the data owner, [name], at once. Start a written log with times.
+2. Contain it: remove the access used, rotate secrets, block at Cloudflare, or stop the app
+   (`sudo systemctl stop navispaces`).
+3. Keep evidence before changing more: copy the logs (`journalctl`, nginx, Cloudflare), take a server snapshot and a
+   database backup.
+4. Work out what was read or changed, whose, and over what period.
+5. [Lawyer] confirms who must be told (authorities and the people affected), by when, and in what words. Deadlines
+   can be a few hours, so call them in the first hour.
+6. [Name] sends the notices. Afterwards, write what happened and what changes.
 
 ## Troubleshooting
 
 | What you see | Likely cause | What to do |
 |---|---|---|
-| Error 522 on https only | Cloudflare is not in Flexible mode, so it is trying port 443 | Set SSL/TLS mode to Flexible |
-| Error 522 on http too | Port 80 closed, or nginx or the server is down | Check the Lightsail firewall, then `systemctl status nginx` |
-| Error 502 | The app is not running | `sudo systemctl status navispaces`, then the logs below |
+| Error 521 or 522 | Port closed, or nginx or the server is down | Check the Lightsail firewall, then `systemctl status nginx` |
+| Error 525 or 526 | The certificate is missing, wrong or expired in Full (strict) | Check the files in `/etc/ssl/navispaces`, `sudo nginx -t` |
+| "400 No required SSL certificate" | Authenticated Origin Pulls is off in Cloudflare | `cloudflare.sh aop` |
+| Too many redirects | `HTTPS_ONLY=1` while SSL mode is Flexible | Set Full (strict), or remove `HTTPS_ONLY` and run `update.sh` |
+| Error 502 | The app is not running or is restarting | `sudo systemctl status navispaces`, then the logs below |
+| A page looks old or unstyled after a release | Cloudflare still holds the old page | `cloudflare.sh purge` |
 | Sign-in does not stick | The page was opened over http | Turn on Always Use HTTPS |
 | 429 on sign-in | More than about 10 code requests a minute from one address | Wait a minute |
-| `DNS_PROBE_FINISHED_NXDOMAIN` on some networks | The domain recently moved nameservers and that internet provider still holds the old answer | It clears by itself, usually within hours. Until then, set the device's DNS to `1.1.1.1` or `8.8.8.8`. Restarting the router may not help, because the old answer can be held by the provider |
+| `DNS_PROBE_FINISHED_NXDOMAIN` on some networks | The domain recently moved nameservers and that internet provider still holds the old answer | It clears by itself, usually within hours. Until then, set the device's DNS to `1.1.1.1` or `8.8.8.8` |
 | "Failed with result 'exit-code'" at each restart | Normal. Next.js exits with code 143 when systemd stops it | Nothing |
 
 App logs, on the server:

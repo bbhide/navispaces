@@ -1,16 +1,7 @@
-import connectivityJson from "@/data/connectivity.json";
-import placesJson from "@/data/places.json";
-import { LANDMARKS } from "./catalog";
+import { allPlaces, LANDMARKS, roadLinks } from "./catalog";
 import { km } from "./geo";
-import type { NodeKey, Place, Project } from "./types";
+import type { Place, Project } from "./types";
 
-const PLACES = placesJson as Place[];
-const BUILT = connectivityJson as {
-  built: string;
-  projects: Record<string, { roads: Record<string, number>; drives: Drive[] }>;
-};
-
-export interface Drive { to: string; name: string; km: number; min: number; via: string }
 export interface Link { mode: "Rail" | "Metro" | "Road" | "Air"; name: string; detail: string; km: number }
 export interface RailStep { name: string; note?: string; change?: boolean }
 
@@ -32,7 +23,7 @@ const LINES = {
 const MINUTES_TO_CSMT: Record<string, number> = { Panvel: 80, Khandeshwar: 76, Mansarovar: 73, Kharghar: 70, "CBD Belapur": 66 };
 
 /** Works in progress, as researched. Each line carries its own date because these change often. */
-const UPCOMING: { name: string; status: string; nodes: NodeKey[] | "all" }[] = [
+const UPCOMING: { name: string; status: string; nodes: string[] | "all" }[] = [
   { name: "Metro Line 2 to the airport", status: "Approved June 2026, not built", nodes: "all" },
   { name: "Panvel to Karjat suburban line", status: "About 99% built, not open, no date", nodes: ["panvel"] },
   { name: "Kharghar to Turbhe tunnel link", status: "About 42% complete", nodes: ["kharghar"] },
@@ -40,17 +31,20 @@ const UPCOMING: { name: string; status: string; nodes: NodeKey[] | "all" }[] = [
 ];
 export const UPCOMING_AS_OF = "December 2026";
 
-function nearestStation(p: { lat: number; lon: number }, lines: Place["line"][]) {
-  return PLACES.filter((x) => x.kind === "station" && lines.includes(x.line))
+function nearestStation(places: Place[], p: { lat: number; lon: number }, lines: Place["line"][]) {
+  return places.filter((x) => x.kind === "station" && lines.includes(x.line))
     .map((x) => ({ ...x, km: km(p, x) }))
-    .sort((a, b) => a.km - b.km)[0];
+    .sort((a, b) => a.km - b.km)
+    .at(0);
 }
 
-export function connectivity(p: Project) {
-  const built = BUILT.projects[p.slug];
-  const rail = nearestStation(p, ["harbour", "uran"]);
-  const metro = nearestStation(p, ["metro1"]);
-  const panvel = PLACES.find((x) => x.kind === "station" && x.name === "Panvel" && x.line === "harbour");
+/** Null when no stations are on file, since everything here hangs off the nearest one. */
+export async function connectivity(p: Project) {
+  const [places, built] = await Promise.all([allPlaces(), roadLinks(p.id)]);
+  const rail = nearestStation(places, p, ["harbour", "uran"]);
+  const metro = nearestStation(places, p, ["metro1"]);
+  if (!rail || !metro) return null;
+  const panvel = places.find((x) => x.kind === "station" && x.name === "Panvel" && x.line === "harbour");
 
   const links: Link[] = [
     { mode: "Rail", name: `${rail.name} station`, detail: LINES[rail.line as "harbour" | "uran"], km: rail.km },
@@ -58,7 +52,7 @@ export function connectivity(p: Project) {
     { mode: "Air", name: LANDMARKS.airport.name, detail: "Flights since 25 December 2025", km: km(p, LANDMARKS.airport) },
     ...Object.entries(ROADS)
       .filter(([key]) => built?.roads[key] !== undefined)
-      .map(([key, r]) => ({ mode: "Road" as const, name: r.name, detail: r.detail, km: built.roads[key] })),
+      .map(([key, r]) => ({ mode: "Road" as const, name: r.name, detail: r.detail, km: built!.roads[key] })),
   ];
   if (panvel && rail.name !== "Panvel") {
     links.push({ mode: "Rail", name: "Panvel junction", detail: "Long-distance trains on the Konkan route stop here", km: km(p, panvel) });

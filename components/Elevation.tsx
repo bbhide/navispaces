@@ -18,7 +18,7 @@ export function Elevation({ towers, floors, size = "sm" }: { towers: number; flo
       className={lg ? "elev elev-lg" : "elev"}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`${towers} tower${towers > 1 ? "s" : ""} of ${floors} floors`}
+      aria-label={towers && floors ? `${towers} tower${towers > 1 ? "s" : ""} of ${floors} floors` : "Number of towers and floors not known"}
       preserveAspectRatio="xMidYMax meet"
     >
       {Array.from({ length: shown }, (_, i) => {

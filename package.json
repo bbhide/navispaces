@@ -2,6 +2,9 @@
   "name": "navispaces",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -9,25 +12,40 @@
     "lint": "eslint",
     "postinstall": "mkdir -p public/maplibre && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/maplibre/",
     "data": "python3 scripts/make_data.py",
-    "reset": "rm -rf .data"
+    "reset": "rm -rf .data",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node --experimental-strip-types --no-warnings scripts/migrate.mjs",
+    "retention": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/retention.mjs",
+    "staff": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/staff.mjs",
+    "escalate": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/escalate.mjs",
+    "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "aws4fetch": "^1.0.20",
+    "jose": "^6.3.1",
     "maplibre-gl": "^6.23.0",
+    "marked": "^18.4.4",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "^0.188.0"
+    "read-excel-file": "^9.3.32",
+    "three": "^0.188.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^20",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.188.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

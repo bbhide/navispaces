@@ -1,26 +1,24 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { listingFor, NodeListing } from "@/components/NodeListing";
-import { NODE_KEYS } from "@/lib/catalog";
-import type { NodeKey } from "@/lib/types";
+import { listingFor, listingMetadata, NodeListing } from "@/components/NodeListing";
 
 type Params = { params: Promise<{ node: string }> };
-// Only addresses returned by generateStaticParams exist. Anything else is a real 404.
-export const dynamicParams = false;
 
+// An unknown node is a real 404: nothing is sent before the check, and there is no loading.tsx to start a stream.
+// Built on the first visit and kept; rebuilt at most once a minute, or at once after an admin save.
+export const revalidate = 60;
 export function generateStaticParams() {
-  return NODE_KEYS.map((node) => ({ node }));
+  return [];
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { node } = await params;
-  if (!NODE_KEYS.includes(node as NodeKey)) return {};
-  const l = listingFor(node as NodeKey);
-  return { title: l.title, description: l.description, alternates: { canonical: l.path } };
+  return listingMetadata(node);
 }
 
 export default async function NodePage({ params }: Params) {
   const { node } = await params;
-  if (!NODE_KEYS.includes(node as NodeKey)) notFound();
-  return <NodeListing node={node as NodeKey} />;
+  const listing = await listingFor(node);
+  if (!listing) notFound();
+  return <NodeListing listing={listing} />;
 }

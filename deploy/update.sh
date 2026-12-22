@@ -1,55 +1,258 @@
 #!/usr/bin/env bash
-# Deploy whatever is on main: pull, build, install server config if it changed, restart, check.
+# Deploy whatever is on main: pull, build beside the running app, switch over, check.
 # Run on the server as ubuntu. Never edit files on the server; commit and push them instead.
+#
+# Layout:  /srv/navispaces              the git clone. Scripts are run from here.
+#          /srv/navispaces/releases/X   one built copy of commit X
+#          /srv/navispaces/current      link to the release the service runs
+#
+# Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, DOMAIN, HTTPS_ONLY, GITHUB_REPO,
+# GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*.
+# For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again).
 set -euo pipefail
 
-APP=/srv/navispaces
-SITE=/etc/nginx/sites-available/navispaces
-UNIT=/etc/systemd/system/navispaces.service
-cd "$APP"
+# shellcheck source=deploy/lib.sh
+. "${NAVISPACES_ROOT:-}/srv/navispaces/deploy/lib.sh"
+KEEP=5
 
-if [ "${1:-}" != "--pulled" ]; then
-  if [ -n "$(git status --porcelain)" ]; then
-    echo "Stopped: files were edited on this server. Commit them from a laptop instead." >&2
-    git status --short >&2
-    exit 1
+# The releases live inside the clone. Without this, git would report them as files edited on the server.
+exclude_releases() {
+  local file="$APP/.git/info/exclude" line
+  mkdir -p "$APP/.git/info"
+  for line in /releases/ /current; do
+    grep -qxF "$line" "$file" 2>/dev/null || echo "$line" >>"$file"
+  done
+}
+
+# Refuses a commit whose GitHub Actions run is not green. It can only refuse when it can ask.
+check_ci() {
+  local sha=$1 repo token json verdict
+  if [ "${SKIP_CI_CHECK:-}" = 1 ]; then warn "CI check skipped on request."; return 0; fi
+  repo=$(envget "$DEPLOY_ENV" GITHUB_REPO)
+  repo=${repo:-bbhide/navispaces}
+  token=$(envget "$DEPLOY_ENV" GITHUB_TOKEN)
+  local query="repos/$repo/actions/runs?head_sha=$sha&event=push&per_page=50"
+  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+    json=$(gh api "$query") || { warn "could not ask GitHub. CI was not checked."; return 0; }
+  elif [ -n "$token" ]; then
+    # The token goes in on standard input so it does not show in the process list.
+    json=$(printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -m 20 -H @- "https://api.github.com/$query") ||
+      { warn "could not ask GitHub. CI was not checked."; return 0; }
+  else
+    warn "no gh and no GITHUB_TOKEN. CI was not checked."
+    return 0
   fi
-  git pull --ff-only
-  # Start again so the rest runs from the version just pulled.
-  exec "$APP/deploy/update.sh" --pulled
-fi
+  verdict=$(printf '%s' "$json" | node -e '
+    const runs = JSON.parse(require("fs").readFileSync(0, "utf8")).workflow_runs || [];
+    const ok = new Set(["success", "skipped", "neutral"]);
+    if (!runs.length) console.log("none");
+    else console.log(runs.every((r) => r.status === "completed" && ok.has(r.conclusion)) ? "green" : "red");')
+  case "$verdict" in
+    green) echo "CI is green" ;;
+    none)
+      if compgen -G "$APP/.github/workflows/*.y*ml" >/dev/null; then
+        die "GitHub has no CI run for $sha yet. Wait for it, or set SKIP_CI_CHECK=1 in an emergency."
+      fi
+      warn "this repository has no CI workflow yet." ;;
+    *) die "CI for $sha is failing or still running." ;;
+  esac
+}
 
-sudo chown -R "$(id -un):$(id -gn)" "$APP"
-npm ci --no-audit --no-fund
-SITE_URL=https://navispaces.com npm run build
-sudo chown -R navispaces:navispaces .next
+# Builds in its own folder. The running app is not touched, and a failure leaves nothing behind.
+build() {
+  local rel=$1 sha=$2 site_url database_url line
+  site_url=$(envget "$DEPLOY_ENV" SITE_URL)
+  database_url=$(envget "$APP_ENV" DATABASE_URL)
+  sudo rm -rf "$rel"
+  mkdir -p "$rel"
+  trap 'sudo rm -rf "'"$rel"'"' EXIT
+  git -C "$APP" archive HEAD | tar -x -C "$rel"
+  echo "$sha" >"$rel/RELEASE"
+  (
+    cd "$rel"
+    npm ci --no-audit --no-fund
+    # Public values are compiled into the pages, so the build needs them.
+    while IFS= read -r line; do
+      export "${line?}"
+    done < <(for f in "$APP_ENV" "$DEPLOY_ENV"; do if sudo test -f "$f"; then sudo grep '^NEXT_PUBLIC_' "$f" || true; fi; done)
+    export SITE_URL="${site_url:-https://navispaces.com}"
+    if [ -n "$database_url" ]; then
+      export DATABASE_URL="$database_url"
+      # Before the build, which may read the catalogue, and so before the switch.
+      NODE_ENV=production npm run db:migrate
+      npm run build
+    else
+      # The live PGlite files belong to the running app; a build must never open them.
+      DATA_DIR=memory:// npm run build
+    fi
+  )
+  trap - EXIT
+  # Pages cached or left open from the previous release still ask for its scripts for a while.
+  if [ -d "$CURRENT/.next/static" ]; then
+    rsync -a --ignore-existing "$CURRENT/.next/static/" "$rel/.next/static/"
+    find "$rel/.next/static" -type f -mtime +14 -delete
+  fi
+  touch "$rel/.built"
+}
 
-if ! cmp -s deploy/navispaces.service "$UNIT"; then
-  sudo install -m 644 deploy/navispaces.service "$UNIT"
-  sudo systemctl daemon-reload
-  echo "service file updated"
-fi
-sudo systemctl restart navispaces
+# Switches to a release and restarts. If it does not come up healthy, puts back the link and the
+# service file as they were. On the first run after the move to releases, "as they were" is the old
+# service file, which runs the old build still sitting in /srv/navispaces, so the site comes back.
+activate() {
+  local rel=$1 sha=$2 was old_unit=""
+  was=$(live_release)
+  if [ -f "$UNIT" ]; then old_unit=$(mktemp); cat "$UNIT" >"$old_unit"; fi
 
-if ! cmp -s deploy/nginx.conf "$SITE"; then
+  sudo chown -R navispaces:navispaces "$rel/.next"
+  point_at "$rel"
+  if ! cmp -s "$rel/deploy/navispaces.service" "$UNIT"; then
+    sudo install -m 644 "$rel/deploy/navispaces.service" "$UNIT"
+    sudo systemctl daemon-reload
+    echo "service file updated"
+  fi
+  sudo systemctl restart navispaces || true
+
+  if healthy "$sha"; then
+    if [ -n "$was" ] && [ "$was" != "$rel" ]; then echo "$was" >"$RELEASES/.previous"; fi
+    return 0
+  fi
+
+  echo "The new release did not pass /api/health. Putting the previous one back." >&2
+  if [ -n "$was" ]; then point_at "$was"; else rm -f "$CURRENT"; fi
+  # Not a release anyone should roll back to. A later run builds it afresh.
+  if [ "$was" != "$rel" ]; then rm -f "$rel/.built"; fi
+  if [ -n "$old_unit" ]; then
+    sudo install -m 644 "$old_unit" "$UNIT"
+    sudo systemctl daemon-reload
+  fi
+  sudo systemctl restart navispaces || true
+  die "the release was not deployed. See: sudo journalctl -u navispaces -n 100 --no-pager"
+}
+
+# Port 80 only until the Cloudflare certificate, its key and the origin-pull CA are all on the server.
+# Then 443 is added. HTTPS_ONLY=1, set after Cloudflare is on Full (strict), turns port 80 into a redirect.
+# Turning port 80 into a redirect while Cloudflare is still Flexible would loop for every visitor.
+install_nginx() {
+  local rel=$1 new old domain https_only tls=0 dropped=""
+  domain=$(envget "$DEPLOY_ENV" DOMAIN)
+  https_only=$(envget "$DEPLOY_ENV" HTTPS_ONLY)
+  if sudo test -f "$SSL/origin.pem" && sudo test -f "$SSL/origin.key" && sudo test -f "$SSL/cloudflare-origin-pull-ca.pem"; then
+    tls=1
+  fi
+  new=$(mktemp)
+  if [ "$tls" = 0 ]; then
+    [ "$https_only" != 1 ] || warn "HTTPS_ONLY is set but the certificate files are missing. Port 80 is unchanged."
+    cat "$rel/deploy/nginx.conf" >"$new"
+  elif [ "$https_only" = 1 ]; then
+    cat "$rel/deploy/nginx-redirect.conf" "$rel/deploy/nginx-tls.conf" >"$new"
+  else
+    cat "$rel/deploy/nginx.conf" "$rel/deploy/nginx-tls.conf" >"$new"
+  fi
+  sed "s/navispaces\.com/${domain:-navispaces.com}/g" "$new" >"$new.site"
+
+  if cmp -s "$new.site" "$SITE"; then return 0; fi
   old=$(mktemp)
-  cat "$SITE" > "$old"
-  sudo install -m 644 deploy/nginx.conf "$SITE"
+  if [ -f "$SITE" ]; then cat "$SITE" >"$old"; fi
+  sudo install -m 644 "$new.site" "$SITE"
+  # Ubuntu's sample site claims "default server" too, which would clash with ours.
+  if [ "$tls" = 1 ] && [ -L "$DEFAULT_SITE" ]; then
+    dropped=$(readlink "$DEFAULT_SITE")
+    sudo rm "$DEFAULT_SITE"
+  fi
   if ! sudo nginx -t; then
     sudo install -m 644 "$old" "$SITE"
-    echo "Stopped: deploy/nginx.conf is not valid. The previous nginx config is back in place." >&2
-    exit 1
+    [ -z "$dropped" ] || sudo ln -s "$dropped" "$DEFAULT_SITE"
+    die "the new nginx config is not valid. The previous one is back in place. The app is on the new release."
   fi
   sudo systemctl reload nginx
   echo "nginx config updated"
-fi
+}
 
-for _ in $(seq 20); do
-  if curl -fsS -o /dev/null http://127.0.0.1:3000/ 2>/dev/null; then
-    echo "deployed $(git log --oneline -1)"
-    exit 0
+# Installs the scheduled jobs, and switches each on once its setting exists.
+install_timers() {
+  local rel=$1 name changed=0
+  for name in navispaces-backup.service navispaces-backup.timer navispaces-escalate.service navispaces-escalate.timer; do
+    if ! cmp -s "$rel/deploy/$name" "$SYSTEMD/$name"; then
+      sudo install -m 644 "$rel/deploy/$name" "$SYSTEMD/$name"
+      changed=1
+    fi
+  done
+  if [ "$changed" = 1 ]; then sudo systemctl daemon-reload; fi
+  if sudo test -f "$BACKUP_ENV"; then
+    sudo systemctl enable --now navispaces-backup.timer
+  else
+    warn "no $BACKUP_ENV, so nightly backups are off."
   fi
-  sleep 1
-done
-echo "The app did not answer. See: sudo journalctl -u navispaces -n 100 --no-pager" >&2
-exit 1
+  if [ -n "$(envget "$APP_ENV" JOB_KEY)" ]; then
+    sudo systemctl enable --now navispaces-escalate.timer
+  else
+    warn "no JOB_KEY in $APP_ENV, so unanswered callback requests are not escalated."
+  fi
+}
+
+# Keeps the most recently deployed releases, and always the live one and the one before it.
+# A folder left by a build that was killed has no .built mark and is removed.
+prune() {
+  local live previous dir mark n=0
+  live=$(live_release)
+  previous=$(cat "$RELEASES/.previous" 2>/dev/null || true)
+  # Folder names are commit ids, so listing them this way is safe.
+  # shellcheck disable=SC2045
+  for mark in $(ls -t "$RELEASES"/*/.built 2>/dev/null); do
+    n=$((n + 1))
+    dir=${mark%/.built}
+    if [ "$n" -gt "$KEEP" ] && [ "$dir" != "$live" ] && [ "$dir" != "$previous" ]; then sudo rm -rf "$dir"; fi
+  done
+  for dir in "$RELEASES"/*/; do
+    dir=${dir%/}
+    if [ -d "$dir" ] && [ ! -f "$dir/.built" ] && [ "$dir" != "$live" ]; then sudo rm -rf "$dir"; fi
+  done
+}
+
+main() {
+  local sha full rel live had_releases=0
+  cd "$APP"
+  exclude_releases
+  if [ "${1:-}" != "--pulled" ]; then
+    if [ -n "$(git status --porcelain)" ]; then
+      git status --short >&2
+      die "files were edited on this server. Commit them from a laptop instead."
+    fi
+    git pull --ff-only
+    # Start again so the rest runs from the version just pulled.
+    exec "$APP/deploy/update.sh" --pulled
+  fi
+
+  lock
+  full=$(git rev-parse HEAD)
+  sha=$(git rev-parse --short=12 HEAD)
+  live=$(live_release)
+  if grep -q '^WorkingDirectory=.*/current$' "$UNIT" 2>/dev/null; then had_releases=1; fi
+
+  if [ -n "$live" ] && [ "$(cat "$live/RELEASE" 2>/dev/null)" = "$sha" ] && [ "${REBUILD:-}" != 1 ]; then
+    # Nothing to build. Server settings and config may still have changed, so carry on.
+    rel=$live
+    local database_url
+    database_url=$(envget "$APP_ENV" DATABASE_URL)
+    if [ -n "$database_url" ]; then (cd "$rel" && DATABASE_URL="$database_url" NODE_ENV=production npm run db:migrate); fi
+  else
+    check_ci "$full"
+    rel="$RELEASES/$sha"
+    if [ "${REBUILD:-}" = 1 ] && [ -e "$rel" ]; then rel="$rel-$(date +%s)"; fi
+    if [ -f "$rel/.built" ]; then echo "already built, switching to it"; else build "$rel" "$sha"; fi
+  fi
+
+  activate "$rel" "$sha"
+  touch "$rel/.built"
+  purge_cache
+  install_nginx "$rel"
+  install_timers "$rel"
+  prune
+  # The old in-place build is the fallback for the first switch only. Remove it on a later run.
+  if [ "$had_releases" = 1 ]; then sudo rm -rf "$APP/.next" "$APP/node_modules"; fi
+  echo "deployed $(git log --oneline -1)"
+}
+
+# Everything is in functions so that bash has read the whole file before git can replace it.
+main "$@"
+exit

@@ -3,8 +3,9 @@ import { distance } from "@/lib/format";
 import type { Project } from "@/lib/types";
 
 /** Roads, rail, metro and air links near a project, and how to get from it into Mumbai. */
-export function Connectivity({ project: p, nodeName }: { project: Project; nodeName: string }) {
-  const c = connectivity(p);
+export async function Connectivity({ project: p, nodeName }: { project: Project; nodeName: string }) {
+  const c = await connectivity(p);
+  if (!c) return <p className="muted">The links around this project have not been worked out yet.</p>;
   const quickest = c.drives.length ? c.drives.reduce((m, d) => (d.min < m.min ? d : m)) : null;
   return (
     <div className="conn">

@@ -1,5 +1,41 @@
-import type { Card } from "./types";
-import { price } from "./format";
+import type { Card, Status } from "./types";
+import { month, price, statusLabel } from "./format";
+
+/** How many projects one list page shows. */
+export const PAGE_SIZE = 24;
+
+export interface PageOf<T> {
+  items: T[];
+  page: number;
+  pages: number;
+}
+
+/** One page of a list. Null when that page does not exist, which the caller answers with a 404. */
+export function pageOf<T>(all: T[], page: number): PageOf<T> | null {
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  if (!Number.isInteger(page) || page < 1 || page > pages) return null;
+  return { items: all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), page, pages };
+}
+
+/** Reads ?page=. No value is page 1; anything that is not a plain whole number is NaN, so pageOf refuses it. */
+export function pageNumber(raw: string | string[] | undefined): number {
+  if (raw === undefined) return 1;
+  return typeof raw === "string" && /^[1-9]\d{0,4}$/.test(raw) ? Number(raw) : NaN;
+}
+
+/** The address of one page of a list. Page 1 has no number, so it has only one address. */
+export const pageHref = (path: string, page: number) => (page > 1 ? `${path}?page=${page}` : path);
+
+/** "Ready to move", "Possession Jun 2028", or the stage alone when no date is known. */
+export function possessionText(status: Status, possession: string): string {
+  if (status === "ready" || !possession) return statusLabel(status);
+  return `Possession ${month(possession)}`;
+}
+
+/** "₹49.3 L to ₹1.14 Cr", or null when there is no asking price. */
+export function cardPrice(c: Pick<Card, "priceMin" | "priceMax">): string | null {
+  return c.priceMin === null || c.priceMax === null ? null : `${price(c.priceMin)} to ${price(c.priceMax)}`;
+}
 
 /** The only filtered pages that exist as URLs. Everything else is map state and stays out of search engines. */
 export const PAGE_FILTERS: Record<string, { label: string; test: (c: Card) => boolean }> = {
@@ -9,8 +45,8 @@ export const PAGE_FILTERS: Record<string, { label: string; test: (c: Card) => bo
   "ready-to-move": { label: "Ready to move flats", test: (c) => c.status === "ready" },
   "under-construction": { label: "Under construction projects", test: (c) => c.status === "under-construction" },
   "new-launch": { label: "New launch projects", test: (c) => c.status === "new-launch" },
-  "under-75-lakh": { label: "Flats under ₹75 lakh", test: (c) => c.priceMin <= 7500000 },
-  "under-1-crore": { label: "Flats under ₹1 crore", test: (c) => c.priceMin <= 10000000 },
+  "under-75-lakh": { label: "Flats under ₹75 lakh", test: (c) => c.priceMin !== null && c.priceMin <= 7500000 },
+  "under-1-crore": { label: "Flats under ₹1 crore", test: (c) => c.priceMin !== null && c.priceMin <= 10000000 },
 };
 
 /** A filtered page is published only when it has enough projects to be useful. */
@@ -55,12 +91,13 @@ export function applyFilters(cards: Card[], f: FilterState): Card[] {
       matchesName(c, f.q) &&
       (f.node === "all" || c.node === f.node) &&
       (f.bhk === 0 || c.bhks.includes(f.bhk)) &&
-      (f.budget === 0 || c.priceMin <= f.budget) &&
+      (f.budget === 0 || (c.priceMin !== null && c.priceMin <= f.budget)) &&
       (f.status === "any" || c.status === f.status),
   );
 }
 
 export function priceRange(cards: Card[]): string {
-  if (!cards.length) return "";
-  return `${price(Math.min(...cards.map((c) => c.priceMin)))} to ${price(Math.max(...cards.map((c) => c.priceMax)))}`;
+  const priced = cards.filter((c) => c.priceMin !== null && c.priceMax !== null);
+  if (!priced.length) return "";
+  return `${price(Math.min(...priced.map((c) => c.priceMin!)))} to ${price(Math.max(...priced.map((c) => c.priceMax!)))}`;
 }

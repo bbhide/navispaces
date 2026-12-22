@@ -1,83 +1,143 @@
 import path from "node:path";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
+import { Pool, types } from "pg";
+import { connection, migrate, migrationFiles } from "./migrate";
 
 /**
- * Postgres, embedded for the prototype (PGlite). The SQL is plain Postgres, so moving to a hosted
- * database means replacing this file's client and nothing else.
+ * Postgres. With DATABASE_URL set this is a real server through a small pool; without it, PGlite embedded in
+ * this process, kept in DATA_DIR (default .data, or memory:// for one that vanishes). The SQL is the same.
+ * Tables live in db/migrations, never here.
  */
-const SCHEMA = `
-create table if not exists leads (
-  id text primary key,
-  phone text unique not null,
-  created_at timestamptz not null default now(),
-  consent_contact boolean not null default false,
-  consent_contact_at timestamptz,
-  consent_alerts boolean not null default false,
-  consent_alerts_at timestamptz,
-  last_enquiry_at timestamptz,
-  is_sample boolean not null default false
-);
-create table if not exists visitors (
-  id text primary key,
-  lead_id text,
-  first_seen timestamptz not null default now()
-);
-create table if not exists events (
-  id bigserial primary key,
-  visitor_id text not null,
-  type text not null,
-  slug text,
-  meta jsonb,
-  created_at timestamptz not null default now()
-);
-create index if not exists events_visitor on events (visitor_id, created_at);
-create table if not exists otps (
-  phone text primary key,
-  code text not null,
-  expires_at timestamptz not null,
-  attempts int not null default 0
-);
-create table if not exists sessions (
-  token text primary key,
-  lead_id text not null,
-  created_at timestamptz not null default now()
-);
-create table if not exists consent_log (
-  id bigserial primary key,
-  lead_id text not null,
-  kind text not null,
-  granted boolean not null,
-  wording text not null,
-  created_at timestamptz not null default now()
-);
-`;
+export type Query = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
 
-const g = globalThis as unknown as { __pg?: Promise<PGlite> };
-
-async function init(): Promise<PGlite> {
-  const dir = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
-  mkdirSync(dir, { recursive: true });
-  const pg = new PGlite(path.join(dir, "pg"));
-  await pg.exec(SCHEMA);
-  const { rows } = await pg.query<{ n: number }>("select count(*)::int as n from leads");
-  if (rows[0].n === 0) await seed(pg);
-  return pg;
+interface Client {
+  q: Query;
+  tx<T>(fn: (q: Query) => Promise<T>): Promise<T>;
+  close(): Promise<void>;
 }
 
-export function db(): Promise<PGlite> {
-  if (!g.__pg) g.__pg = init();
-  return g.__pg;
+const g = globalThis as unknown as { __db?: Promise<Client> };
+
+async function openPostgres(url: string): Promise<Client> {
+  const pool = new Pool({
+    ...connection(url),
+    max: 5,
+    // Read counts and dates as PGlite does, so code tested on one behaves the same on the other.
+    types: {
+      getTypeParser: ((oid: number, format?: "text" | "binary") => {
+        if (oid === types.builtins.INT8) return Number;
+        if (oid === types.builtins.DATE) return (v: string) => new Date(`${v}T00:00:00Z`);
+        return types.getTypeParser(oid, format as "text");
+      }) as typeof types.getTypeParser,
+    },
+  });
+  // Without a listener, the server dropping an idle connection would end the process.
+  pool.on("error", (e) => console.error("Database connection lost:", e.message));
+  try {
+    const { rows: table } = await pool.query("select to_regclass('schema_migrations') is not null as found");
+    const { rows } = table[0].found ? await pool.query("select name from schema_migrations") : { rows: [] };
+    const applied = new Set(rows.map((r) => r.name));
+    // Every file, not only the newest: a lower-numbered one can arrive later from another branch.
+    const missing = migrationFiles().filter((f) => !applied.has(f));
+    if (missing.length) throw new Error(`The database is missing ${missing.join(", ")}. Run: npm run db:migrate`);
+  } catch (e) {
+    await pool.end();
+    throw e;
+  }
+  return {
+    q: async <T>(text: string, params: unknown[] = []) => (await pool.query(text, params)).rows as T[],
+    async tx(fn) {
+      const c = await pool.connect();
+      let broken: Error | undefined;
+      try {
+        await c.query("begin");
+        const out = await fn(async <T>(text: string, params: unknown[] = []) => (await c.query(text, params)).rows as T[]);
+        await c.query("commit");
+        return out;
+      } catch (e) {
+        await c.query("rollback").catch((err: Error) => {
+          broken = err;
+        });
+        throw e;
+      } finally {
+        c.release(broken); // a connection that could not roll back is thrown away, not reused
+      }
+    },
+    close: () => pool.end(),
+  };
+}
+
+async function openEmbedded(): Promise<Client> {
+  // A build must never open the on-disk database that a running app holds.
+  const building = process.env.NEXT_PHASE === "phase-production-build";
+  const dir = building ? "memory://" : (process.env.DATA_DIR ?? path.join(process.cwd(), ".data"));
+  const memory = dir.startsWith("memory://");
+  if (!memory) mkdirSync(dir, { recursive: true });
+  const pg = memory ? new PGlite() : new PGlite(path.join(dir, "pg"));
+  const run: Query = async <T>(text: string, params: unknown[] = []) => (await pg.query<T>(text, params)).rows;
+  await migrate(pg);
+  if (process.env.NODE_ENV !== "production" && !process.env.VITEST) {
+    const [{ n }] = await run<{ n: number }>("select count(*)::int as n from leads");
+    if (n === 0) await seed(run);
+  }
+  return {
+    q: run,
+    tx: (fn) => pg.transaction((t) => fn(async <T>(text: string, params: unknown[] = []) => (await t.query<T>(text, params)).rows)),
+    close: () => pg.close(),
+  };
+}
+
+function client(): Promise<Client> {
+  if (!g.__db) {
+    const url = process.env.DATABASE_URL;
+    const opening = url ? openPostgres(url) : openEmbedded();
+    g.__db = opening;
+    // Forget a failed start, so the next request tries again once the cause is fixed.
+    opening.catch(() => {
+      if (g.__db === opening) g.__db = undefined;
+    });
+  }
+  return g.__db;
+}
+
+/** Set while `tx` runs its function, so that a stray outer `q` is caught below. */
+const inTx = new AsyncLocalStorage<{ open: boolean }>();
+
+function refuseInsideTx() {
+  if (inTx.getStore()?.open) {
+    throw new Error("Inside tx(), use the q it passes in. The outer one is not part of the transaction and can hang.");
+  }
 }
 
 export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
-  const pg = await db();
-  const res = await pg.query<T>(text, params);
-  return res.rows;
+  refuseInsideTx();
+  return (await client()).q<T>(text, params);
 }
 
-/** Sample leads so the sales desk is not empty in a demo. Numbers are invented and marked as samples. */
-async function seed(pg: PGlite) {
+/** Runs `fn` in one transaction: all of it is kept, or none of it if `fn` throws. Use only the `q` passed in. */
+export async function tx<T>(fn: (q: Query) => Promise<T>): Promise<T> {
+  refuseInsideTx();
+  const c = await client();
+  const state = { open: true };
+  try {
+    return await inTx.run(state, () => c.tx(fn));
+  } finally {
+    state.open = false;
+  }
+}
+
+/** Closes the database; the next query opens it again. For tests and scripts. */
+export async function closeDb(): Promise<void> {
+  const open = g.__db;
+  g.__db = undefined;
+  await (await open)?.close();
+}
+
+/** Sample leads so the sales desk is not empty in a demo. Numbers are invented and marked as samples.
+ *  Runs by itself only on an empty local database, never in production; a test that wants it calls it. */
+export async function seed(run: Query = q) {
   type Ev = [type: string, slug: string | null, hoursAgo: number, meta?: Record<string, unknown>];
   const leads: { phone: string; contact: boolean; alerts: boolean; enquiryHoursAgo: number | null; events: Ev[] }[] = [
     {
@@ -151,16 +211,16 @@ async function seed(pg: PGlite) {
     const id = `sample-${i + 1}`;
     const vid = `sample-visitor-${i + 1}`;
     const first = Math.max(...l.events.map((e) => e[2]));
-    await pg.query(
+    await run(
       `insert into leads (id, phone, created_at, consent_contact, consent_contact_at, consent_alerts, consent_alerts_at, last_enquiry_at, is_sample)
        values ($1, $2, now() - make_interval(secs => $3), $4, case when $4 then now() - make_interval(secs => $3) end,
                $5, case when $5 then now() - make_interval(secs => $3) end,
                case when $6::float8 is null then null else now() - make_interval(secs => $6::float8) end, true)`,
       [id, l.phone, first * 3600, l.contact, l.alerts, l.enquiryHoursAgo === null ? null : l.enquiryHoursAgo * 3600],
     );
-    await pg.query("insert into visitors (id, lead_id) values ($1, $2)", [vid, id]);
+    await run("insert into visitors (id, lead_id) values ($1, $2)", [vid, id]);
     for (const [type, slug, hoursAgo, meta] of l.events) {
-      await pg.query(
+      await run(
         "insert into events (visitor_id, type, slug, meta, created_at) values ($1, $2, $3, $4, now() - make_interval(secs => $5))",
         [vid, type, slug, meta ? JSON.stringify(meta) : null, hoursAgo * 3600],
       );

@@ -1,5 +1,8 @@
 import type { Config, Project } from "./types";
 
+/** Whether an all-in cost can be worked out: only a Full project has asking prices and charges. */
+export const hasCosts = (p: Pick<Project, "tier" | "configs">) => p.tier === "full" && p.configs.length > 0;
+
 /**
  * Default rates for Navi Mumbai, to be confirmed before launch.
  * Stamp duty 7% (5% + 1% local body tax + 1% metro cess), 6% for a woman buyer.

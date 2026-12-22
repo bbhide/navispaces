@@ -1,0 +1,15 @@
+.doc { max-width: 760px; overflow-wrap: break-word; }
+.doc h1 { margin-bottom: 1rem; font-size: clamp(2rem, 5vw, 2.75rem); }
+.doc h2 { margin: 2rem 0 0.75rem; font-size: 1.5rem; }
+.doc h3 { margin: 1.25rem 0 0.5rem; }
+.doc ul, .doc ol { padding-left: 1.25rem; margin: 0 0 1rem; max-width: 68ch; }
+.doc li { margin-bottom: 0.35rem; }
+.doc table { width: 100%; border-collapse: collapse; margin: 0 0 1rem; background: var(--surface); border: 2px solid var(--ink); }
+.doc th, .doc td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.doc thead th { font-size: 0.8rem; font-weight: 500; color: var(--slate); background: var(--wash); }
+.doc-draft { border: 2px solid var(--ink); border-radius: 6px; background: var(--wash); padding: 0.6rem 0.8rem; font-size: 0.9rem; }
+.doc-list { list-style: none; padding: 0; }
+.doc .doc-list li { border-top: 1px solid var(--line); padding: 1rem 0; }
+@media (max-width: 520px) {
+  .doc th, .doc td { padding: 0.4rem; font-size: 0.875rem; }
+}

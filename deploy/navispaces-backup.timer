@@ -1,0 +1,11 @@
+# Installed and enabled by deploy/update.sh once /etc/navispaces-backup.env exists.
+[Unit]
+Description=Nightly NaviSpaces backup
+
+[Timer]
+# 02:00 in India, when a few seconds of downtime matters least.
+OnCalendar=*-*-* 20:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

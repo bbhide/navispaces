@@ -4,10 +4,12 @@ interface Props {
   project: { date: string; rate: number }[];
   locality: { year: number; rate: number }[];
   localityName: string;
+  /** What the project line shows: "This project" for asking prices, "What buyers paid" for registered ones. */
+  label?: string;
 }
 
-/** Price per sq ft over time: the project's own dated prices against the locality series. Drawn on the server. */
-export function PriceChart({ project, locality, localityName }: Props) {
+/** Price per sq ft over time: the project's own dated prices against the locality series. Needs at least one price. Drawn on the server. */
+export function PriceChart({ project, locality, localityName, label = "This project" }: Props) {
   const W = 720, H = 300, L = 54, R = 16, T = 16, B = 34;
   const t = (ym: string) => { const [y, m] = ym.split("-").map(Number); return y + (m - 1) / 12; };
   const loc = locality.map((p) => ({ x: p.year + 0.5, y: p.rate }));
@@ -47,8 +49,8 @@ export function PriceChart({ project, locality, localityName }: Props) {
         ))}
       </svg>
       <figcaption>
-        <span className="key key-project">This project, {change >= 0 ? "up" : "down"} {Math.abs(change)}% since {month(first.date)}</span>
-        <span className="key key-locality">{localityName} locality rate</span>
+        <span className="key key-project">{label}{project.length > 1 && `, ${change >= 0 ? "up" : "down"} ${Math.abs(change)}% since ${month(first.date)}`}</span>
+        {loc.length > 0 && <span className="key key-locality">{localityName} locality rate</span>}
       </figcaption>
     </figure>
   );

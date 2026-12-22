@@ -1,0 +1,66 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # the paths are used by the scripts that source this
+# Shared by update.sh and rollback.sh. Sourced, not run.
+# NAVISPACES_ROOT is empty on a server. It lets the scripts be tried against a throwaway folder.
+
+ROOT="${NAVISPACES_ROOT:-}"
+APP="$ROOT/srv/navispaces"
+RELEASES="$APP/releases"
+CURRENT="$APP/current"
+APP_ENV="$ROOT/etc/navispaces.env"               # the app's settings and secrets
+DEPLOY_ENV="$ROOT/etc/navispaces-deploy.env"     # settings for these scripts only
+BACKUP_ENV="$ROOT/etc/navispaces-backup.env"
+SYSTEMD="$ROOT/etc/systemd/system"
+UNIT="$SYSTEMD/navispaces.service"
+SITE="$ROOT/etc/nginx/sites-available/navispaces"
+DEFAULT_SITE="$ROOT/etc/nginx/sites-enabled/default"
+SSL="$ROOT/etc/ssl/navispaces"
+LOCAL=http://127.0.0.1:3000
+HEALTH_TRIES="${HEALTH_TRIES:-30}"
+
+warn() { echo "Warning: $*" >&2; }
+die() { echo "Stopped: $*" >&2; exit 1; }
+
+# One value from a KEY=value file that only root can read. The file is not sourced: it uses systemd's
+# syntax, where characters such as & in a database address mean nothing special.
+envget() {
+  sudo test -f "$1" || return 0
+  sudo sed -n "s/^$2=//p" "$1" | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
+# Only one deploy, rollback or backup at a time. backup.sh takes the same lock.
+lock() {
+  mkdir -p "$RELEASES"
+  exec 9>>"$RELEASES/.lock"
+  if command -v flock >/dev/null; then
+    flock -w 900 9 || die "another deploy or backup is running."
+  fi
+}
+
+live_release() { if [ -L "$CURRENT" ]; then readlink "$CURRENT"; fi; }
+
+point_at() { ln -sfn "$1" "$CURRENT"; }
+
+# healthy <commit>: the app answers, its database answers, and it is the release we meant to start.
+healthy() {
+  for _ in $(seq "$HEALTH_TRIES"); do
+    if curl -fsS -m 10 "$LOCAL/api/health" 2>/dev/null | grep -qF "\"commit\":\"$1\""; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+# Pages cached at Cloudflare name the previous build's files, so they are cleared after every switch.
+purge_cache() {
+  local token zone
+  token=$(envget "$DEPLOY_ENV" CLOUDFLARE_API_TOKEN)
+  if [ -z "$token" ] || ! command -v cf >/dev/null; then
+    warn "the Cloudflare cache was not cleared. Run deploy/cloudflare.sh purge from a signed-in machine."
+    return 0
+  fi
+  zone=$(envget "$DEPLOY_ENV" CF_ZONE)
+  CLOUDFLARE_API_TOKEN="$token" CF_ZONE="${zone:-navispaces.com}" "$APP/deploy/cloudflare.sh" purge ||
+    warn "clearing the Cloudflare cache failed. Run deploy/cloudflare.sh purge."
+}

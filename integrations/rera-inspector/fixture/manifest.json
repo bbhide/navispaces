@@ -1,0 +1,43 @@
+{
+  "extract": "navispaces_extract",
+  "version": 1,
+  "generated_at": "2026-12-23T00:00:00Z",
+  "synthetic": true,
+  "files": [
+    {
+      "name": "phases.ndjson",
+      "rows": 17,
+      "sha256": "58333e7494746d257095e84726e974d589bc7a97818d25ba3a12fe53b1f25bbf"
+    },
+    {
+      "name": "buildings.ndjson",
+      "rows": 21,
+      "sha256": "86a72337cc960e5e3ea7996d464ef3e5e1d2eb0b217b0d2756a4658c7bb9b644"
+    },
+    {
+      "name": "unit_mix.ndjson",
+      "rows": 44,
+      "sha256": "b8474de172209dca7947bd79651a8f80e7786e1653374cb15c6292405bddc182"
+    },
+    {
+      "name": "possession_revisions.ndjson",
+      "rows": 3,
+      "sha256": "69b3f7aebaf4a07e0f6cba866c7cc21d041e417b514e31fde1df80602d4278d2"
+    },
+    {
+      "name": "progress.ndjson",
+      "rows": 13,
+      "sha256": "9ba280dcd25ef4dc7be304de44e3d5c87bb65b8d1566605a3e1ab7ffd9c0763b"
+    },
+    {
+      "name": "prices.ndjson",
+      "rows": 44,
+      "sha256": "1e5f8205b86c75dd8adf6d3f9ec0d0353695867cc36286ffb2dc3d0c9810084c"
+    },
+    {
+      "name": "locality_prices.ndjson",
+      "rows": 3,
+      "sha256": "dae95ffdcd92dbea468be156afb6c8124d4c8357dddb709c00b24043f1ec3605"
+    }
+  ]
+}

@@ -2,31 +2,59 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { applyFilters, priceRange, type FilterState } from "@/lib/filters";
-import { bhkList, distance, possessionLabel, price } from "@/lib/format";
+import { applyFilters, cardPrice, PAGE_SIZE, possessionText, priceRange, type FilterState } from "@/lib/filters";
+import { bhkList, distance } from "@/lib/format";
 import { track } from "@/lib/track";
 import type { Card } from "@/lib/types";
 import { CompareToggle } from "./Compare";
 import { Elevation } from "./Elevation";
 import { MapView } from "./MapView";
+import { Pager } from "./Pager";
 
-const NODES = [["all", "All"], ["panvel", "Panvel"], ["kharghar", "Kharghar"], ["ulwe", "Ulwe"]];
 const BUDGETS = [[0, "Any budget"], [5000000, "Up to ₹50 L"], [7500000, "Up to ₹75 L"], [10000000, "Up to ₹1 Cr"], [15000000, "Up to ₹1.5 Cr"]] as const;
 
 interface Props {
+  /** The projects on this page of the list. The rest arrive from /api/pins once the page is open. */
   cards: Card[];
+  /** How many projects the unfiltered list holds over all its pages, and their price range. */
+  total: number;
+  range: string;
+  path: string;
+  page: number;
+  pages: number;
   initial: FilterState;
   heading: string;
+  areas?: { slug: string; name: string }[];
   lockNode?: boolean;
   embedded?: boolean;
 }
 
-export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
+export function Search({ cards, total, range, path, page, pages, initial, heading, areas = [], lockNode, embedded }: Props) {
   const [f, setF] = useState<FilterState>(initial);
   const [selected, setSelected] = useState<string | null>(null);
   // Phones show either the map with a strip of cards, or the full list. Wider screens show both and ignore this.
   const [view, setView] = useState<"map" | "list">("map");
-  const shown = useMemo(() => applyFilters(cards, f), [cards, f]);
+  // Every public project, or null until it has loaded. Until then the map and the filters work on this page's own.
+  const [pins, setPins] = useState<Card[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(PAGE_SIZE);
+  useEffect(() => {
+    const gone = new AbortController();
+    fetch("/api/pins", { signal: gone.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { pins: Card[] }) => setPins(d.pins))
+      .catch(() => { if (!gone.signal.aborted) setFailed(true); });
+    return () => gone.abort();
+  }, []);
+  const shown = useMemo(() => applyFilters(pins ?? cards, f), [pins, cards, f]);
+  // Until a filter is touched, the list is the page the server sent, with links to the other pages.
+  const untouched = (Object.keys(initial) as (keyof FilterState)[]).every((k) => f[k] === initial[k]);
+  const listed = untouched ? cards : shown.slice(0, more);
+  // A pin can belong to a project further down than the list reaches. Its card then goes first.
+  const extra = selected && !listed.some((c) => c.slug === selected) ? shown.find((c) => c.slug === selected) : undefined;
+  const rows = extra ? [extra, ...listed] : listed;
+  const count = untouched ? total : shown.length;
+  const partial = !untouched && !pins && total > cards.length;
   const list = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -36,8 +64,9 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
   function change(patch: Partial<FilterState>) {
     const next = { ...f, ...patch };
     setF(next);
+    setMore(PAGE_SIZE);
     // A name that leaves one project selects it, so the map goes straight there.
-    const found = next.q.trim() ? applyFilters(cards, next) : [];
+    const found = next.q.trim() ? applyFilters(pins ?? cards, next) : [];
     setSelected(found.length === 1 ? found[0].slug : null);
     hush(600);
     list.current?.scrollTo({ left: 0, top: 0 });
@@ -61,7 +90,8 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
 
   function select(slug: string) {
     setSelected(slug);
-    reveal(slug, "smooth");
+    // Wait for the list to draw, in case this project's card was not in it.
+    requestAnimationFrame(() => reveal(slug, "smooth"));
   }
 
   /** A tap on a card. From the phone's list this also goes back to the map, where the effect below finds the card. */
@@ -112,7 +142,7 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
             </label>
             {!lockNode && (
               <div className="seg" role="group" aria-label="Area">
-                {NODES.map(([key, label]) => (
+                {[{ slug: "all", name: "All" }, ...areas].map(({ slug: key, name: label }) => (
                   <button key={key} aria-pressed={f.node === key} onClick={() => change({ node: key })}>{label}</button>
                 ))}
               </div>
@@ -139,11 +169,14 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
           </div>
         </div>
         <p className="count" aria-live="polite" style={{ margin: 0, maxWidth: "none" }}>
-          <span>{shown.length} {shown.length === 1 ? "project" : "projects"}</span>
-          <span>{priceRange(shown)}</span>
+          {partial ? (
+            <span>{failed ? `The full list did not load. Showing matches from this page only: ${count}.` : "Loading every project"}</span>
+          ) : (
+            <><span>{count} {count === 1 ? "project" : "projects"}</span><span>{untouched ? range : priceRange(shown)}</span></>
+          )}
         </p>
         <div className="search-scroll" ref={list} onScroll={onStripScroll}>
-          {shown.length === 0 && (
+          {rows.length === 0 && !(partial && !failed) && (
             <div className="empty">
               <p>{f.q.trim() ? `No project matches “${f.q.trim()}” with these filters.` : "No project matches all of these."}</p>
               <button className="btn btn-quiet" onClick={() => change({ bhk: 0, budget: 0, status: "any", q: "" })}>
@@ -151,31 +184,41 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
               </button>
             </div>
           )}
-          {shown.map((c) => (
+          {rows.map((c) => (
             <article key={c.slug} className="card" data-slug={c.slug} aria-current={selected === c.slug} onClick={() => pick(c.slug)}>
               <Elevation towers={c.towers} floors={c.floors} />
               <div>
                 <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
-                <div className="card-price">{price(c.priceMin)} to {price(c.priceMax)}{c.tour3d && <> <span className="tag">3D tour</span></>}</div>
+                <div className="card-price">{cardPrice(c) ?? "No asking price"}{c.tour3d && <> <span className="tag">3D tour</span></>}</div>
                 <div className="card-facts">
-                  <span>{bhkList(c.bhks)} in {c.nodeName}, by {c.developer}</span>
-                  <span>{possessionLabel(c.status, c.possession)}{c.station ? `, ${distance(c.station.km)} to ${c.station.name} station` : ""}</span>
+                  <span>{c.bhks.length > 0 ? `${bhkList(c.bhks)} in` : "In"} {c.nodeName}, by {c.developer}</span>
+                  <span>{possessionText(c.status, c.possession)}{c.station ? `, ${distance(c.station.km)} to ${c.station.name} station` : ""}</span>
                 </div>
                 <div className="card-actions">
-                  <Link href={`/projects/${c.slug}`} onClick={(e) => e.stopPropagation()}>See cost and details</Link>
-                  <CompareToggle slug={c.slug} name={c.name} />
+                  <Link href={`/projects/${c.slug}`} onClick={(e) => e.stopPropagation()}>{c.tier === "full" ? "See cost and details" : "See details"}</Link>
+                  {c.tier === "full" && <CompareToggle slug={c.slug} name={c.name} />}
                 </div>
               </div>
             </article>
           ))}
+          {untouched ? (
+            <Pager path={path} page={page} pages={pages} />
+          ) : (
+            shown.length > more && (
+              <p className="pager">
+                <button className="btn btn-quiet" onClick={() => setMore(more + PAGE_SIZE)}>Show more</button>
+                <span className="muted">Showing {more} of {shown.length}</span>
+              </p>
+            )
+          )}
         </div>
       </div>
       <div className="search-map">
         <MapView cards={shown} selected={selected} onSelect={select} />
       </div>
-      {(shown.length > 0 || view === "list") && (
+      {(count > 0 || view === "list") && (
         <button className="btn btn-small view-toggle" onClick={() => setView(view === "map" ? "list" : "map")}>
-          {view === "map" ? `Show list (${shown.length})` : "Show map"}
+          {view === "map" ? `Show list (${count})` : "Show map"}
         </button>
       )}
     </div>

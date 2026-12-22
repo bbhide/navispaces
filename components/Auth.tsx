@@ -19,6 +19,8 @@ interface AuthValue {
   setMe: (me: Me | null) => void;
 }
 
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
 const Ctx = createContext<AuthValue | null>(null);
 
 async function fetchMe(): Promise<Me | null> {
@@ -102,6 +104,8 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
   const [alerts, setAlerts] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [human, setHuman] = useState(""); // the Turnstile token; each one works once
+  const [round, setRound] = useState(0);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -129,7 +133,9 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
 
   async function sendCode(e: React.FormEvent) {
     e.preventDefault();
-    const data = await post("/api/otp/request", { phone });
+    const data = await post("/api/otp/request", { phone, turnstile: human || undefined });
+    setHuman("");
+    setRound((n) => n + 1);
     if (data) {
       setDemoCode(data.demoCode ?? "");
       setCode("");
@@ -170,14 +176,15 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
                 <span>Send me price and possession alerts.</span>
               </label>
               <p className="muted small" style={{ margin: "0.4rem 0 0" }}>
-                Both are optional. Leave them empty and nobody will contact you. You can change this or delete your data from the
+                Both are optional. Nobody will contact you unless you agree, here or when you signed in before. You can change this or delete your data from the
                 account menu.
               </p>
             </div>
+            {SITE_KEY && <Turnstile key={round} siteKey={SITE_KEY} onToken={setHuman} />}
             {error && <p className="error" role="alert">{error}</p>}
             <div className="login-row">
               <button type="button" className="linkbtn" onClick={onClose}>Not now</button>
-              <button className="btn" disabled={busy}>{busy ? "Sending" : "Send code"}</button>
+              <button className="btn" disabled={busy || (!!SITE_KEY && !human)}>{busy ? "Sending" : "Send code"}</button>
             </div>
           </form>
         ) : (
@@ -193,12 +200,68 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
             </label>
             {error && <p className="error" role="alert">{error}</p>}
             <div className="login-row">
-              <button type="button" className="linkbtn" onClick={() => { setStep("phone"); setError(""); }}>Change number</button>
+              <button type="button" className="linkbtn" onClick={() => { setStep("phone"); setError(""); }}>Change number or send again</button>
               <button className="btn" disabled={busy || code.length !== 6}>{busy ? "Checking" : "Verify and continue"}</button>
             </div>
           </form>
         )}
       </div>
+    </div>
+  );
+}
+
+interface TurnstileApi {
+  render: (el: HTMLElement, options: Record<string, unknown>) => string | undefined;
+  remove: (id: string) => void;
+}
+const turnstileApi = () => (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+
+let turnstileScript: Promise<void> | undefined;
+/** Loaded only when someone opens the sign-in sheet. */
+function loadTurnstile(): Promise<void> {
+  turnstileScript ??= new Promise<void>((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => {
+      turnstileScript = undefined; // a later try may load it
+      s.remove();
+      reject(new Error("Turnstile did not load"));
+    };
+    document.head.append(s);
+  });
+  return turnstileScript;
+}
+
+/** Cloudflare's check that a person is asking. Give it a new `key` to get a new token. */
+function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: string) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    let id: string | undefined;
+    loadTurnstile().then(
+      () => {
+        if (!live || !box.current) return;
+        id = turnstileApi()?.render(box.current, {
+          sitekey: siteKey,
+          callback: (token: string) => { setFailed(false); onToken(token); },
+          "expired-callback": () => onToken(""),
+          "error-callback": () => { setFailed(true); onToken(""); },
+        });
+      },
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+      if (id) turnstileApi()?.remove(id);
+    };
+  }, [siteKey, onToken]);
+  return (
+    <div>
+      <div ref={box} />
+      {failed && <p className="error" role="alert">The check that you are a person did not load. Reload the page and try again.</p>}
     </div>
   );
 }

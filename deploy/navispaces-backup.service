@@ -1,0 +1,14 @@
+# Installed by deploy/update.sh. Runs as root because the PGlite copy has to stop and start the app.
+[Unit]
+Description=NaviSpaces database backup, encrypted and copied off the server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=DATA_DIR=/var/lib/navispaces
+EnvironmentFile=/etc/navispaces.env
+EnvironmentFile=/etc/navispaces-backup.env
+ExecStart=/srv/navispaces/current/scripts/backup.sh
+PrivateTmp=true
+TimeoutStartSec=1800

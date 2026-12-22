@@ -1,0 +1,9 @@
+/* Page links and the "Show more" button under a list of projects. */
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; padding: 1rem; margin: 0; }
+.pager a { font-weight: 600; }
+.pager-section { padding-inline: 0; }
+
+/* On phones the map view shows the cards as a sideways strip, where page links have no place. The list view keeps them. */
+@media (max-width: 860px) {
+  .search[data-view="map"] .pager { display: none; }
+}

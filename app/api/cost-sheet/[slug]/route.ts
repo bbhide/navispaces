@@ -1,5 +1,5 @@
-import { getProject, NODES } from "@/lib/catalog";
-import { allInCost } from "@/lib/cost";
+import { getProject } from "@/lib/catalog";
+import { allInCost, hasCosts } from "@/lib/cost";
 import { day, month, rupees, statusLabel } from "@/lib/format";
 import { currentLead, record, visitorId } from "@/lib/session";
 
@@ -8,8 +8,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 /** The full cost sheet. Only for signed-in visitors; opening it is recorded on their timeline. */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string }> }) {
   const { slug } = await ctx.params;
-  const p = getProject(slug);
-  if (!p) return new Response("No such project.", { status: 404 });
+  const p = await getProject(slug);
+  if (!p || !hasCosts(p)) return new Response("No such project.", { status: 404 });
   const lead = await currentLead();
   if (!lead) return new Response(null, { status: 303, headers: { location: `/projects/${slug}` } });
 
@@ -37,7 +37,7 @@ td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:now
 @media print{button,a{display:none}}
 </style></head><body>
 <h1>${esc(p.name)}</h1>
-<p>${esc(p.developer)}, ${esc(NODES[p.node].name)}. ${statusLabel(p.status)}${p.status === "ready" ? "" : `, possession ${month(p.possession)}`}.<br>
+<p>${esc(p.developer)}, ${esc(p.nodeName)}. ${statusLabel(p.status)}${p.status === "ready" || !p.possession ? "" : `, possession ${month(p.possession)}`}.<br>
 ${cfg.bhk} BHK, ${cfg.carpet} sq ft carpet, floor ${floor}. Registration no. ${esc(p.reraNo)}.</p>
 <table>${rows}<tr class="total"><td>All-in cost</td><td>${rupees(cost.total)}</td></tr></table>
 <p class="note">Prepared ${day(today)}. Prices last checked ${day(p.lastChecked)}. Source: ${esc(p.priceSource)}.

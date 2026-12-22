@@ -1,0 +1,50 @@
+import { describe, expect, test } from "vitest";
+import { publishCheck, type PublishInput } from "@/lib/publish";
+
+const now = new Date("2027-03-01T12:00:00+05:30");
+const good: PublishInput = {
+  tier: "full", name: "Test Towers", developer: "Test Builder", status: "ready", node: "panvel", lat: 19, lon: 73.1,
+  positionChecked: true, phases: [{ reraNo: "P1", qrUrl: "https://example.test/p1" }], priceSource: "Cost sheet",
+  lastChecked: "2027-02-20", sample: false,
+};
+const codes = (patch: Partial<PublishInput>) => publishCheck({ ...good, ...patch }, now).reasons.map((r) => r.code);
+const daysAgo = (n: number) => new Date(Date.UTC(2027, 2, 1) - n * 864e5).toISOString().slice(0, 10);
+
+describe("publishCheck", () => {
+  test("passes a complete project in either public tier", () => {
+    expect(publishCheck(good, now)).toEqual({ reasons: [], stale: false, daysUnchecked: 9 });
+    expect(codes({ tier: "register" })).toEqual([]);
+  });
+
+  test("names each missing thing", () => {
+    expect(codes({ phases: [] })).toEqual(["rera", "qr"]);
+    expect(codes({ phases: [...good.phases, { reraNo: " ", qrUrl: "x" }] })).toEqual(["rera"]);
+    expect(codes({ phases: [...good.phases, { reraNo: "P2", qrUrl: null }] })).toEqual(["qr"]);
+    expect(codes({ priceSource: "" })).toEqual(["price-source"]);
+    expect(codes({ lastChecked: null })).toEqual(["last-checked"]);
+    expect(codes({ positionChecked: false })).toEqual(["position"]);
+    expect(codes({ lat: null })).toEqual(["position"]);
+    expect(codes({ node: null })).toEqual(["node"]);
+    expect(codes({ name: null })).toEqual(["facts"]);
+  });
+
+  test("a held project is never public, and says why", () => {
+    const { reasons } = publishCheck({ ...good, tier: "held", heldReason: "registration lapsed" }, now);
+    expect(reasons).toEqual([{ code: "held", text: "Held: registration lapsed" }]);
+  });
+
+  test("is flagged from day 30 and hidden from day 45", () => {
+    const at = (n: number) => publishCheck({ ...good, lastChecked: daysAgo(n) }, now);
+    expect([at(29).stale, at(30).stale]).toEqual([false, true]);
+    expect(at(44).reasons).toEqual([]);
+    expect(at(45).reasons.map((r) => r.code)).toEqual(["unchecked-45-days"]);
+  });
+
+  test("a date in the future does not keep a page up", () => {
+    expect(codes({ lastChecked: "2028-02-20" })).toEqual(["future-check"]);
+  });
+
+  test("sample projects do not go out of date", () => {
+    expect(publishCheck({ ...good, sample: true, lastChecked: daysAgo(400) }, now)).toMatchObject({ reasons: [], stale: false });
+  });
+});

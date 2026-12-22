@@ -1,0 +1,9 @@
+# Installed by deploy/update.sh and enabled once JOB_KEY is in /etc/navispaces.env.
+[Unit]
+Description=Every five minutes, escalate unanswered callback requests
+
+[Timer]
+OnCalendar=*:0/5
+
+[Install]
+WantedBy=timers.target

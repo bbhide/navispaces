@@ -7,7 +7,8 @@ Wants=network-online.target
 [Service]
 User=navispaces
 Group=navispaces
-WorkingDirectory=/srv/navispaces
+# A link to the live release. See deploy/update.sh.
+WorkingDirectory=/srv/navispaces/current
 Environment=NODE_ENV=production
 Environment=DATA_DIR=/var/lib/navispaces
 EnvironmentFile=/etc/navispaces.env
@@ -20,7 +21,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=/srv/navispaces/.next
+# Only each release's .next is owned by the app's user, so the rest stays read only to it.
+ReadWritePaths=/srv/navispaces/releases
 
 [Install]
 WantedBy=multi-user.target

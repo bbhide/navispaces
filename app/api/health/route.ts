@@ -1,0 +1,58 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { q } from "@/lib/db";
+
+/** Asked every minute by the outside monitor and by deploy/update.sh, so it must never be answered from a cache. */
+export const dynamic = "force-dynamic";
+
+/** The nightly backup runs once a day; 26 hours leaves room for a slow one. */
+const STALE_AFTER_HOURS = 26;
+const QUERY_TIMEOUT_MS = 5000;
+
+async function text(file: string): Promise<string | null> {
+  try {
+    return (await readFile(file, "utf8")).trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+/** A database that hangs is as broken as one that refuses, and the monitor needs an answer either way. */
+async function databaseAnswers(): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      q("select 1"),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timed out")), QUERY_TIMEOUT_MS);
+      }),
+    ]);
+    return true;
+  } catch (err) {
+    // The reason stays in the server log: a connection error can name the database host.
+    console.error("health: database query failed", err);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function GET() {
+  const ok = await databaseAnswers();
+  // update.sh writes RELEASE into each release folder, which is the folder the app runs in.
+  const commit = process.env.RELEASE_COMMIT || (await text(path.join(process.cwd(), "RELEASE")));
+  const stamp = await text(process.env.BACKUP_STATUS_FILE || "/var/lib/navispaces-status/last-backup");
+  const taken = stamp ? Date.parse(stamp) : NaN;
+  const ageHours = Number.isNaN(taken) ? null : Math.round((Date.now() - taken) / 360_000) / 10;
+
+  return Response.json(
+    {
+      ok,
+      commit: commit ?? "unknown",
+      database: process.env.DATABASE_URL ? "postgres" : "pglite",
+      backup: { ageHours, stale: ageHours === null || ageHours > STALE_AFTER_HOURS },
+    },
+    // A late backup does not make the site unhealthy, so it does not change the status.
+    { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } },
+  );
+}

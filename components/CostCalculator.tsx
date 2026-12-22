@@ -53,9 +53,9 @@ export function CostCalculator({ project: p }: { project: P }) {
         <div>
           <label className="check"><input type="checkbox" checked={parking} onChange={(e) => setParking(e.target.checked)} /><span>Add one covered parking space ({price(p.parking)})</span></label>
           <label className="check"><input type="checkbox" checked={woman} onChange={(e) => setWoman(e.target.checked)} /><span>Registered in a woman&rsquo;s name (1% lower stamp duty)</span></label>
-          <label className="check"><input type="checkbox" checked={invest} onChange={(e) => showInvest(e.target.checked)} /><span>I am buying to rent it out</span></label>
+          {cfg.rent > 0 && <label className="check"><input type="checkbox" checked={invest} onChange={(e) => showInvest(e.target.checked)} /><span>I am buying to rent it out</span></label>}
         </div>
-        {invest && (
+        {invest && cfg.rent > 0 && (
           <div>
             <div className="invest">
               <div><b>{rupees(cfg.rent)}</b><span>expected rent a month</span></div>
