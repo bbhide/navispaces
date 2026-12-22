@@ -21,7 +21,7 @@ fi
 
 sudo chown -R "$(id -un):$(id -gn)" "$APP"
 npm ci --no-audit --no-fund
-SITE_URL=https://navispaces.reraready.site npm run build
+SITE_URL=https://navispaces.com npm run build
 sudo chown -R navispaces:navispaces .next
 
 if ! cmp -s deploy/navispaces.service "$UNIT"; then

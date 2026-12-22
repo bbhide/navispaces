@@ -1,6 +1,8 @@
 # Deployment
 
-Live site: https://navispaces.reraready.site
+Live site: https://navispaces.com
+
+The address it was first tested on, https://navispaces.reraready.site, still answers and shows the same site.
 
 This repo is public, so the server address and the sales desk key are left out on purpose. Commands below use
 `SERVER` for the server's IP address, which is on the instance page in the Lightsail console.
@@ -11,7 +13,7 @@ This repo is public, so the server address and the sales desk key are left out o
 
 | Part | Where | Notes |
 |---|---|---|
-| DNS and HTTPS | Cloudflare, domain `reraready.site` | `navispaces` A record, proxied |
+| DNS and HTTPS | Cloudflare, domain `navispaces.com` | A records for the bare domain and `www`, proxied. The older `navispaces` record on `reraready.site` is kept |
 | Server | AWS Lightsail, Ubuntu 24.04, 2 GB memory plus 2 GB swap | Only ports 22 and 80 need to be open |
 | Web server | nginx, `/etc/nginx/sites-available/navispaces` | Copy of `deploy/nginx.conf`. Also limits request rates |
 | App | `/srv/navispaces`, systemd service `navispaces` | Copy of `deploy/navispaces.service`. Starts on boot, restarts on failure |
@@ -69,8 +71,8 @@ the map on the live site while it worked in development.
 
 | Setting | Value | Why |
 |---|---|---|
-| DNS, `navispaces` A record | Server IP, proxied | |
-| SSL/TLS mode | Flexible | The server listens on port 80 only. Full or Full (strict) gives error 522 |
+| DNS, `navispaces.com` and `www` A records | Server IP, proxied | Same for the older `navispaces` record on `reraready.site` |
+| SSL/TLS mode | Flexible, on each domain | The server listens on port 80 only. Full or Full (strict) gives error 522. A domain new to Cloudflare may start on Full, so set this on `navispaces.com` too |
 | Always Use HTTPS | On | Sign-in cookies are only sent over https, so sign-in fails on the http address |
 
 With Flexible, traffic between Cloudflare and the server is not encrypted, and that includes phone numbers and the
