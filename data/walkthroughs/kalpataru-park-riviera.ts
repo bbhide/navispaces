@@ -290,7 +290,7 @@ const placeFive = (r: Rect) => shift(mirrorRect(r), [-8.36, -7.9]);
 
 const flats: FloorFlat[] = [
   fromUnit(1, "2 BHK Premia A", premiaA, [8.31, -7.9]),
-  fromUnit(2, "3 BHK Grande A", grandeA, [8.31, 0.47]),
+  { ...fromUnit(2, "3 BHK Grande A", grandeA, [8.31, 0.47]), tour: { slug: "grande-a", file: "/tours/kalpataru-grande-a.html" } },
   {
     no: 3, type: "2 BHK Optima A", origin: [0, 0],
     solid: [

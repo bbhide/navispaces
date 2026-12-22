@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { createWalkthrough } from "@/lib/walkthrough/engine";
 import type { ViewState, Walkthrough } from "@/lib/walkthrough/types";
@@ -235,6 +236,7 @@ export function WalkthroughExplorer({ project }: { project: Walkthrough }) {
                       {f.unit
                         ? <button className="btn" onClick={() => enterFlat(f.no)}>Walk through apartment {f.no}</button>
                         : <p>The walkthrough for this flat is not built yet.</p>}
+                      {f.tour && <Link className="btn btn-quiet" href={`/walkthrough/${project.slug}/${f.tour.slug}`}>See it furnished and lit</Link>}
                     </div>
                   )}
                 </li>
@@ -248,6 +250,7 @@ export function WalkthroughExplorer({ project }: { project: Walkthrough }) {
             <div>
               <h2 ref={heading} tabIndex={-1}>Apartment {flat}</h2>
               <p className="small muted">{chosenFlat.type}, Wing A. Sizes are as printed on the floor plan. Pick a room to {view === "walk" ? "walk there" : "find it on the model"}.</p>
+              {chosenFlat.tour && <p className="wk-furnished"><Link className="btn" href={`/walkthrough/${project.slug}/${chosenFlat.tour.slug}`}>See it furnished and lit</Link></p>}
             </div>
             <ol className="wk-rooms">
               {rooms.map((r) => (

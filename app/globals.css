@@ -302,6 +302,15 @@ body:has(.notice-own) .notice:not(.notice-own) { display: none; }
 .wk-head p { margin: 0.3rem 0 0; max-width: 40ch; }
 .wk-head .board { font-size: 1.75rem; }
 .wk-sources { margin-bottom: 1.25rem; }
+.wk-furnished { margin: 0.6rem 0 0; }
+.wk-furnished .btn { display: inline-flex; align-items: center; width: auto; min-height: 44px; padding: 0 1.1rem; }
+.wk .tour-flat .btn + .btn { margin-left: 0.5rem; background: var(--surface); color: var(--ink); }
+/* A furnished walkthrough fills the screen under the header: notice, a title bar, then the frame. */
+.furnished { display: flex; flex-direction: column; height: calc(100dvh - var(--head-h)); min-height: 460px; }
+.furnished-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 0.4rem 1rem; border-bottom: 1px solid var(--line); background: var(--surface); }
+.furnished-bar h1 { font-size: 1.05rem; margin: 0; }
+.furnished-bar a { display: inline-flex; align-items: center; min-height: 40px; font-size: 0.9rem; }
+.furnished iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #cfc3b3; }
 .wk .tour-stage { scroll-margin-top: calc(var(--head-h) + 8px); }
 .wk .tour-canvas { height: 560px; }
 .wk .tour-bar .seg { flex: 0 1 auto; }
@@ -483,6 +492,10 @@ body:has(.notice-own) .notice:not(.notice-own) { display: none; }
   .wk .tour-canvas { height: min(420px, 62svh); }
   .wk .tour-bar .seg { flex: 1 1 auto; }
   .notice-own { height: auto; padding: 0.4rem 1rem; line-height: 1.4; white-space: normal; }
+  .furnished-bar { flex-wrap: nowrap; padding: 0.15rem 0.75rem; }
+  .furnished-bar h1 { font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .furnished-bar a { flex: none; }
+  .furnished-bar a span { display: none; }
   .wk-turn .btn { flex: 1 1 40%; }
   .wk-tour .btn { font-size: 0.9rem; line-height: 1.2; }
   .wk-rooms button { grid-template-columns: 1fr 5.3rem 5.6rem; padding: 0.35rem 0.6rem; font-size: 0.85rem; }

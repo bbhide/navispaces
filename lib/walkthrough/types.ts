@@ -64,6 +64,8 @@ export interface FloorFlat {
   type: string;
   /** A flat that can be walked through, and where its own origin sits on the floor. */
   unit?: Unit;
+  /** A furnished, lit version of this flat: a self-contained page under public/, shown at /walkthrough/<project>/<slug>. */
+  tour?: { slug: string; file: string };
   origin: Point;
   /** What to draw on the floor: solid blocks, with the rooms and door gaps taken out of them. */
   solid: Rect[];
