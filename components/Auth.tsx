@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { gaEvent } from "@/lib/track";
 
 export interface Me {
   phone: string; // masked
@@ -139,12 +140,15 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
   async function verify(e: React.FormEvent) {
     e.preventDefault();
     const data = await post("/api/otp/verify", { phone, code, consentContact: contact, consentAlerts: alerts, reason });
-    if (data) onDone(data.lead);
+    if (data) {
+      gaEvent("login", { method: "phone" });
+      onDone(data.lead);
+    }
   }
 
   return (
     <div className="veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="login" role="dialog" aria-modal="true" aria-labelledby="login-title">
+      <div className="login" role="dialog" aria-modal="true" aria-labelledby="login-title" data-clarity-mask="true">
         <h2 id="login-title">{step === "phone" ? "Sign in with your mobile number" : "Enter the 6-digit code"}</h2>
         <p className="muted small">
           {reason === "Sign in" ? "Sign in to get cost sheets and ask for a call back." : `${reason} needs a verified number.`} Prices,

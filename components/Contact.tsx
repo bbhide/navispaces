@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { gaEvent } from "@/lib/track";
 import { useAuth } from "./Auth";
 
 export function Contact({ slug, name, whatsapp }: { slug: string; name: string; whatsapp: string }) {
@@ -11,6 +12,7 @@ export function Contact({ slug, name, whatsapp }: { slug: string; name: string; 
     requireLogin(channel === "call" ? "A call back" : "A WhatsApp chat", async () => {
       const res = await fetch("/api/callback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, channel }) });
       setSent(res.ok ? channel : "error");
+      if (res.ok) gaEvent("generate_lead", { lead_source: channel, project: slug });
       if (res.ok && channel === "whatsapp" && whatsapp) {
         window.open(`https://wa.me/${whatsapp}?text=${encodeURIComponent(`I would like details of ${name}.`)}`, "_blank", "noopener");
       }

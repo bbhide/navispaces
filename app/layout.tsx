@@ -3,7 +3,8 @@ import { Archivo } from "next/font/google";
 import { AuthProvider } from "@/components/Auth";
 import { CompareProvider } from "@/components/Compare";
 import { Header } from "@/components/Header";
-import { SITE } from "@/lib/site";
+import { Analytics } from "@/components/Analytics";
+import { ANALYTICS, SITE } from "@/lib/site";
 import "./globals.css";
 
 const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {children}
           </CompareProvider>
         </AuthProvider>
+        {ANALYTICS.on && <Analytics googleTag={ANALYTICS.googleTag} clarity={ANALYTICS.clarity} />}
       </body>
     </html>
   );

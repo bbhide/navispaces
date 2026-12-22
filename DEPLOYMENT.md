@@ -80,6 +80,21 @@ With Flexible, traffic between Cloudflare and the server is not encrypted, and t
 desk key. Before collecting real leads, add a Cloudflare origin certificate to nginx, open port 443 and switch to
 Full (strict).
 
+## Analytics
+
+| What | Where it is set | Notes |
+|---|---|---|
+| Google Analytics | Google tag `GTM-5T46S9PC`, which sends to property `G-9BB79ERZ94` | Page views, scrolls and outbound clicks are collected by the tag itself. The app adds two events: `generate_lead` when a call back or WhatsApp chat is requested, and `login` after sign-in |
+| Microsoft Clarity | Project `zx8h3yjv3q` | Records sessions. The sign-in box is masked |
+| Search Console | Domain property `navispaces.com`, verified by a TXT record in Cloudflare DNS | Nothing in the code. Do not delete the `google-site-verification` record |
+
+Both ids are in `lib/site.ts` and loaded by `components/Analytics.tsx`. They load only in a build made with
+`SITE_URL=https://navispaces.com`, which is what `deploy/update.sh` does, so local and staging visits are not counted.
+They never load on `/desk` or `/admin`, because those pages show buyers' phone numbers.
+
+Never send a phone number in an event. To count call back requests as conversions, mark `generate_lead` as a key
+event in the Analytics property.
+
 ## Sales desk key
 
 `/desk` asks for this key. To see it, on the server:
