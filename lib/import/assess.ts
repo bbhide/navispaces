@@ -16,6 +16,12 @@ interface Row {
   review: { lat: number | null; lon: number | null; node: string | null; state: string; code: string | null; reason: string | null } | null;
 }
 
+/**
+ * Whatever changes many projects in one transaction takes this first. Each locks projects in an order of its own,
+ * and two at once could otherwise wait for each other for ever. Held until the transaction ends.
+ */
+export const lockCatalogue = (q: Query) => q("select pg_advisory_xact_lock(727002)");
+
 export const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 /**
@@ -27,7 +33,10 @@ export const todayUtc = () => new Date().toISOString().slice(0, 10);
  * Returns the ids it changed.
  */
 export async function assess(q: Query, source: string, today = todayUtc(), fresh: ReadonlySet<number> = new Set()): Promise<number[]> {
+  await lockCatalogue(q);
   await q("select set_config('navispaces.writer', 'import', true)");
+  // The locks come first, in a statement of their own, so that what is read next is what the last staff save left.
+  await q("select p.id from projects p where not p.sample order by p.id for update of p");
   const [rows, nodes] = [
     await q<Row>(
       `select p.id, p.node, p.node_set_by, p.tier, p.tier_set_by, p.held_reason, p.position_checked,

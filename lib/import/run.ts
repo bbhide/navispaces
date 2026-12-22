@@ -1,9 +1,10 @@
+import { audit } from "../audit";
 import { invalidateCatalogue, logChanges, type Change, type RegisterFields, type StaffFields } from "../catalog";
 import { q, tx, type Query } from "../db";
 import { indexNow } from "../indexnow";
 import type { Phase } from "../types";
 import { loadAreas } from "./areas";
-import { assess, batches, todayUtc } from "./assess";
+import { assess, batches, lockCatalogue, todayUtc } from "./assess";
 import { readExtract, Refused, type Extract, type PhaseFacts } from "./extract";
 import { bestPoint, middleRate, projectStatus, RULES } from "./rules";
 
@@ -28,7 +29,14 @@ export interface RunResult extends Partial<Counts> {
   refused_reason: string | null;
   notes: string[];
 }
-interface Options { dir: string; dryRun?: boolean; startedBy: string; today?: string }
+interface Options {
+  dir: string;
+  dryRun?: boolean;
+  startedBy: string;
+  today?: string;
+  /** Someone has looked and the fall in registrations is real. Kept with the run and in the audit list. */
+  acceptFall?: boolean;
+}
 
 /** Claims the one place for a running import. Null when another holds it. */
 export async function startRun(o: Pick<Options, "dryRun" | "startedBy">): Promise<number | null> {
@@ -65,7 +73,14 @@ export async function finishRun(id: number, o: Options): Promise<RunResult> {
     extract = await readExtract(o.dir);
     counts.registrations = extract.phases.length;
     counts.bad = extract.bad.length;
-    await refuseIfShrunk(extract.phases.length);
+    const fall = await fallSince(extract.phases.length);
+    if (fall && !o.acceptFall)
+      throw new Refused(`${fall} A fall of more than ${RULES.maxFall * 100}% looks like a broken extract. If it is real, an admin can accept it under Imports, or run the script with --accept-fall.`);
+    if (fall) {
+      notes.push(`${fall} The fall was accepted by ${o.startedBy}.`);
+      await q("update import_runs set fall_accepted_by = $2 where id = $1", [id, o.startedBy]);
+      if (!o.dryRun) await audit({ email: o.startedBy }, "import_accept_fall", `import:${id}`, { fall });
+    }
     if (o.dryRun) {
       // The same work in one transaction that is then thrown away, so the counts are the real ones.
       await tx(async (t) => {
@@ -98,14 +113,13 @@ export async function finishRun(id: number, o: Options): Promise<RunResult> {
   return { id, status, refused_reason: reason, notes, ...counts };
 }
 
-async function refuseIfShrunk(now: number) {
+/** What to say when the extract holds far fewer registrations than the last good run, or null. */
+async function fallSince(now: number): Promise<string | null> {
   const [last] = await q<{ registrations: number }>(
     "select registrations from import_runs where status = 'done' and not dry_run order by id desc limit 1",
   );
   if (!now) throw new Refused("The extract has no registrations.");
-  if (last && now < last.registrations * (1 - RULES.maxFall)) {
-    throw new Refused(`The extract has ${now} registrations; the last run had ${last.registrations}. A fall of more than ${RULES.maxFall * 100}% looks like a broken extract.`);
-  }
+  return last && now < last.registrations * (1 - RULES.maxFall) ? `The extract has ${now} registrations; the last run had ${last.registrations}.` : null;
 }
 
 /** Tells search engines about public pages that changed. */
@@ -240,8 +254,8 @@ function projectRow(phases: PhaseFacts[], hasPrices: boolean, today: string): Re
     // Only the brand. The company that filed is on the phase; buyers do not know it by that name.
     developer: agreed(phases.map((p) => p.brand_name)),
     status: projectStatus(phases, today),
-    // The day the last phase is due.
-    possession: dates.every((d) => d !== null) ? dates.reduce((a, b) => (a! > b! ? a : b)) : null,
+    // The day the last phase is due, of those that give one.
+    possession: dates.reduce((a, b) => (a === null || (b !== null && b > a) ? b : a), null),
     towers: total(phases.map((p) => p.tower_count)),
     floors: floors.every((f) => f !== null) ? Math.max(...(floors as number[])) : null,
     units: total(phases.map((p) => p.total_units)),
@@ -254,7 +268,21 @@ function projectRow(phases: PhaseFacts[], hasPrices: boolean, today: string): Re
   };
 }
 
-const slugOf = (text: string) => text.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70).replace(/-$/, "");
+const slugOf = (text: string, longest: number) =>
+  text.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, longest).replace(/-$/, "");
+
+/**
+ * An address for a new project that no project has or had. Two can share a name, or differ only near the end of a long
+ * one, so the later one adds its whole registration number, and a count if even that is taken. `taken` gets the answer.
+ */
+export function freeSlug(name: string, registrationNo: string, taken: Set<string>): string {
+  const plain = slugOf(name, 70);
+  const numbered = [slugOf(name, 55), registrationNo.toLowerCase()].filter(Boolean).join("-");
+  let slug = plain && !taken.has(plain) ? plain : numbered;
+  for (let n = 2; taken.has(slug); n++) slug = `${numbered}-${n}`;
+  taken.add(slug);
+  return slug;
+}
 
 /** One project's worth of the extract, matched to what is stored. */
 interface Plan { id: number | null; slug: string | null; fromExtract: PhaseFacts[]; stored: StoredPhase[] }
@@ -313,11 +341,7 @@ async function importAll(
       if (home !== undefined) planFor(home).fromExtract.push(p);
       else if (created) created.fromExtract.push(p);
       else {
-        // Two projects can share a name. The later one adds its number.
-        const plain = slugOf(p.project_name);
-        const slug = plain && !taken.has(plain) ? plain : slugOf(`${plain} ${p.registration_no}`);
-        taken.add(slug);
-        fresh.push((created = { id: null, slug, fromExtract: [p], stored: [] }));
+        fresh.push((created = { id: null, slug: freeSlug(p.project_name, p.registration_no, taken), fromExtract: [p], stored: [] }));
       }
     }
   }
@@ -331,6 +355,7 @@ async function importAll(
   const mixes = groupBy(x.unit_mix);
   const paid = groupBy(x.prices);
   const badPrices = x.bad.some((b) => b.file === "prices.ndjson");
+  const badProgress = x.bad.some((b) => b.file === "progress.ndjson");
   const badMix = x.bad.some((b) => b.file === "unit_mix.ndjson");
   const created = new Set<number>();
 
@@ -349,6 +374,7 @@ async function importAll(
 
   async function writeBatch(t: Query, batch: Plan[]) {
     const out = { ids: [] as number[], created: [] as number[], phasesCreated: 0, phasesChanged: 0, phasesUnchanged: 0, pricesChanged: 0 };
+    await lockCatalogue(t);
     await t("select set_config('navispaces.writer', 'import', true)");
     const insert = async (sql: string, rows: object[]) => (rows.length ? t(sql, [JSON.stringify(rows)]) : []);
 
@@ -379,7 +405,9 @@ async function importAll(
       for (const p of plan.fromExtract) {
         const old = byNumber.get(p.registration_no);
         const phase_id = old?.id ?? phaseIds.get(p.registration_no)!;
-        const row = phaseRow(p, progress.get(p.registration_no) ?? null, revisions.get(p.registration_no) ?? [], old?.r ?? null);
+        // Missing from a file with bad rows, the figure may be one of those. The one we hold stays.
+        const pct = progress.get(p.registration_no) ?? (badProgress ? old?.r?.progress_pct : null) ?? null;
+        const row = phaseRow(p, pct, revisions.get(p.registration_no) ?? [], old?.r ?? null);
         const sameFacts = same(old?.facts ?? null, p, ["read_at"]);
         const sameRow = same(old?.r ?? null, row, ["read_on"]);
         if (!sameFacts || old!.facts!.read_at !== p.read_at) filings.push({ phase_id, facts: p });

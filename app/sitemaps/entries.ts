@@ -43,7 +43,7 @@ async function fixed(): Promise<Entry[]> {
   const written = publishedGuides();
   return [
     { path: "/", lastModified: newest((await allProjects()).map((p) => new Date(p.updatedAt))) },
-    { path: "/about" }, { path: "/method" }, { path: "/privacy" }, { path: "/terms" },
+    { path: "/compare" }, { path: "/about" }, { path: "/method" }, { path: "/privacy" }, { path: "/terms" },
     // With no guides that page says so, which is not worth finding.
     ...(written.length ? [{ path: "/guides", lastModified: newest(written.map((g) => new Date(g.updated))) }] : []),
   ];

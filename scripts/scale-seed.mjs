@@ -4,11 +4,12 @@
 //   DATABASE_URL=... node --experimental-strip-types --no-warnings scripts/scale-seed.mjs [count] [--force-sample]
 //
 // Every row is marked `sample`; running it again replaces them, and `npm run db:sample -- --remove` takes them out.
-// It also loads the usual invented projects (places and area rates come with those) and publishes every area, so
+// It also loads the usual invented projects (area rates come with those) and the real places, and publishes every area, so
 // that the projects are spread over all of them. Refuses in production unless --force-sample is given.
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { connection } from "../lib/migrate.ts";
+import { loadPlaces } from "./load-reference-data.mjs";
 import { loadSample } from "./load-sample-data.mjs";
 
 const url = process.env.DATABASE_URL;
@@ -69,7 +70,8 @@ const q = async (text, params) => (await client.query(text, params)).rows;
 try {
   await client.connect();
   await q("begin");
-  await loadSample(q, { projects: read("projects"), places: read("places"), connectivity: read("connectivity"), trend: read("locality-trend") });
+  await loadPlaces(q, read("places"));
+  await loadSample(q, { projects: read("projects"), connectivity: read("connectivity"), trend: read("locality-trend") });
   // The import adds these areas on a real database. Here they are needed before it has run.
   await q(
     `insert into nodes (slug, name, sort, lat, lon)

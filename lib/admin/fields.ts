@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { indiaDay } from "@/lib/format";
 
 /** Shared checks for what staff type, on a form or in a spreadsheet. An empty box is null: not known, or not set. */
 
@@ -50,9 +51,7 @@ export function monthOrDate(label: string) {
 }
 
 /** Today in India, YYYY-MM-DD. */
-export function today(now = new Date()): string {
-  return new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
-}
+export const today = indiaDay;
 
 export function slugify(s: string): string {
   return s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 100).replace(/^-+|-+$/g, "");

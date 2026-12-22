@@ -9,7 +9,7 @@ import type { Me } from "./Auth";
 export async function send<T = unknown>(url: string, body: unknown = {}): Promise<{ data: T; error?: undefined } | { data?: undefined; error: string }> {
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive: true }); // still sent if they leave the page straight away
   } catch {
     return { error: "Could not reach the server. Check your connection and try again." };
   }

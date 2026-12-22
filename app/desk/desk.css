@@ -13,3 +13,10 @@
 .desk-notes p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .desk-h { margin: 1.25rem 0 0.6rem; }
 .desk-foot { margin-top: 1rem; }
+
+/* Phones: the lead is below the list, so there is a way back up. */
+.desk-back { display: none; }
+@media (max-width: 860px) {
+  .desk-back { display: block; margin: 0 0 0.75rem; font-size: 0.875rem; }
+  .desk-detail, .desk-list { scroll-margin-top: var(--head-h); }
+}

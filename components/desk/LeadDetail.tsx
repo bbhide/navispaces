@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { STATUSES, type DeskDetail, type DeskLead, type DeskPerson } from "./types";
 import { describe, deskFetch, when } from "./words";
 
@@ -22,6 +22,13 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
       .catch((e: Error) => { if (!stop) setError(e.message); });
     return () => { stop = true; };
   }, [url, version]);
+
+  // On a phone the lead opens below the whole list, out of sight, so go to it.
+  const box = useRef<HTMLDivElement>(null);
+  const loaded = detail !== null;
+  useEffect(() => {
+    if (loaded && window.matchMedia("(max-width: 860px)").matches) box.current?.scrollIntoView();
+  }, [loaded]);
 
   async function act(work: () => Promise<void>) {
     setBusy(true);
@@ -53,7 +60,8 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
   const shown = number && lead.contact.ok ? number : "";
 
   return (
-    <div className="desk-detail">
+    <div className="desk-detail" ref={box}>
+      <p className="desk-back"><a href="#leads">Back to the list</a></p>
       <h2>{shown ? `${shown.slice(0, 5)} ${shown.slice(5)}` : lead.phone}</h2>
       <div className="desk-row">
         <span className={lead.contact.ok ? "tag tag-ok" : "tag tag-stop"}>{lead.contact.ok ? "Can contact" : "Do not contact"}</span>

@@ -7,10 +7,13 @@ import {
   projectName, roadLinks,
 } from "@/lib/catalog";
 import { hasCosts } from "@/lib/cost";
+import { listingFor } from "@/components/NodeListing";
 import { q, tx } from "@/lib/db";
 import { PAGE_SIZE, pageNumber, pageOf } from "@/lib/filters";
+import { price } from "@/lib/format";
 import { packPins, unpackPins } from "@/lib/pins";
 import type { Card } from "@/lib/types";
+import { loadPlaces } from "@/scripts/load-reference-data.mjs";
 import { removeSample } from "@/scripts/load-sample-data.mjs";
 import { call, freshDb } from "../helpers";
 
@@ -65,7 +68,21 @@ describe("sample load", () => {
   test("does not run when anything is in the table", async () => {
     await registerProject();
     expect((await allProjects()).map((p) => p.slug)).toEqual(["filed-only"]);
+    // The stations are real, so a database of real projects gets them all the same.
+    expect(await allPlaces()).toHaveLength(placesJson.length);
+    expect((await allCards())[0].station).not.toBeNull();
   });
+});
+
+test("places: loading again changes nothing, and the table follows the file", async () => {
+  await tx((t) => loadPlaces(t, placesJson));
+  const rows = () => q<{ id: number; name: string }>("select id, name from places order by id");
+  const before = await rows();
+  expect(await tx((t) => loadPlaces(t, placesJson))).toEqual({ added: 0, removed: 0 });
+  expect(await rows()).toEqual(before);
+  const [first, ...rest] = placesJson;
+  expect(await tx((t) => loadPlaces(t, [...rest, { ...first, name: "New name" }]))).toEqual({ added: 1, removed: 1 });
+  await expect(tx((t) => loadPlaces(t, []))).rejects.toThrow("empty");
 });
 
 test("the sample can be taken out without touching a real project", async () => {
@@ -74,6 +91,7 @@ test("the sample can be taken out without touching a real project", async () => 
   expect(await tx((t) => removeSample(t))).toBe(projectsJson.length);
   invalidateCatalogue();
   expect((await adminProjects()).map((p) => p.slug)).toEqual(["filed-only"]);
+  expect(await q("select 1 from places")).toHaveLength(placesJson.length);
 });
 
 describe("merged read model", () => {
@@ -130,6 +148,23 @@ describe("merged read model", () => {
 });
 
 describe("what the public sees", () => {
+  test("a Full project with a charge not entered is not public, and has no cost", async () => {
+    await allProjects();
+    await q("update project_staff set parking = null, other_charges = 0 where project_id = $1", [await idOf()]);
+    expect(await reload()).toBeUndefined();
+    const p = (await adminProject(SLUG))!;
+    expect(p.reasons).toEqual([{ code: "costs", text: "The cost sheet is not complete: enter parking. Enter 0 if there is no charge." }]);
+    expect(p).toMatchObject({ parking: null, otherCharges: 0 });
+    expect(hasCosts(p)).toBe(false);
+  });
+
+  test("a filter page's range is of the flats it is about", async () => {
+    const flats = (await allProjects()).filter((p) => p.node === "panvel").flatMap((p) => p.configs).filter((c) => c.bhk === 2).map((c) => c.price);
+    const { range } = (await listingFor("panvel", "2-bhk"))!;
+    expect(range).toBe(`${price(Math.min(...flats))} to ${price(Math.max(...flats))}`);
+    expect(range).not.toBe((await listingFor("panvel"))!.range);
+  });
+
   test("hidden, held and incomplete projects are left out, and admin sees them with reasons", async () => {
     await allProjects();
     const [a, b, c] = projectsJson.map((p) => p.slug);

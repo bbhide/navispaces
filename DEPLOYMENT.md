@@ -23,7 +23,7 @@ recovery procedure below were written and checked on a laptop only. Try each on 
 | Code | `/srv/navispaces`, a clone of this repo | The scripts run from here |
 | Releases | `/srv/navispaces/releases/<commit>`, `current` links to the live one | The last five are kept |
 | App | systemd service `navispaces` | `deploy/navispaces.service`. Starts on boot, restarts on failure |
-| Scheduled jobs | `navispaces-*.timer`: `backup`, `retention`, `escalate`, `alerts`, `monitor` | See "Scheduled jobs" |
+| Scheduled jobs | `navispaces-*.timer`: `backup`, `retention`, `import`, `escalate`, `alerts`, `monitor` | See "Scheduled jobs" |
 | Settings | `/etc/navispaces.env` and two more, below | Readable by root only, never committed |
 | Database | `/var/lib/navispaces` (PGlite), or Postgres when `DATABASE_URL` is set | |
 
@@ -49,11 +49,15 @@ Every change goes laptop, GitHub, server, in that order. Nothing is copied to th
 
 What `update.sh` does, in order:
 
-1. Stops if files were edited on the server, then pulls `main`.
+1. Stops if files were edited on the server, then pulls `main`. It also stops if nginx does not have Cloudflare's
+   address list (`/etc/nginx/conf.d/cloudflare-realip.conf`, see "Set up a new server", step 4), because all visitors
+   would then share one set of limits. Check the file is on the server before the first release with this rule.
 2. Refuses a commit whose GitHub Actions run is failing, unfinished or missing. If it cannot ask GitHub (no `gh` and
    no `GITHUB_TOKEN`), it warns and carries on. `SKIP_CI_CHECK=1` overrides it in an emergency.
 3. Builds in `releases/<commit>`. The running site is not touched. A failed build leaves nothing behind.
-4. With `DATABASE_URL` set, runs `npm run db:migrate` before the build and the switch.
+4. With `DATABASE_URL` set, runs `npm run db:migrate` and then `npm run db:reference` before the build and the
+   switch. The second loads what is real whatever projects there are: stations, schools, hospitals and areas. It
+   writes only what differs, and removing the sample leaves it.
 5. Points `current` at the new release, restarts, and asks `/api/health` for the new commit. If that fails, it puts
    the previous release back by itself.
 6. Clears the Cloudflare cache, installs nginx config and timers if they changed, and removes old releases.
@@ -90,6 +94,10 @@ The same release changes what the app needs, so do these **before** it, in this 
 4. Release, then add the first admin ("Staff").
 
 ### Sign-in while the site is a demo
+
+A code is tied to the browser that asked for it, by a cookie that lasts 30 minutes (`__Host-otp`), and the codes are
+in `otp_codes` (migration `0070`). Knowing a number is not enough to replace its code or lock its owner out. The old
+`otps` table is left so that a rollback still works.
 
 Until real SMS works, the code is shown on the page. Whoever asks for a code can then sign in as that number, so it
 works only for the numbers you list. In `/etc/navispaces.env`:
@@ -176,9 +184,10 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token that signs uploads and deletes | Run | See below |
 | `R2_BUCKET` | Bucket the pictures are written to | Run | See below |
-| `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time. `update.sh` does not yet pass it to the build | Run and build | Unless all five `R2_*` are set, pictures are kept on the server |
+| `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time; `update.sh` passes it to the build, so run `REBUILD=1 update.sh` after changing it | Run and build | Unless all five `R2_*` are set, pictures are kept on the server |
 | `INDEXNOW_KEY` | Tells Bing and others which pages changed. 8 to 128 letters, digits or `-` | Run | Off. Also off before launch |
-| `RERA_EXTRACT_DIR` | Folder `scripts/import-rera.mjs` reads when none is given | Run (script) | The folder must be given |
+| `RERA_EXTRACT_DIR` | Folder of the RERA Inspector extract: what `npm run import:rera` reads when none is given, and what "Run import" in `/admin` reads | Run | The script needs a folder; the admin buttons are not offered; the nightly import stays off |
+| `RERA_EXTRACT_FETCH` | A shell command that puts tonight's extract in `RERA_EXTRACT_DIR`, such as a copy from object storage. Run as the `navispaces` user before each nightly import; if it fails, nothing is imported | Run | The nightly import reads whatever is in the folder |
 | `ALERT_WEBHOOK` | Where `monitor.sh` posts faults, as `{"text": "..."}`. A secret | Run | Faults are only logged |
 | `RELEASE_COMMIT` | Overrides the commit `/api/health` reports | Run | Read from the release's `RELEASE` file |
 | `BACKUP_STATUS_FILE` | Where the last backup time is written and read | Run | `/var/lib/navispaces-status/last-backup` |
@@ -186,6 +195,9 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 
 `NODE_ENV`, `NEXT_PHASE` and `VITEST` are set by the service file, Next.js and the test runner; do not set them.
 systemd sets `STATE_DIRECTORY` for the monitor.
+
+For development only, never on a server: `TEST_DATABASE_URL` (Postgres for `npm run test:pg`; the tests set `TEST_DB`
+and `TEST_DB_TEMPLATE` from it) and `NEXT_DIST_DIR` (another build folder, so two builds do not collide).
 
 `/etc/navispaces-deploy.env`, read by `update.sh` and `rollback.sh`. All optional. Mode 600, root.
 
@@ -214,7 +226,8 @@ scripts against a throwaway folder).
 | Timer | Runs | What | On when |
 |---|---|---|---|
 | `navispaces-backup` | 02:00 India | Encrypted backup off the server | `/etc/navispaces-backup.env` exists |
-| `navispaces-retention` | 02:30 India | `scripts/retention.sh`: deletes what the privacy notice says we do not keep. With PGlite it stops the app for a few seconds | Always |
+| `navispaces-retention` | 02:30 India | `scripts/retention.sh`: deletes what the privacy notice says we do not keep, including old sign-in codes and counts by hashed network address. With PGlite it stops the app for a few seconds | Always |
+| `navispaces-import` | 03:00 India | `scripts/import.sh`: runs `RERA_EXTRACT_FETCH` if set, then imports `RERA_EXTRACT_DIR`. With PGlite the app is stopped meanwhile | `RERA_EXTRACT_DIR` is set |
 | `navispaces-escalate` | Every 5 minutes | Chases unanswered callback requests | `JOB_KEY` is set |
 | `navispaces-alerts` | Every 15 minutes | Price and possession alerts. Nothing is sent from 21:00 to 09:00 India | `JOB_KEY` is set |
 | `navispaces-monitor` | Every 5 minutes | `scripts/monitor.sh`, below | Always |
@@ -288,7 +301,7 @@ database, so the app is stopped):
 ```bash
 cd /srv/navispaces/current
 sudo systemctl stop navispaces
-sudo -u navispaces DATA_DIR=/var/lib/navispaces node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
+sudo -u navispaces NODE_ENV=production DATA_DIR=/var/lib/navispaces node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
 sudo systemctl start navispaces
 ```
 
@@ -296,8 +309,39 @@ With Postgres the app can stay up:
 
 ```bash
 cd /srv/navispaces/current
-DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
+DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" NODE_ENV=production node --experimental-strip-types scripts/staff.mjs add EMAIL "NAME" admin
 ```
+
+## Import from RERA Inspector
+
+Put the extract (`integrations/rera-inspector/README.md`) in a folder the `navispaces` user can read and set
+`RERA_EXTRACT_DIR` to it. Then use `/admin`, "Imports": "Dry run" first, then "Run import". From the server with
+Postgres:
+
+```bash
+cd /srv/navispaces/current
+DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" NODE_ENV=production npm run import:rera -- FOLDER --dry-run
+```
+
+With PGlite, stop the app first and use `DATA_DIR=/var/lib/navispaces` as under "Staff". An import never changes what
+staff entered and never publishes a project.
+
+Keep `NODE_ENV=production` in these commands. With it, a script that finds neither `DATABASE_URL` nor `DATA_DIR` stops,
+instead of writing to a new, empty database in the current folder.
+
+Every night `navispaces-import` does the same, once `RERA_EXTRACT_DIR` is set and `update.sh` has run. To have the
+extract copied in first, set `RERA_EXTRACT_FETCH`. **Nothing makes that extract yet**: see `docs/known-issues.md`.
+
+A run is refused when the registrations fell by more than 10% since the last good one, because that is usually a broken
+extract. If the fall is real, an admin presses "Accept the fall and import" under "Imports", or add `--accept-fall` to
+the command. Who accepted it is kept with the run and in the audit list. The next runs compare with the new number.
+
+## Load and size tests
+
+Run on staging or a laptop, never on the live site. `scripts/scale-seed.mjs` fills a test Postgres with 4,000 invented
+projects (`npm run db:sample -- --remove` takes them out). `scripts/load-test.mjs ADDRESS` signs in many invented
+buyers; the comment at its top says which settings the server needs, and `--allow-remote` is needed for any address
+but this machine. It leaves invented leads behind, so use a database you can throw away.
 
 ## Analytics
 
@@ -457,6 +501,8 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
 To move existing leads, restore a backup (above).
 
 ## Before go-live
+
+The switch list, in order, is in [HANDOVER.md](HANDOVER.md). Also:
 
 - `public/tours/kalpataru-grande-a.html` is a real developer's walkthrough, shown nowhere until permission is in
   writing. The file itself is in this public repository, so anyone can read it there. It must move to private storage

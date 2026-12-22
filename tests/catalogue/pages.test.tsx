@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { prerender } from "react-dom/static";
 import { beforeAll, expect, test, vi } from "vitest";
 import ComparePage from "@/app/compare/page";
+import { GET as costSheet } from "@/app/api/cost-sheet/[slug]/route";
 import NodePage, { generateMetadata as nodeMetadata } from "@/app/navi-mumbai/[node]/page";
 import FilterPage from "@/app/navi-mumbai/[node]/[filter]/page";
 import NodePageN from "@/app/navi-mumbai/[node]/page/[n]/page";
@@ -14,6 +15,8 @@ import projectsJson from "@/data/projects.json";
 import { allProjects, invalidateCatalogue } from "@/lib/catalog";
 import { q } from "@/lib/db";
 import { PAGE_SIZE } from "@/lib/filters";
+import { createSession, setSessionCookie } from "@/lib/session";
+import { call } from "../helpers";
 
 // Pages are awaited first, as Next does before it sends anything, so notFound() and redirects reach the test.
 vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push() {} }), usePathname: () => "/" }));
@@ -93,4 +96,28 @@ test("a long list is cut into pages joined by plain links, and the home page doe
   expect(second).toContain('href="/navi-mumbai/ulwe"');
   expect((await nodeMetadata(params({ node: "ulwe" }))).alternates?.canonical).toBe("/navi-mumbai/ulwe");
   expect((await sitemap()).filter((e) => e.url.includes("/projects/"))).toHaveLength(total);
+});
+
+test("a project with no floors on record gets a cost sheet without a floor", async () => {
+  const [p] = projectsJson;
+  await q("insert into leads (id, phone) values ('l1', '9000000001')");
+  await call(async () => { await setSessionCookie(await createSession(q, "l1")); return new Response(null, { status: 204 }); });
+  const sheet = async () => (await call(costSheet, { url: `/api/cost-sheet/${p.slug}?floor=9`, params: { slug: p.slug } })).text;
+  expect(await sheet()).toContain("Floor rise");
+  const found = (await allProjects()).find((x) => x.slug === p.slug)!;
+  const floors = found.floors;
+  found.floors = 0;
+  expect(await sheet()).not.toMatch(/[Ff]loor (rise|0|9)|NaN|null/);
+  expect(await html(ProjectPage(params({ slug: p.slug })))).not.toMatch(/Floor \d+ of|of 0/);
+  found.floors = floors;
+});
+
+test("with no station near, the compare and project pages say so", async () => {
+  await q("delete from places where kind = 'station'");
+  invalidateCatalogue();
+  const [a, b] = projectsJson;
+  const compare = await html(ComparePage({ searchParams: Promise.resolve({ p: `${a.slug},${b.slug}` }) }));
+  expect(compare).toContain("No station within range");
+  expect(compare).not.toMatch(/Infinity|NaN|undefined/);
+  expect(await html(ProjectPage(params({ slug: a.slug })))).toContain("No station within range");
 });

@@ -6,6 +6,7 @@ import { q, tx } from "@/lib/db";
 import { saveProject } from "@/lib/saved";
 import { changeConsent } from "@/lib/session";
 import type { AlertMessage } from "@/lib/whatsapp";
+import { savedList } from "@/lib/saved";
 import { call, freshDb } from "../helpers";
 
 let projects: { id: number; slug: string; name: string }[];
@@ -24,7 +25,7 @@ async function buyer(id: string, alerts: boolean, ...saves: number[]) {
   if (alerts) await tx((t) => changeConsent(t, id, { alerts: true }));
   for (const i of saves) await saveProject(id, projects[i].slug);
 }
-const change = (i: number, field: string, old: string, next: string) =>
+const change = (i: number, field: string, old: string | null, next: string | null) =>
   q("insert into catalogue_changes (project_id, field, old, new, source) values ($1, $2, $3, $4, 'import')", [projects[i].id, field, old, next]);
 const rows = () => q<{ lead_id: string; status: string; reason: string | null }>("select lead_id, status, reason from alerts order by id");
 
@@ -142,6 +143,44 @@ describe("alerts", () => {
     for (let i = 0; i < 2; i++) expect(await sendAlerts(noon(), fail)).toMatchObject({ held: 1 });
     expect(await sendAlerts(noon(), fail)).toMatchObject({ skipped: 1 });
     expect((await rows())[0]).toMatchObject({ status: "skipped", reason: "send failed" });
+  });
+
+  test("a fact that goes missing is not told, nor is its return; a move across the gap is", async () => {
+    await buyer("1", true, 0, 1);
+    await change(0, "possession", "2028-06", null);
+    expect(await queueAlerts()).toBe(0);
+    await change(0, "possession", null, "2028-06");
+    await change(1, "possession", "2028-06", null);
+    await change(1, "possession", null, "2028-12");
+    await runAlerts(noon(), send);
+    expect(sent.map((m) => m.changes)).toEqual(["Possession: Jun 2028 to Dec 2028"]);
+    // Known when it was queued, and gone before it was sent.
+    await change(0, "possession", "2028-06", "2029-01");
+    await queueAlerts();
+    await change(0, "possession", "2029-01", null);
+    await runAlerts(at("12:00", 1), send);
+    expect(sent).toHaveLength(1);
+  });
+
+  test("no price is told for a project that is not Full, even when one was logged", async () => {
+    await buyer("1", true, 0, 1);
+    await change(0, "ratePerSqft", "7000", "7500");
+    await queueAlerts();
+    await q("update projects set tier = 'register' where id = any($1::int[])", [[projects[0].id, projects[1].id]]);
+    await change(1, "priceMin", "5000000", "5500000");
+    expect(await queueAlerts()).toBe(0);
+    invalidateCatalogue();
+    await sendAlerts(noon(), send);
+    expect(sent).toEqual([]);
+    expect((await savedList("1")).flatMap((s) => s.changes)).toEqual([]);
+  });
+
+  test("a run that goes on past 21:00 stops sending", async () => {
+    await buyer("1", true, 0);
+    await buyer("2", true, 0);
+    await change(0, "possession", "2027-06", "2027-12");
+    await queueAlerts();
+    expect(await sendAlerts(() => (sent.length ? at("21:00") : at("20:59")), send)).toMatchObject({ sent: 1, held: 1 });
   });
 
   test("the job route needs the key", async () => {

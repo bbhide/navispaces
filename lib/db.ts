@@ -117,7 +117,7 @@ async function openPostgres(url: string): Promise<Client> {
 async function openEmbedded(): Promise<Client> {
   // A build must never open the on-disk database that a running app holds.
   const building = process.env.NEXT_PHASE === "phase-production-build";
-  const dir = building ? "memory://" : (process.env.DATA_DIR ?? path.join(process.cwd(), ".data"));
+  const dir = building ? "memory://" : (process.env.DATA_DIR || path.join(process.cwd(), ".data"));
   const memory = dir.startsWith("memory://");
   if (!memory) mkdirSync(dir, { recursive: true });
   const pg = memory ? new PGlite() : new PGlite(path.join(dir, "pg"));

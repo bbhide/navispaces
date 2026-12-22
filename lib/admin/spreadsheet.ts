@@ -4,6 +4,7 @@ import { q, tx, type Query } from "@/lib/db";
 import type { Staff } from "@/lib/staff";
 import { date, number, required, today } from "./fields";
 import { parse, Refusal } from "./http";
+import { lockCatalogue } from "@/lib/import/assess";
 import { addPhase, addPrice, configsBody, factsBody, insertProject, newProjectBody, setConfigs, setFacts, setNode, type Facts } from "./projects";
 import { changeWithin, refresh, type FieldChange, type Touched } from "./save";
 import { readSheetFile, type SheetRow } from "./sheet-file";
@@ -25,7 +26,7 @@ export const COLUMNS: { key: string; help: string }[] = [
   { key: "towers", help: "Whole number." },
   { key: "floors", help: "Whole number." },
   { key: "units", help: "Number of homes." },
-  { key: "rate_per_sqft", help: "Asking rate in rupees per sq ft of carpet. A new rate is recorded as a price change, so it needs a price source." },
+  { key: "rate_per_sqft", help: "Asking rate in rupees per sq ft of carpet. A new rate is recorded as a price change, so it needs a price source. A spreadsheet cannot correct a rate already recorded for the same day: do that on the project's own page, under Record a price change." },
   { key: "price_source", help: "Where the price comes from, such as a cost sheet and its date." },
   { key: "last_checked", help: "The day the price was checked, as YYYY-MM-DD. Today when a new rate is given without a date." },
   { key: "floor_rise", help: "Rupees per sq ft for each floor." },
@@ -162,6 +163,7 @@ async function applyRow(run: Query, staff: Pick<Staff, "email">, row: SheetRow):
 
 /** Works through the rows inside a transaction. A bad row is undone by itself, so the ones after it can still be checked. */
 async function work(run: Query, staff: Pick<Staff, "email">, rows: SheetRow[]) {
+  await lockCatalogue(run);
   const plan: PlanRow[] = [];
   const touched: Touched[] = [];
   const lines = new Map<number, number>();

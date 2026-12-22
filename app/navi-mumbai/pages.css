@@ -1,18 +1,20 @@
-.facts { overflow-wrap: break-word; }
-.facts h1 { margin-bottom: 1rem; font-size: clamp(2rem, 5vw, 2.75rem); }
-.facts h2 { margin: 2rem 0 0.75rem; font-size: 1.5rem; }
-.facts .table-scroll { overflow-x: auto; margin: 0 0 1rem; }
-.facts table { width: 100%; border-collapse: collapse; margin: 0 0 1rem; background: var(--surface); border: 2px solid var(--ink); }
-.facts .table-scroll table { margin: 0; }
-.facts caption { text-align: left; font-size: 0.875rem; color: var(--slate); padding-bottom: 0.3rem; }
-.facts th, .facts td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
-.facts thead th { font-size: 0.8rem; font-weight: 500; color: var(--slate); background: var(--wash); }
-.facts .total th, .facts .total td { font-weight: 800; }
-.facts .draft { border: 2px solid var(--ink); border-radius: 6px; background: var(--wash); padding: 0.6rem 0.8rem; font-size: 0.9rem; }
-.facts code { overflow-wrap: anywhere; }
+.info-page { overflow-wrap: break-word; }
+.info-page h1 { margin-bottom: 1rem; font-size: clamp(2rem, 5vw, 2.75rem); }
+.info-page h2 { margin: 2rem 0 0.75rem; font-size: 1.5rem; }
+.info-page .table-scroll { overflow-x: auto; margin: 0 0 1rem; }
+.info-page table { width: 100%; border-collapse: collapse; margin: 0 0 1rem; background: var(--surface); border: 2px solid var(--ink); }
+.info-page .table-scroll table { margin: 0; }
+.info-page caption { text-align: left; font-size: 0.875rem; color: var(--slate); padding-bottom: 0.3rem; }
+.info-page th, .info-page td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.info-page thead th { font-size: 0.8rem; font-weight: 500; color: var(--slate); background: var(--wash); }
+.info-page .total th, .info-page .total td { font-weight: 800; }
+.info-page .draft { border: 2px solid var(--ink); border-radius: 6px; background: var(--wash); padding: 0.6rem 0.8rem; font-size: 0.9rem; }
+.info-page code { overflow-wrap: anywhere; }
 .duty { display: grid; gap: 1rem; margin-bottom: 1rem; }
 .duty-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; align-items: end; }
 .duty-check { display: flex; gap: 0.5rem; align-items: center; min-height: 40px; }
 @media (max-width: 520px) {
-  .facts th, .facts td { padding: 0.4rem; font-size: 0.875rem; }
+  .info-page th, .info-page td { padding: 0.4rem; font-size: 0.875rem; }
 }
+/* A table wider than a phone scrolls sideways; its caption stays inside the screen. */
+@media (max-width: 600px) { .info-page caption { max-width: calc(100vw - 2rem); } }

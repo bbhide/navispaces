@@ -1,17 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { allInCost, emi, grossYield } from "@/lib/cost";
-import { price, rupees } from "@/lib/format";
+import { allInCost, emi, grossYield, type Charges } from "@/lib/cost";
+import { bhkList, price, rupees } from "@/lib/format";
 import { track } from "@/lib/track";
 import type { Project } from "@/lib/types";
 import { useAuth } from "./Auth";
 
-type P = Pick<Project, "slug" | "name" | "status" | "floors" | "floorRise" | "floorRiseFrom" | "parking" | "otherCharges" | "configs" | "maintenancePerSqft">;
+type P = Pick<Project, "slug" | "name" | "status" | "floors" | "floorRiseFrom" | "configs"> & Charges;
 
 export function CostCalculator({ project: p }: { project: P }) {
   const [ci, setCi] = useState(0);
-  const [floor, setFloor] = useState(Math.min(p.floors, 8));
+  const [floor, setFloor] = useState(p.floors > 0 ? Math.min(p.floors, 8) : null);
   const [parking, setParking] = useState(true);
   const [woman, setWoman] = useState(false);
   const [invest, setInvest] = useState(false);
@@ -23,7 +23,7 @@ export function CostCalculator({ project: p }: { project: P }) {
   const loan = cost.agreement * 0.8;
   const monthly = emi(loan, 8.5, 20);
   const upkeep = cfg.carpet * p.maintenancePerSqft;
-  const sheetUrl = `/api/cost-sheet/${p.slug}?c=${ci}&floor=${floor}&parking=${parking ? 1 : 0}&woman=${woman ? 1 : 0}`;
+  const sheetUrl = `/api/cost-sheet/${p.slug}?c=${ci}${floor === null ? "" : `&floor=${floor}`}&parking=${parking ? 1 : 0}&woman=${woman ? 1 : 0}`;
 
   function showInvest(on: boolean) {
     setInvest(on);
@@ -41,15 +41,17 @@ export function CostCalculator({ project: p }: { project: P }) {
           {p.configs.map((c, i) => (
             <label key={i} className="config">
               <input type="radio" name="config" checked={ci === i} onChange={() => setCi(i)} />
-              <span><b>{c.bhk} BHK</b>, {c.carpet} sq ft carpet</span>
+              <span><b>{bhkList([c.bhk])}</b>, {c.carpet} sq ft carpet</span>
               <b>{price(c.price)}</b>
             </label>
           ))}
         </fieldset>
-        <label className="range">
-          <span>Floor {floor} of {p.floors}</span>
-          <input type="range" min={1} max={p.floors} value={floor} onChange={(e) => setFloor(Number(e.target.value))} />
-        </label>
+        {floor !== null && (
+          <label className="range">
+            <span>Floor {floor} of {p.floors}</span>
+            <input type="range" min={1} max={p.floors} value={floor} onChange={(e) => setFloor(Number(e.target.value))} />
+          </label>
+        )}
         <div>
           <label className="check"><input type="checkbox" checked={parking} onChange={(e) => setParking(e.target.checked)} /><span>Add one covered parking space ({price(p.parking)})</span></label>
           <label className="check"><input type="checkbox" checked={woman} onChange={(e) => setWoman(e.target.checked)} /><span>Registered in a woman&rsquo;s name (1% lower stamp duty)</span></label>
@@ -86,7 +88,7 @@ export function CostCalculator({ project: p }: { project: P }) {
           <button className="btn" onClick={() => requireLogin("The full cost sheet", () => window.location.assign(sheetUrl))}>
             Get this cost sheet
           </button>
-          <p className="small muted">Opens a printable sheet for this flat and floor. Needs a verified mobile number.</p>
+          <p className="small muted">Opens a printable sheet for this flat{floor !== null && " and floor"}. Needs a verified mobile number.</p>
         </div>
       </div>
     </div>

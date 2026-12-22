@@ -7,7 +7,7 @@ import { q, tx, type Query } from "@/lib/db";
 import { inBoundary } from "@/lib/geo";
 import type { Staff } from "@/lib/staff";
 import type { Boundary } from "@/lib/types";
-import { assess } from "./assess";
+import { assess, lockCatalogue } from "./assess";
 import { filedNode, REASON, type TrustCode } from "./rules";
 
 /** Staff's side of positions. Accepting a position is the only thing here that writes to projects. */
@@ -106,6 +106,7 @@ const decided = (run: Query, staff: Who, id: number, state: ReviewState) =>
 
 export async function decide(staff: Who, id: number, d: z.output<typeof decisionBody>): Promise<void> {
   const touched = await tx(async (run) => {
+    await lockCatalogue(run);
     const [item] = await run<{ state: ReviewState; lat: number | null }>(
       `select ${STATE} as state, v.lat from position_reviews v join projects p on p.id = v.project_id where v.project_id = $1 for update of p, v`, [id]);
     if (!item) throw new Refusal("That project is not in the queue.", 404);

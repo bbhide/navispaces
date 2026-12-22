@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import QRCode from "qrcode";
 import { AreaLinks } from "@/app/projects/AreaLinks";
+import { Pictures } from "@/app/projects/Pictures";
 import { buyerQuestions, openingFacts } from "@/app/projects/facts";
 import { Breadcrumbs, hubTrail } from "@/components/Breadcrumbs";
 import { BuildingTour } from "@/components/BuildingTour";
@@ -152,6 +153,7 @@ export default async function ProjectPage({ params }: Params) {
         </dl>
 
         {p.description && <section className="section"><p>{p.description}</p></section>}
+        <Pictures media={p.media} />
 
         {costs && (
           <section className="section" id="cost">
@@ -204,6 +206,7 @@ export default async function ProjectPage({ params }: Params) {
             <ProjectMap project={{ slug: p.slug, name: p.name, lat: p.lat, lon: p.lon, towers: p.towers, floors: p.floors }} places={mapPlaces} />
             <div className="near">
               <h3>Stations</h3>
+              {near.stations.length === 0 && <p className="small muted">No station within range.</p>}
               <ul>{near.stations.map((s) => <li key={s.name + s.km}><span>{stationName(s.name)}{s.mode === "metro" ? " (metro)" : ""}</span><span>{distance(s.km)}</span></li>)}</ul>
               <h3>Schools</h3>
               <ul>{near.schools.map((s) => <li key={s.name + s.km}><span>{s.name}</span><span>{distance(s.km)}</span></li>)}</ul>

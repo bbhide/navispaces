@@ -1,9 +1,10 @@
 import { audit } from "@/lib/audit";
-import { invalidateCatalogue, logChanges, type Change, type RegisterFields, type StaffFields } from "@/lib/catalog";
+import { allCards, invalidateCatalogue, logChanges, type Change, type RegisterFields, type StaffFields } from "@/lib/catalog";
 import { tx, type Query } from "@/lib/db";
-import { PAGE_FILTERS } from "@/lib/filters";
+import { MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageHref } from "@/lib/filters";
 import { indexNow } from "@/lib/indexnow";
-import { purgePaths } from "@/lib/purge";
+import { pageIndex } from "@/lib/page-index";
+import { purgeEverything, purgePaths, purgeReady } from "@/lib/purge";
 import type { Staff } from "@/lib/staff";
 import type { Tier } from "@/lib/types";
 import { Refusal } from "./http";
@@ -71,10 +72,12 @@ function entered(p: Stored): Record<string, unknown> {
 /**
  * What a reader of the site would see, by the names of the read model. Dates of checks are left out: they are not news.
  * Buyer alerts fire on `ratePerSqft`, `priceMin` and `priceMax` in rupees and `possession` as YYYY-MM. Keep those four as they are.
+ * An asking price is public only on a Full project. On any other it is staff's note, so here it is null.
  */
 function shown(p: Stored): Record<string, Change["old"]> {
   const s = p.staff, r = p.register;
-  const prices = p.configs.map((c) => c.price);
+  const full = p.tier === "full";
+  const prices = full ? p.configs.map((c) => c.price) : [];
   return {
     slug: p.slug, node: p.node, tier: p.tier, published: String(p.published),
     name: s?.name ?? r?.name ?? null,
@@ -84,7 +87,7 @@ function shown(p: Stored): Record<string, Change["old"]> {
     towers: s?.towers ?? r?.towers ?? null,
     floors: s?.floors ?? r?.floors ?? null,
     units: s?.units ?? r?.units ?? null,
-    ratePerSqft: s?.rate_per_sqft ?? null,
+    ratePerSqft: (full ? s?.rate_per_sqft : null) ?? null,
     priceMin: prices.length ? Math.min(...prices) : null,
     priceMax: prices.length ? Math.max(...prices) : null,
     floorRise: s?.floor_rise ?? null,
@@ -94,7 +97,7 @@ function shown(p: Stored): Record<string, Change["old"]> {
     maintenancePerSqft: s?.maintenance_per_sqft ?? null,
     amenities: s?.amenities.join(", ") || null,
     description: s?.description ?? null,
-    configs: configsText(p.configs),
+    configs: full ? configsText(p.configs) : null,
   };
 }
 
@@ -143,16 +146,39 @@ export async function changeProject<T>(
   return out;
 }
 
+/**
+ * The pages that list projects: every page of the home list and of these areas' lists and filters, and all that
+ * lib/page-index.ts knows (rates, stations, developers, comparisons). Null when it cannot be worked out.
+ */
+async function listed(nodes: string[]): Promise<string[] | null> {
+  try {
+    const [index, cards] = await Promise.all([pageIndex(), allCards()]);
+    const pages = (path: string, count: number) => Array.from({ length: Math.max(1, Math.ceil(count / PAGE_SIZE)) }, (_, i) => pageHref(path, i + 1));
+    const lists = nodes.flatMap((n) => {
+      const own = cards.filter((c) => c.node === n);
+      const filters = Object.entries(PAGE_FILTERS).map(([key, f]) => ({ key, count: own.filter(f.test).length })).filter((f) => f.count >= MIN_PROJECTS);
+      return [...pages(`/navi-mumbai/${n}`, own.length), ...filters.flatMap((f) => pages(`/navi-mumbai/${n}/${f.key}`, f.count))];
+    });
+    return [...pages("/", cards.length), "/navi-mumbai", ...lists, ...Object.values(index).flat().map((e) => e.path)];
+  } catch (e) {
+    console.error("The pages to clear could not be listed:", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
 /** After a save commits: clears our own copy, then Cloudflare's, then tells search engines about pages that are public. */
 export async function refresh(touched: Touched[]): Promise<void> {
+  const nodes = [...new Set(touched.flatMap((t) => t.nodes))];
+  // Our copy still holds the pages as they were, some of which the save may have ended. Cloudflare can hold those too.
+  const before = purgeReady() ? await listed(nodes) : [];
   invalidateCatalogue();
   const project = (t: Touched) => t.slugs.map((s) => `/projects/${s}`);
   const area = (t: Touched) => t.nodes.map((n) => `/navi-mumbai/${n}`);
-  const areas = [...new Set(touched.flatMap(area))];
-  await purgePaths([
-    "/", "/api/pins", "/navi-mumbai", "/sitemap.xml", "/sitemap-index.xml", ...touched.flatMap(project), ...areas,
-    ...areas.flatMap((a) => ["property-rates", ...Object.keys(PAGE_FILTERS)].map((f) => `${a}/${f}`)),
-  ]);
+  if (purgeReady()) {
+    const after = await listed(nodes);
+    if (before && after) await purgePaths(["/api/pins", "/sitemap.xml", "/sitemap-index.xml", ...touched.flatMap(project), ...before, ...after]);
+    else await purgeEverything();
+  }
   // A project that is not switched on is not announced: its address would give it away.
   const open = touched.filter((t) => t.open);
   if (open.length) await indexNow([...new Set(open.flatMap((t) => [...project(t), ...area(t)]))]);

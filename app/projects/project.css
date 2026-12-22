@@ -12,3 +12,9 @@
   .rera-list .rera { grid-template-columns: 120px 1fr; }
   .rera-list .rera svg { width: 120px; height: 120px; }
 }
+
+/* Pictures staff have uploaded, whole and uncropped: a plan with its edge cut off is no use. */
+.pictures { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 1.25rem; }
+.pictures figure { margin: 0; }
+.pictures img { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; background: var(--wash); border: 1px solid var(--line); border-radius: 6px; }
+.pictures figcaption { margin-top: 0.4rem; }

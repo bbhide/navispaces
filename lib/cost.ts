@@ -1,7 +1,16 @@
 import type { Config, Project } from "./types";
 
-/** Whether an all-in cost can be worked out: only a Full project has asking prices and charges. */
-export const hasCosts = (p: Pick<Project, "tier" | "configs">) => p.tier === "full" && p.configs.length > 0;
+type Charge = "floorRise" | "parking" | "otherCharges" | "maintenancePerSqft";
+/** What every flat costs on top of its price, with nothing unknown. */
+export type Charges = { [K in Charge]: number };
+
+/**
+ * Whether an all-in cost can be worked out: only a Full project has asking prices, and every charge must have been
+ * entered. A charge of 0 is an answer. One not known would make the total too low, so there is then no total.
+ */
+export function hasCosts<P extends Pick<Project, "tier" | "configs" | Charge>>(p: P): p is P & Charges {
+  return p.tier === "full" && p.configs.length > 0 && [p.floorRise, p.parking, p.otherCharges, p.maintenancePerSqft].every((v) => v !== null);
+}
 
 /**
  * Default rates for Navi Mumbai, to be confirmed before launch.
@@ -20,7 +29,8 @@ export const RATES = {
 };
 
 export interface CostOptions {
-  floor: number;
+  /** Null when the building's floors are not known: then there is no floor rise line. */
+  floor: number | null;
   parking: boolean;
   woman: boolean;
 }
@@ -31,10 +41,10 @@ export interface CostLine {
   amount: number;
 }
 
-type CostProject = Pick<Project, "status" | "floorRise" | "floorRiseFrom" | "parking" | "otherCharges">;
+type CostProject = Pick<Project, "status" | "floorRiseFrom"> & Pick<Charges, "floorRise" | "parking" | "otherCharges">;
 
 export function allInCost(p: CostProject, cfg: Pick<Config, "carpet" | "price">, o: CostOptions) {
-  const floorsAbove = Math.max(0, o.floor - p.floorRiseFrom + 1);
+  const floorsAbove = o.floor === null ? 0 : Math.max(0, o.floor - p.floorRiseFrom + 1);
   const floorRise = floorsAbove * p.floorRise * cfg.carpet;
   const parking = o.parking ? p.parking : 0;
   const agreement = cfg.price + floorRise + parking;
@@ -46,11 +56,11 @@ export function allInCost(p: CostProject, cfg: Pick<Config, "carpet" | "price">,
   const gst = agreement * gstRate;
   const lines: CostLine[] = [
     { label: "Base price", note: `${cfg.carpet} sq ft carpet`, amount: cfg.price },
-    {
+    ...(o.floor === null ? [] : [{
       label: "Floor rise",
       note: floorsAbove ? `₹${p.floorRise} per sq ft for ${floorsAbove} floors` : `none below floor ${p.floorRiseFrom}`,
       amount: floorRise,
-    },
+    }]),
     { label: "Parking", note: o.parking ? "one covered space" : "not taken", amount: parking },
     { label: "Stamp duty", note: `${(dutyRate * 100).toFixed(0)}% of agreement value`, amount: stampDuty },
     { label: "Registration", note: "1%, capped at ₹30,000", amount: registration },

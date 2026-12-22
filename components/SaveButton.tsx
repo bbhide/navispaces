@@ -91,7 +91,7 @@ export function SaveButton({ slug, name, as = "link" }: { slug: string; name: st
     <span onClick={(e) => e.stopPropagation()}>
       <button
         type="button"
-        className={as === "link" ? "linkbtn" : "btn btn-quiet btn-small"}
+        className={as === "link" ? "linkbtn" : as === "button" ? "btn btn-quiet" : "btn btn-quiet btn-small"}
         aria-pressed={remove ? undefined : on}
         aria-label={remove ? `Remove ${name} from saved` : on ? `${name} is saved. Remove it` : `Save ${name}`}
         disabled={!ready || busy}

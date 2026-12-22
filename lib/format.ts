@@ -1,3 +1,4 @@
+import { listNames } from "./compare";
 import type { Status } from "./types";
 
 /** ₹49.3 L, ₹1.14 Cr */
@@ -42,8 +43,21 @@ export function distance(k: number): string {
   return k < 1 ? `${Math.round(k * 100) * 10} m` : `${k.toFixed(1)} km`;
 }
 
+/** "1, 2 and 3 BHK", with a 0 read as a studio. For the middle of a sentence. */
+export function flatsText(bhks: number[]): string {
+  const rooms = bhks.filter((b) => b > 0).map(String);
+  const words = rooms.length ? `${listNames(rooms)} BHK` : "";
+  return bhks.includes(0) ? (words ? `studio and ${words}` : "studio") : words;
+}
+
+/** The same with a capital, for a label or the start of a line. */
 export function bhkList(bhks: number[]): string {
-  return `${bhks.join(", ")} BHK`;
+  return flatsText(bhks).replace(/^s/, "S");
+}
+
+/** The day in India, YYYY-MM-DD. India has one time zone and no daylight saving. */
+export function indiaDay(at = new Date()): string {
+  return new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
 export function daysSince(ymd: string, now = new Date()): number {

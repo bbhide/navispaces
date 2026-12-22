@@ -83,8 +83,11 @@ test("clearing Cloudflare's cache does nothing until set up, and never throws", 
   vi.stubEnv("CF_ZONE_ID", "zone");
   vi.stubEnv("CF_PURGE_TOKEN", "token");
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
-  await purgePaths(Array.from({ length: 31 }, (_, i) => `/p${i}`));
-  expect(fetched).toHaveBeenCalledTimes(2);
+  const paths = (n: number) => Array.from({ length: n }, (_, i) => `/p${i}`);
+  await purgePaths(paths(30));
+  await purgePaths(paths(31));
+  const sent = fetched.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body));
+  expect([sent.length, sent[0].files.length, sent[1]]).toEqual([2, 30, { purge_everything: true }]);
   quiet.mockRestore();
 });
 

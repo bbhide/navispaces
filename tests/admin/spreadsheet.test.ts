@@ -52,6 +52,13 @@ test("a bad row is explained and stops the whole sheet", async () => {
   expect(await state()).toBe(before);
 });
 
+test("a second rate for the same day says where it can be corrected", async () => {
+  const first = await look(`slug,rate_per_sqft,price_source\n${slug},11111,Cost sheet\n`);
+  expect((await confirm(first.json.id)).status).toBe(200);
+  const again = await look(`slug,rate_per_sqft,price_source\n${slug},11222,Cost sheet\n`);
+  expect(again.json.rows[0].errors[0]).toMatch(/on the project's page in admin/);
+});
+
 test("a preview cannot be applied after the catalogue moves, or by someone else", async () => {
   const r = await look(`slug,towers\n${slug},44\n`);
   await signIn("admin");

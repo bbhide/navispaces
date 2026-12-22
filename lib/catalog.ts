@@ -165,6 +165,10 @@ function merge(row: Row): AdminProject {
   const check = publishCheck({
     tier: row.tier, heldReason: row.held_reason, name, developer, status, node: row.node_published ? row.node : null, lat, lon,
     positionChecked: row.position_checked, phases, priceSource, registeredPrices: row.paid, lastChecked, sample: row.sample,
+    costs: {
+      floors: s?.floors ?? r?.floors ?? null, floorRise: s?.floor_rise ?? null, parking: s?.parking ?? null,
+      otherCharges: s?.other_charges ?? null, maintenancePerSqft: s?.maintenance_per_sqft ?? null,
+    },
   });
   return {
     id: row.id,
@@ -183,11 +187,11 @@ function merge(row: Row): AdminProject {
     units: s?.units ?? r?.units ?? 0,
     ratePerSqft: full ? (s?.rate_per_sqft ?? null) : null,
     configs: full ? row.configs : [],
-    floorRise: s?.floor_rise ?? 0,
+    floorRise: s?.floor_rise ?? null,
     floorRiseFrom: s?.floor_rise_from ?? 1,
-    parking: s?.parking ?? 0,
-    otherCharges: s?.other_charges ?? 0,
-    maintenancePerSqft: s?.maintenance_per_sqft ?? 0,
+    parking: s?.parking ?? null,
+    otherCharges: s?.other_charges ?? null,
+    maintenancePerSqft: s?.maintenance_per_sqft ?? null,
     amenities: s?.amenities ?? [],
     description: s?.description ?? null,
     reraNo: phases[0]?.reraNo ?? "",
@@ -221,25 +225,31 @@ function toPublic(a: AdminProject): Project {
 }
 
 /**
- * An empty embedded database (local work, tests, a demo with no server) gets the invented projects by itself.
- * With DATABASE_URL set this never happens: there it is the command `npm run db:sample`.
+ * An embedded database (local work, tests, a demo with no server) gets the real stations, schools and hospitals by
+ * itself, and the invented projects when it has none. With DATABASE_URL set this never happens: there they are the
+ * commands `npm run db:reference`, which every deploy runs, and `npm run db:sample`.
  */
 let filling: Promise<void> | undefined;
-function sampleIfEmpty(): Promise<void> {
+function fillEmbedded(): Promise<void> {
   if (process.env.DATABASE_URL) return Promise.resolve();
   // Two first requests at once must not both fill it.
   return (filling ??= fillIfEmpty().finally(() => { filling = undefined; }));
 }
 async function fillIfEmpty() {
-  if ((await q("select 1 from projects limit 1")).length) return;
-  const [{ loadSample }, projects, places, connectivity, trend] = await Promise.all([
+  const [{ places: hasPlaces, projects: hasProjects }] = await q<{ places: boolean; projects: boolean }>(
+    "select exists (select 1 from places) as places, exists (select 1 from projects) as projects");
+  if (!hasPlaces) {
+    const [{ loadPlaces }, places] = await Promise.all([import("../scripts/load-reference-data.mjs"), import("@/data/places.json")]);
+    await tx((t) => loadPlaces(t, places.default));
+  }
+  if (hasProjects) return;
+  const [{ loadSample }, projects, connectivity, trend] = await Promise.all([
     import("../scripts/load-sample-data.mjs"),
     import("@/data/projects.json"),
-    import("@/data/places.json"),
     import("@/data/connectivity.json"),
     import("@/data/locality-trend.json"),
   ]);
-  await tx((t) => loadSample(t, { projects: projects.default, places: places.default, connectivity: connectivity.default, trend: trend.default }));
+  await tx((t) => loadSample(t, { projects: projects.default, connectivity: connectivity.default, trend: trend.default }));
 }
 
 export interface Drive { to: string; name: string; km: number; min: number; via: string }
@@ -256,7 +266,7 @@ interface Snapshot {
 }
 
 async function load(): Promise<Snapshot> {
-  await sampleIfEmpty();
+  await fillEmbedded();
   const [rows, names, aliases, places, links, rates] = await Promise.all([
     q<Row>(`${SELECT} where p.published and p.tier <> 'held' order by p.id`),
     q<{ slug: string; name: string | null }>(
@@ -372,7 +382,7 @@ export interface AdminFilter {
 
 /** Every project, held and hidden ones included, with the reasons each is not public. Never cached. */
 export async function adminProjects(f: AdminFilter = {}): Promise<AdminProject[]> {
-  await sampleIfEmpty();
+  await fillEmbedded();
   const rows = await q<Row>(
     `${SELECT}
      where ($1::text is null or p.tier = $1) and ($2::text is null or p.node = $2)
@@ -385,7 +395,7 @@ export async function adminProjects(f: AdminFilter = {}): Promise<AdminProject[]
 }
 
 export async function adminProject(slug: string): Promise<AdminProject | undefined> {
-  await sampleIfEmpty();
+  await fillEmbedded();
   const [row] = await q<Row>(`${SELECT} where p.slug = $1`, [slug]);
   return row && merge(row);
 }

@@ -6,7 +6,7 @@ export const STALE_AFTER_DAYS = 30;
 export const HIDE_AFTER_DAYS = 45;
 
 export type ReasonCode =
-  | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "last-checked" | "future-check" | "unchecked-45-days";
+  | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "costs" | "last-checked" | "future-check" | "unchecked-45-days";
 
 export interface Reason {
   code: ReasonCode;
@@ -30,8 +30,14 @@ export interface PublishInput {
   /** What buyers paid, as shown on the page. Only whether there are any matters here. */
   registeredPrices?: readonly unknown[];
   lastChecked: string | null; // YYYY-MM-DD
+  /** What the all-in cost on a Full page is made of. Null is not entered; 0 is an answer, except for floors. */
+  costs: Record<keyof typeof COST_INPUTS, number | null>;
   sample: boolean;
 }
+
+const COST_INPUTS = {
+  floors: "floors", floorRise: "floor rise", parking: "parking", otherCharges: "other charges", maintenancePerSqft: "maintenance",
+};
 
 /** The companies that filed the project's registrations, each once. Not the developer: buyers may never have heard of them. */
 export function promotersOf(phases: { promoter?: string | null }[]): string[] {
@@ -52,7 +58,7 @@ export interface PublishCheck {
 /**
  * Why a project may not be public. Uses nothing but its arguments, so admin can run it on an unsaved form.
  *
- * Two rules, decided on 23 Dec 2026:
+ * Rules decided on 23 Dec 2026:
  *
  * Price source. It is needed only by a page that shows a price. A Full page always does. A Register page never shows
  * an asking price; it shows registered sales when there are any, and then the source is that record, dated by
@@ -61,6 +67,8 @@ export interface PublishCheck {
  *
  * Developer. Most registrations name only the company that filed, not the brand buyers know. Either will do. The page
  * must then call the company what it is, the registered promoter, and never the developer.
+ *
+ * Costs. A Full page gives an all-in cost, and one with a charge left out would be too low, so all of them must be in.
  */
 export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
   const reasons: Reason[] = [];
@@ -75,6 +83,12 @@ export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
   if (!p.phases.length || p.phases.some((x) => !x.qrUrl?.trim())) no("qr", "The address for a MahaRERA QR code is missing.");
   const showsPrice = p.tier === "full" || (p.tier === "register" && Boolean(p.registeredPrices?.length));
   if (showsPrice && !p.priceSource?.trim()) no("price-source", "The price source is missing.");
+
+  if (p.tier === "full") {
+    const missing = Object.entries(COST_INPUTS).filter(([k]) => p.costs[k as keyof typeof COST_INPUTS] === null || (k === "floors" && !p.costs.floors));
+    for (const [, label] of missing)
+      no("costs", `The cost sheet is not complete: enter ${label}.${label === "floors" ? "" : " Enter 0 if there is no charge."}`);
+  }
 
   // Invented projects do not go out of date, so a demo does not empty itself after 45 days.
   const days = p.lastChecked ? daysSince(p.lastChecked, now) : null;

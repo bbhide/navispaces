@@ -24,12 +24,15 @@
 .admin-tick { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0 0.9rem; max-width: 68ch; }
 .admin-tick input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
 .admin-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.admin-actions + .admin-actions { margin-top: 0.8rem; }
+.admin-actions > .admin-actions { margin-top: 0; }
+.admin-main > h1 + p { margin-top: 0.8rem; }
 .admin-said { color: var(--teal-deep); font-weight: 600; font-size: 0.9rem; margin: 0; }
 .admin-problem ul { margin: 0.3rem 0 0; padding-left: 1.2rem; font-weight: 400; }
 .admin-facts { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0 0; }
 .admin-jump { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.8rem 0 0; font-size: 0.95rem; }
 
-.admin-scroll { overflow-x: auto; margin-bottom: 0.9rem; }
+.admin-scroll { position: relative; overflow-x: auto; margin-bottom: 0.9rem; }
 .admin-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: 0.93rem; }
 .admin-table th, .admin-table td { text-align: left; vertical-align: top; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); }
 .admin-table thead th { font-size: 0.8rem; font-weight: 500; color: var(--slate); background: var(--wash); border-bottom: 2px solid var(--ink); white-space: nowrap; }
@@ -44,7 +47,7 @@
 .admin-media summary { cursor: pointer; font-weight: 600; margin: 0.5rem 0; }
 
 @media (max-width: 860px) {
-  .admin { grid-template-columns: minmax(0, 1fr); }
+  .admin { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   .admin-nav { border-right: 0; border-bottom: 1px solid var(--line); padding: 0; }
   .admin-nav h2, .admin-nav p { display: none; }
   .admin-nav ul { display: flex; overflow-x: auto; }
@@ -52,4 +55,7 @@
   .admin-nav a[aria-current="page"] { box-shadow: inset 0 -4px 0 var(--ink); }
   .admin-main { padding: 1rem 1rem 3rem; }
   .admin-filters { grid-template-columns: 1fr 1fr; }
+  /* Wide enough to read, and scrolled sideways, rather than squeezed to a word a line. */
+  .admin-scroll .admin-table { min-width: 640px; }
+  .admin-scroll .admin-table td { overflow-wrap: break-word; }
 }

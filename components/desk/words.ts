@@ -5,7 +5,8 @@ export function ago(iso: string, now: number): string {
   if (s < 45) return "just now";
   if (s < 3600) return `${Math.round(s / 60)} min ago`;
   if (s < 86400) return `${Math.round(s / 3600)} hr ago`;
-  return `${Math.round(s / 86400)} days ago`;
+  const days = Math.round(s / 86400);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
 }
 export function when(iso: string): string {
   return new Date(iso).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -17,7 +18,7 @@ export function describe(e: DeskEvent): string {
     case "project_view": return `Opened ${e.project ?? "a project"}`;
     case "long_view": return `Spent over a minute on ${e.project ?? "a project"}`;
     case "investor_view": return `Checked rent and yield on ${e.project ?? "a project"}`;
-    case "cost_sheet": return `Downloaded the cost sheet for ${e.project ?? "a project"}${m.bhk ? ` (${m.bhk} BHK, floor ${m.floor})` : ""}`;
+    case "cost_sheet": return `Downloaded the cost sheet for ${e.project ?? "a project"}${m.bhk ? ` (${m.bhk} BHK${m.floor ? `, floor ${m.floor}` : ""})` : ""}`;
     case "callback": return `Asked for a ${m.channel === "whatsapp" ? "WhatsApp chat" : "call back"}${e.project ? ` about ${e.project}` : ""}`;
     case "compare": return "Compared projects";
     case "save": return `Saved ${e.project ?? "a project"}`;

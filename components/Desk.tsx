@@ -98,7 +98,7 @@ export function Desk({ initialLead }: { initialLead?: string }) {
 
   return (
     <main className="desk">
-      <div className="desk-list">
+      <div className="desk-list" id="leads">
         <div className="desk-top">
           <h1>Sales desk</h1>
           <p>

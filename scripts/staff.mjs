@@ -11,6 +11,7 @@
 import path from "node:path";
 import { mkdirSync } from "node:fs";
 import { connection, migrate } from "../lib/migrate.ts";
+import { requireDatabase } from "./require-database.mjs";
 
 const ROLES = ["admin", "sales", "data"];
 
@@ -22,7 +23,7 @@ async function open() {
     return { query: (sql, params) => client.query(sql, params), close: () => client.end() };
   }
   const { PGlite } = await import("@electric-sql/pglite");
-  const dir = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
+  const dir = process.env.DATA_DIR || path.join(process.cwd(), ".data");
   mkdirSync(dir, { recursive: true });
   const lite = new PGlite(path.join(dir, "pg"));
   await migrate(lite);
@@ -38,6 +39,7 @@ if (usage) {
   process.exit(1);
 }
 
+requireDatabase();
 const db = await open();
 try {
   const log = (action, detail) =>

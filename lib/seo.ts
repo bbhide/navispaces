@@ -1,7 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
-import { listNames } from "./compare";
-import { MIN_PROJECTS, NO_FILTER, PAGE_FILTERS, pageHref, stateFor } from "./filters";
-import { day, month, price } from "./format";
+import { listingPrices, MIN_PROJECTS, NO_FILTER, PAGE_FILTERS, pageHref } from "./filters";
+import { day, flatsText, month, price } from "./format";
 import { ALLOW_TRAINING_CRAWLERS, SITE } from "./site";
 import type { Card, Project } from "./types";
 
@@ -81,13 +80,6 @@ export function projectData(p: Project, c: Card) {
 /** "₹62 Lakh": people type the word into a search engine, not the letter. */
 const inWords = (n: number) => price(n).replace(/ L$/, " Lakh").replace(/ Cr$/, " Crore");
 
-/** "1, 2 and 3 BHK", with a 0 read as a studio. */
-export function flatsText(bhks: number[]): string {
-  const rooms = bhks.filter((b) => b > 0).map(String);
-  const words = rooms.length ? `${listNames(rooms)} BHK` : "";
-  return bhks.includes(0) ? (words ? `studio and ${words}` : "studio") : words;
-}
-
 export function projectMeta(p: Project, c: Card): Metadata {
   const from = c.priceMin === null ? "" : `from ${price(c.priceMin)}`;
   const parts = [
@@ -124,19 +116,7 @@ const capitals = (s: string) => s.split(" ").map((w) => (w === "to" ? w : w[0].t
 export function listingMeta(l: ListingInfo, projects: Project[]): Metadata {
   const count = l.shown.length;
   const label = l.filter ? PAGE_FILTERS[l.filter].label : "New projects";
-  // Only the flats the page is about: the cheapest 2 BHK, not the cheapest flat in a project that has one.
-  const want = l.filter ? stateFor("", l.filter) : NO_FILTER;
-  const slugs = new Set(l.shown.map((c) => c.slug));
-  const priced = projects
-    .filter((p) => slugs.has(p.slug))
-    .map((p) => ({
-      checked: p.lastChecked,
-      prices: p.configs.filter((f) => (!want.bhk || f.bhk === want.bhk) && (!want.budget || f.price <= want.budget)).map((f) => f.price),
-    }))
-    .filter((p) => p.prices.length > 0);
-  const prices = priced.flatMap((p) => p.prices);
-  const low = Math.min(...prices), high = Math.max(...prices);
-  const dates = priced.map((p) => p.checked).sort();
+  const prices = listingPrices(l.shown, projects, l.filter);
   const plural = count === 1 ? "project" : "projects";
   const ofProjects = label.endsWith("projects");
   const small = label[0].toLowerCase() + label.slice(1);
@@ -144,13 +124,13 @@ export function listingMeta(l: ListingInfo, projects: Project[]): Metadata {
   return {
     title:
       `${capitals(label)} in ${l.node.name}` +
-      (count ? `: ${count}${ofProjects ? "" : ` ${capitals(plural)}`}${prices.length ? ` from ${inWords(low)}` : ""}` : "") +
+      (count ? `: ${count}${ofProjects ? "" : ` ${capitals(plural)}`}${prices ? ` from ${inWords(prices.low)}` : ""}` : "") +
       (l.page > 1 ? `, Page ${l.page}` : ""),
     description: count
-      ? `${count} registered ${which} in ${l.node.name}, Navi Mumbai${prices.length ? `, ${low === high ? inWords(low) : `${inWords(low)} to ${inWords(high)}`}` : ""}. ` +
-        (prices.length
+      ? `${count} registered ${which} in ${l.node.name}, Navi Mumbai${prices ? `, ${prices.low === prices.high ? inWords(prices.low) : `${inWords(prices.low)} to ${inWords(prices.high)}`}` : ""}. ` +
+        (prices
           // With different dates, the oldest is the one that holds for every price.
-          ? `Prices checked ${dates[0] === dates.at(-1) ? "" : "since "}${day(dates[0])}. Compare cost, carpet area and possession.`
+          ? `Prices checked ${prices.checked[0] === prices.checked.at(-1) ? "" : "since "}${day(prices.checked[0])}. Compare cost, carpet area and possession.`
           : "Compare developer, possession and distance to the station.")
       : `No projects are listed in ${l.node.name}, Navi Mumbai yet.`,
     alternates: { canonical: pageHref(l.path, l.page) },

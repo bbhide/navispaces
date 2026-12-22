@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { connection, migrate } from "../lib/migrate.ts";
+import { requireDatabase } from "./require-database.mjs";
 
 /**
  * Must run in one transaction. `q` is lib/db's: (sql, params) => rows.
@@ -17,8 +18,13 @@ export async function purge(q) {
 
   done.sessions = await count("delete from sessions where expires_at <= now()");
   done.codes = await count("delete from otps where expires_at <= now() and (locked_until is null or locked_until <= now())");
+  // The codes in use since migration 0070. An hour is long past the end of any lock.
+  done.browserCodes = await count("delete from otp_codes where expires_at < now() - interval '1 hour'");
   // The sending limits look back 24 hours.
   done.sendRecords = await count("delete from otp_sends where created_at < now() - interval '2 days'");
+
+  // Daily counts against a hashed network address. lib/limits.ts also clears these; this covers a quiet site.
+  done.addressCounts = await count("delete from address_use where day < (now() at time zone 'utc')::date - 2");
 
   done.anonymousEvents = await count(
     `delete from events e using visitors v
@@ -49,6 +55,7 @@ export async function purge(q) {
 }
 
 async function main() {
+  requireDatabase();
   const url = process.env.DATABASE_URL;
   if (url) {
     const client = new pg.Client(connection(url));
@@ -62,7 +69,7 @@ async function main() {
       await client.end(); // closing without a commit undoes everything
     }
   }
-  const dir = path.join(process.env.DATA_DIR ?? path.join(process.cwd(), ".data"), "pg");
+  const dir = path.join(process.env.DATA_DIR || path.join(process.cwd(), ".data"), "pg");
   if (!existsSync(dir)) throw new Error(`No database at ${dir}, and DATABASE_URL is not set.`);
   const lite = new PGlite(dir);
   try {

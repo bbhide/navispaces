@@ -102,6 +102,8 @@ build() {
       export DATABASE_URL="$database_url"
       # Before the build, which may read the catalogue, and so before the switch.
       NODE_ENV=production npm run db:migrate
+      # Real stations, schools, hospitals and areas. The pages need them whatever projects there are.
+      NODE_ENV=production npm run db:reference
       npm run build
     else
       # The live PGlite files belong to the running app; a build must never open them.
@@ -193,7 +195,7 @@ install_nginx() {
 # Installs the scheduled jobs, and switches each on once its setting exists.
 install_timers() {
   local rel=$1 name changed=0
-  for name in navispaces-{backup,escalate,retention,alerts,monitor}.{service,timer}; do
+  for name in navispaces-{backup,escalate,retention,alerts,import,monitor}.{service,timer}; do
     if ! cmp -s "$rel/deploy/$name" "$SYSTEMD/$name"; then
       sudo install -m 644 "$rel/deploy/$name" "$SYSTEMD/$name"
       changed=1
@@ -210,6 +212,11 @@ install_timers() {
     sudo systemctl enable --now navispaces-escalate.timer navispaces-alerts.timer
   else
     warn "no JOB_KEY in $APP_ENV, so callback requests are not escalated and price alerts are not sent."
+  fi
+  if [ -n "$(envget "$APP_ENV" RERA_EXTRACT_DIR)" ]; then
+    sudo systemctl enable --now navispaces-import.timer
+  else
+    warn "no RERA_EXTRACT_DIR in $APP_ENV, so MahaRERA registrations are not imported at night."
   fi
   if [ -z "$(envget "$APP_ENV" ALERT_WEBHOOK)" ]; then warn "no ALERT_WEBHOOK in $APP_ENV, so faults are only logged."; fi
 }
@@ -259,7 +266,7 @@ main() {
     rel=$live
     local database_url
     database_url=$(envget "$APP_ENV" DATABASE_URL)
-    if [ -n "$database_url" ]; then (cd "$rel" && DATABASE_URL="$database_url" NODE_ENV=production npm run db:migrate); fi
+    if [ -n "$database_url" ]; then (cd "$rel" && export DATABASE_URL="$database_url" NODE_ENV=production && npm run db:migrate && npm run db:reference); fi
   else
     check_ci "$full"
     rel="$RELEASES/$sha"

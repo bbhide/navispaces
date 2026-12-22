@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { POST as create } from "@/app/api/admin/projects/route";
+import { PUT as area } from "@/app/api/admin/projects/[slug]/area/route";
 import { POST as address } from "@/app/api/admin/projects/[slug]/address/route";
 import { POST as checked } from "@/app/api/admin/projects/[slug]/checked/route";
 import { PATCH as facts } from "@/app/api/admin/projects/[slug]/facts/route";
@@ -10,8 +11,10 @@ import { POST as publish } from "@/app/api/admin/projects/[slug]/publish/route";
 import { PUT as registrations } from "@/app/api/admin/projects/[slug]/registrations/route";
 import { POST as tier } from "@/app/api/admin/projects/[slug]/tier/route";
 import { today } from "@/lib/admin/fields";
-import { adminProject, getProject, movedTo } from "@/lib/catalog";
+import { queueAlerts } from "@/lib/alerts";
+import { adminProject, getProject, invalidateCatalogue, movedTo } from "@/lib/catalog";
 import { q } from "@/lib/db";
+import { savedList } from "@/lib/saved";
 import { freshDb } from "../helpers";
 import { importOwned, projectId, publicSlugs, sample, send, signIn } from "./helpers";
 
@@ -97,6 +100,7 @@ test("a new project cannot be published until every rule passes", async () => {
   await ok(registrations, "PUT", [{ rera_no: "p52000099999", qr_url: "https://maharera.maharashtra.gov.in/test" }]);
   await ok(flats, "PUT", [{ bhk: "2", carpet: "650", price: "78,00,000", rent: "" }]);
   await ok(price, "POST", NEW_PRICE);
+  await ok(facts, "PATCH", { floors: "12", floor_rise: "0", parking: "3,00,000", other_charges: "0", maintenance_per_sqft: "4" });
   await ok(position, "PUT", { lat: "18.975", lon: "73.026", checked: true });
   await ok(tier, "POST", { tier: "full" });
   expect(await publicSlugs()).not.toContain(params.slug);
@@ -108,6 +112,64 @@ test("a new project cannot be published until every rule passes", async () => {
 
   await ok(publish, "POST", { published: false });
   expect(await publicSlugs()).not.toContain(params.slug);
+});
+
+test("a rate recorded on a public Register project reaches no buyer until the project is Full", async () => {
+  await getProject(slug);
+  const id = await projectId(slug);
+  await send(tier, { params: { slug }, body: { tier: "register" } });
+  await q("update project_register set price_source = 'Registered agreements' where project_id = $1", [id]);
+  expect((await adminProject(slug))!.isPublic).toBe(true);
+  await q("insert into leads (id, phone, consent_alerts) values ('b1', '9000000001', true)");
+  await q("insert into saved_projects (lead_id, project_id) values ('b1', $1)", [id]);
+  await q("delete from catalogue_changes");
+
+  expect((await send(price, { params: { slug }, body: NEW_PRICE })).status).toBe(200);
+  const [flat] = await q<{ id: number; price: number }>("select id, price from configurations where project_id = $1", [id]);
+  await send(price, { params: { slug }, body: { ...NEW_PRICE, replace: true, prices: { [flat.id]: flat.price + 1 } } });
+  expect(await q("select field from catalogue_changes where field in ('ratePerSqft', 'priceMin', 'priceMax', 'configs')")).toEqual([]);
+  expect(await queueAlerts()).toBe(0);
+  expect((await savedList("b1"))[0]).toMatchObject({ project: { ratePerSqft: null }, changes: [] });
+
+  await send(tier, { params: { slug }, body: { tier: "full" } });
+  expect((await changes()).ratePerSqft).toMatchObject({ old: null, new: "12345" });
+  expect(await queueAlerts()).toBe(1);
+});
+
+test("confirming the tier or area the import chose makes it staff's", async () => {
+  // The trigger notes who changed what, so the marks are cleared in a second step.
+  await q("update projects set tier = 'register', tier_set_by = null, node_set_by = null where slug = $1", [slug]);
+  await q("update projects set tier_set_by = null, node_set_by = null where slug = $1", [slug]);
+  const set = async () => (await q("select tier_set_by, node_set_by from projects where slug = $1", [slug]))[0];
+  expect(await set()).toEqual({ tier_set_by: null, node_set_by: null });
+  await send(tier, { params: { slug }, body: { tier: "register" } });
+  expect(await set()).toEqual({ tier_set_by: "staff", node_set_by: null });
+  expect((await send(area, { method: "PUT", params: { slug }, body: { node: "panvel" } })).status).toBe(200);
+  expect(await set()).toEqual({ tier_set_by: "staff", node_set_by: "staff" });
+});
+
+test("a save clears every page that can show the project, and everything when that is too many for one call", async () => {
+  await getProject(slug);
+  const bodies: { files?: string[]; purge_everything?: boolean }[] = [];
+  vi.stubGlobal("fetch", async (_: string, o: { body: string }) => { bodies.push(JSON.parse(o.body)); return new Response("{}"); });
+  vi.stubEnv("CF_ZONE_ID", "zone");
+  vi.stubEnv("CF_PURGE_TOKEN", "token");
+  // Taking the project away ends some of the pages it was on. They have to go too.
+  await send(publish, { params: { slug }, body: { published: false } });
+  const paths = bodies[0].files!.map((f) => new URL(f).pathname);
+  expect(paths).toEqual(expect.arrayContaining([
+    "/", "/api/pins", `/projects/${slug}`, "/navi-mumbai/panvel", "/navi-mumbai/panvel/2-bhk", "/navi-mumbai/near/panvel-station", "/compare/panvel-vs-ulwe",
+  ]));
+
+  await q("insert into projects (slug, node, tier, published, lat, lon, position_checked) select 'extra-' || n, 'panvel', 'register', true, 18.97, 73.12, true from generate_series(1, 400) n");
+  await q("insert into project_register (project_id, name, developer, status, price_source, read_on) select id, slug, 'Filed Builder', 'under-construction', 'MahaRERA', current_date from projects where slug like 'extra-%'");
+  await q("insert into phases (project_id, rera_no) select id, slug from projects where slug like 'extra-%'");
+  await q("insert into phase_register (phase_id, qr_url) select id, 'https://example.test/1' from phases where rera_no like 'extra-%'");
+  invalidateCatalogue();
+  bodies.length = 0;
+  await send(publish, { params: { slug }, body: { published: true } });
+  expect(bodies).toEqual([{ purge_everything: true }]);
+  vi.unstubAllGlobals();
 });
 
 test("holding a project needs a reason", async () => {
@@ -123,6 +185,17 @@ test("a position is filed by a confirmed boundary, never by a draft one", async 
   expect((await send(position, { method: "PUT", params: { slug }, body })).json).toEqual({ node: "panvel" });
   await q("update nodes set boundary_status = 'confirmed' where slug = 'ulwe'");
   expect((await send(position, { method: "PUT", params: { slug }, body })).json).toEqual({ node: "ulwe" });
+});
+
+test("where two confirmed outlines hold the pin, the smaller area is chosen, whichever comes first", async () => {
+  const square = (r: number) =>
+    JSON.stringify({ type: "Polygon", coordinates: [[[73 - r, 18.95 - r], [73 + r, 18.95 - r], [73 + r, 18.95 + r], [73 - r, 18.95 + r], [73 - r, 18.95 - r]]] });
+  const body = { lat: 18.95, lon: 73, checked: true };
+  for (const [small, large] of [["ulwe", "panvel"], ["panvel", "ulwe"]]) {
+    await q("update nodes set boundary = $1, boundary_status = 'confirmed' where slug = $2", [square(0.01), small]);
+    await q("update nodes set boundary = $1, boundary_status = 'confirmed' where slug = $2", [square(0.04), large]);
+    expect((await send(position, { method: "PUT", params: { slug }, body })).json).toEqual({ node: small });
+  }
 });
 
 test("changing the address keeps the old one, and no other project can take it", async () => {

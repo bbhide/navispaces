@@ -23,6 +23,11 @@ export function loadMapLibrary(): Promise<Ml> {
 export async function createMap(container: HTMLElement, options: Omit<MapOptions, "container" | "style">) {
   const ml = await loadMapLibrary();
   const map = new ml.Map({ container, style: MAP_STYLE, attributionControl: { compact: true }, ...options });
+  // In development React starts each map twice. Removing the first takes this class, and with it the stylesheet that
+  // keeps the map inside its box, away from the second.
+  map.on("remove", () => queueMicrotask(() => {
+    if (container.querySelector(".maplibregl-canvas-container")) container.classList.add("maplibregl-map");
+  }));
   map.addControl(new ml.NavigationControl({ visualizePitch: true }), "top-right");
   return { ml, map };
 }

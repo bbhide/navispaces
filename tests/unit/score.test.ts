@@ -20,6 +20,10 @@ describe("scoreLead", () => {
     const r = scoreLead([ev("project_view", "a"), ev("project_view", "a", "2026-12-03T10:00:00.000Z")]);
     expect(r.score).toBe(WEIGHTS.return_visit);
   });
+  test("days are India's: 23:00 and 01:00 there are two, though one day in UTC", () => {
+    expect(scoreLead([ev("login", null, "2026-12-01T17:30:00.000Z"), ev("login", null, "2026-12-01T19:30:00.000Z")]).score).toBe(WEIGHTS.return_visit);
+    expect(scoreLead([ev("login", null, "2026-12-01T19:30:00.000Z"), ev("login", null, "2026-12-02T10:00:00.000Z")]).score).toBe(0);
+  });
   test("the score is the sum of the reasons given", () => {
     const r = scoreLead([ev("callback"), ev("cost_sheet", "a"), ev("investor_view"), ev("compare"), ev("long_view", "a")]);
     expect(r.reasons).toHaveLength(5);

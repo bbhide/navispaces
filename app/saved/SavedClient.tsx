@@ -37,6 +37,7 @@ export function AlertsSetting({ on }: { on: boolean }) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ alerts }),
+      keepalive: true, // still sent if they leave the page straight away
     }).catch(() => null);
     if (!res?.ok) {
       setMe({ ...me, consentAlerts: !alerts });

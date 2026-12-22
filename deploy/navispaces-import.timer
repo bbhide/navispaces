@@ -1,0 +1,11 @@
+# Installed by deploy/update.sh and enabled once RERA_EXTRACT_DIR is in /etc/navispaces.env.
+[Unit]
+Description=Nightly NaviSpaces import from RERA Inspector
+
+[Timer]
+# 03:00 in India, after the backup and the retention run.
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

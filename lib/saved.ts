@@ -63,7 +63,7 @@ export async function savedList(leadId: string): Promise<Saved[]> {
         slug: r.slug,
         name: project?.name ?? (await projectName(r.slug)) ?? r.slug,
         project,
-        changes: project ? describeChanges(changed.filter((c) => c.project_id === r.id).reduce(addChange, {} as Changes)) : [],
+        changes: project ? describeChanges(changed.filter((c) => c.project_id === r.id).reduce(addChange, {} as Changes), project.tier) : [],
       };
     }),
   );

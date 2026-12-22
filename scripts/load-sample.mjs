@@ -1,8 +1,10 @@
 // Loads the invented projects into the Postgres at DATABASE_URL, for a demo or staging. `npm run db:sample`.
-// `npm run db:sample -- --remove` takes them out again. Real projects are not touched either way.
+// It loads the real places too (load-reference.mjs), so that a fresh database needs only this.
+// `npm run db:sample -- --remove` takes the projects out again and leaves the places. Real projects are not touched either way.
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { connection } from "../lib/migrate.ts";
+import { loadPlaces } from "./load-reference-data.mjs";
 import { loadSample, removeSample } from "./load-sample-data.mjs";
 
 const url = process.env.DATABASE_URL;
@@ -18,9 +20,10 @@ try {
   await client.connect();
   await q("begin");
   const remove = process.argv.includes("--remove");
+  if (!remove) await loadPlaces(q, read("places"));
   const n = remove
     ? await removeSample(q)
-    : await loadSample(q, { projects: read("projects"), places: read("places"), connectivity: read("connectivity"), trend: read("locality-trend") });
+    : await loadSample(q, { projects: read("projects"), connectivity: read("connectivity"), trend: read("locality-trend") });
   await q("commit");
   console.log(`${remove ? "Removed" : "Loaded"} ${n} sample projects.`);
 } catch (e) {

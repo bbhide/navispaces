@@ -2,29 +2,44 @@ import { q } from "./db";
 import { outlineFor, type Outline } from "./import/rules";
 import type { NodeInfo } from "./types";
 
-/** How long a server process may keep what it read. An admin save clears it at once; an import shows within this. */
+/** How old a copy may be before it is read again. An admin save clears it at once; an import shows within about this. */
 export const TTL_MS = 60_000;
 
-interface Entry { at: number; value: Promise<unknown> }
+interface Entry { at: number; value: Promise<unknown>; refreshing?: boolean }
 // On globalThis because Next can load this file once for pages and again for API routes, and a save in one must clear both.
 const g = globalThis as unknown as { __catalogue?: Map<string, Entry> };
 const store = () => (g.__catalogue ??= new Map());
 
-/** Runs `load` at most once a minute per key. If a refresh fails, the last good answer is kept for another minute. */
+/**
+ * Only the first read waits for `load`. After a minute the next caller still gets the copy held, and one refresh
+ * runs behind it, so no visitor waits for a reload. A failed refresh keeps the copy for another minute.
+ */
 export function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   const old = store().get(key);
-  if (old && Date.now() - old.at < TTL_MS) return old.value as Promise<T>;
-  const entry: Entry = { at: Date.now(), value: load() };
-  entry.value = (entry.value as Promise<T>).catch((e) => {
-    if (old) {
-      console.error(`Could not refresh ${key}; serving the last copy.`, e);
-      return old.value;
-    }
-    if (store().get(key) === entry) store().delete(key);
-    throw e;
-  });
-  store().set(key, entry);
-  return entry.value as Promise<T>;
+  if (!old) {
+    const entry: Entry = { at: Date.now(), value: load() };
+    entry.value = (entry.value as Promise<T>).catch((e) => {
+      if (store().get(key) === entry) store().delete(key);
+      throw e;
+    });
+    store().set(key, entry);
+    return entry.value as Promise<T>;
+  }
+  if (!old.refreshing && Date.now() - old.at >= TTL_MS) {
+    old.refreshing = true;
+    load().then(
+      (value) => {
+        // Not if it was cleared meanwhile: what this read may be from before the save that cleared it.
+        if (store().get(key) === old) store().set(key, { at: Date.now(), value: Promise.resolve(value) });
+      },
+      (e) => {
+        console.error(`Could not refresh ${key}; serving the last copy.`, e);
+        old.at = Date.now();
+        old.refreshing = false;
+      },
+    );
+  }
+  return old.value as Promise<T>;
 }
 
 export function clearCached() {

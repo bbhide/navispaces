@@ -1,9 +1,8 @@
 import type { nearby } from "@/lib/catalog";
 import { listNames } from "@/lib/compare";
 import { cardPrice } from "@/lib/filters";
-import { day, distance, month, price } from "@/lib/format";
+import { day, distance, flatsText, month, price } from "@/lib/format";
 import { promotersOf } from "@/lib/publish";
-import { flatsText } from "@/lib/seo";
 import type { Card, Project } from "@/lib/types";
 
 /*

@@ -16,6 +16,9 @@ import { SaveButton } from "./SaveButton";
 
 const BUDGETS = [[0, "Any budget"], [5000000, "Up to ₹50 L"], [7500000, "Up to ₹75 L"], [10000000, "Up to ₹1 Cr"], [15000000, "Up to ₹1.5 Cr"]] as const;
 
+/** More areas than this do not fit in a row of buttons, so they become a list to choose from. */
+const MAX_AREA_BUTTONS = 4;
+
 interface Props {
   /** The projects on this page of the list. The rest arrive from /api/pins once the page is open. */
   cards: Card[];
@@ -143,7 +146,16 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
                 onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
               />
             </label>
-            {!lockNode && (
+            {!lockNode && areas.length > MAX_AREA_BUTTONS && (
+              <label className="field name-search">
+                <span>Area</span>
+                <select value={f.node} onChange={(e) => change({ node: e.target.value })}>
+                  <option value="all">All areas</option>
+                  {areas.map((a) => <option key={a.slug} value={a.slug}>{a.name}</option>)}
+                </select>
+              </label>
+            )}
+            {!lockNode && areas.length <= MAX_AREA_BUTTONS && (
               <div className="seg" role="group" aria-label="Area">
                 {[{ slug: "all", name: "All" }, ...areas].map(({ slug: key, name: label }) => (
                   <button key={key} aria-pressed={f.node === key} onClick={() => change({ node: key })}>{label}</button>

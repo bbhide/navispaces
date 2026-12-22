@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import projects from "../../data/projects.json";
-import { allInCost } from "../../lib/cost";
+import { allInCost, type Charges } from "../../lib/cost";
 import { rupees } from "../../lib/format";
 import { allGuides, parseGuide, publishedGuides, visibleGuides } from "../../lib/guides";
 import type { Project } from "../../lib/types";
@@ -50,7 +50,7 @@ describe("drafts", () => {
 
 describe("the guides in the repository", () => {
   it("quote the figures the calculator gives", () => {
-    const p = (projects as Project[]).find((x) => x.slug === "sahyadri-greens-panvel")!;
+    const p = (projects as (Project & Charges)[]).find((x) => x.slug === "sahyadri-greens-panvel")!;
     const cfg = p.configs.find((c) => c.carpet === 628)!;
     const [std, woman] = [false, true].map((w) => allInCost(p, cfg, { floor: 8, parking: true, woman: w }));
     const [costGuide, dutyGuide] = ["what-all-in-cost-includes", "stamp-duty-and-registration"].map(

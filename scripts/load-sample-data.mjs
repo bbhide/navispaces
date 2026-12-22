@@ -5,9 +5,9 @@
  *
  * @typedef {<T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>} Query
  * @param {Query} q bound to a transaction
- * @param {{ projects: any[], places: any[], connectivity: any, trend: any }} data
+ * @param {{ projects: any[], connectivity: any, trend: any }} data
  */
-export async function loadSample(q, { projects, places, connectivity, trend }) {
+export async function loadSample(q, { projects, connectivity, trend }) {
   await q("delete from projects where sample");
   let loaded = 0;
   for (const p of projects) {
@@ -57,14 +57,6 @@ export async function loadSample(q, { projects, places, connectivity, trend }) {
     }
   }
 
-  // Places are real, so they are loaded once and never replaced from here.
-  await q(
-    `insert into places (name, kind, lat, lon, mode, line)
-     select x.name, x.kind, x.lat, x.lon, x.mode, x.line
-     from jsonb_to_recordset($1::jsonb) as x(name text, kind text, lat float8, lon float8, mode text, line text)
-     where not exists (select 1 from places)`,
-    [JSON.stringify(places)],
-  );
   const rates = Object.entries(trend.nodes).flatMap(([node, points]) => points.map((t) => ({ node, year: t.year, rate: t.rate })));
   await q(
     `insert into node_rates (node, year, rate, source, sample)

@@ -13,7 +13,7 @@ import { credit, promotersOf } from "@/lib/publish";
 import { noindex } from "@/lib/seo";
 import type { Project } from "@/lib/types";
 
-type Search = Promise<{ p?: string; a?: string; b?: string }>;
+type Search = Promise<{ p?: string | string[]; a?: string | string[]; b?: string | string[] }>;
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
   const { p, a, b } = await searchParams;
@@ -57,10 +57,11 @@ const BEST = {
 
 async function Comparison({ searchParams }: { searchParams: Search }) {
   const { p: sp, a: sa, b: sb } = await searchParams;
-  const asked = [...new Set((sp ? sp.split(",") : [sa, sb]).filter((x): x is string => Boolean(x)))];
+  // An address that gives the same name twice arrives as a list.
+  const asked = [...new Set((sp ? [sp].flat().join().split(",") : [sa, sb].flat()).filter((x): x is string => Boolean(x)))];
   // Every row rests on an all-in cost, so only projects that have one can be compared. An old address still finds its project.
   const found = await Promise.all(asked.slice(0, 20).map(async (slug) => (await getProject(slug)) ?? getProject((await movedTo(slug)) ?? "")));
-  const list = [...new Set(found)].filter((p): p is Project => p !== undefined && hasCosts(p)).slice(0, MAX_COMPARE);
+  const list = [...new Set(found)].filter((p) => p !== undefined).filter((p) => hasCosts(p)).slice(0, MAX_COMPARE);
   const picked = list.map((p) => ({ slug: p.slug, label: `${p.name}, ${p.nodeName}` }));
   if (list.length < 2) {
     return (
@@ -73,22 +74,24 @@ async function Comparison({ searchParams }: { searchParams: Search }) {
   const { bhk, flats } = comparable(list);
   const costs = list.map((p, i) => allInCost(p, flats[i], { floor: 8, parking: true, woman: false }));
   const near = await Promise.all(list.map((p) => nearby(p)));
+  const station = near.map((n) => n.stations.at(0));
   // Months since year 0, so possession dates can be ranked. A ready project counts as now.
   const months = (p: Project) => (p.status === "ready" ? 0 : !p.possession ? Infinity : Number(p.possession.slice(0, 4)) * 12 + Number(p.possession.slice(5, 7)));
 
-  type Row = { label: string; cell: (p: Project, i: number) => React.ReactNode; note?: (p: Project, i: number) => string; best?: [keyof typeof BEST, (p: Project, i: number) => number] };
+  type Costed = (typeof list)[number];
+  type Row = { label: string; cell: (p: Costed, i: number) => React.ReactNode; note?: (p: Costed, i: number) => string; best?: [keyof typeof BEST, (p: Costed, i: number) => number] };
   const rows: Row[] = [
     { label: "Area", cell: (p) => p.nodeName },
     { label: "Developer", cell: (p) => credit({ developer: p.developer, promoter: listNames(promotersOf(p.phases)) }) },
     { label: "Status", cell: (p) => statusLabel(p.status) },
     { label: "Possession", cell: (p) => (p.status === "ready" ? "Now" : p.possession ? month(p.possession) : "Not known"), best: ["soonest", months] },
     { label: "Flats", cell: (p) => bhkList([...new Set(p.configs.map((c) => c.bhk))]) },
-    { label: bhk ? `Cheapest ${bhk} BHK` : "Cheapest flat", cell: (_, i) => price(flats[i].price), note: (_, i) => `${flats[i].bhk} BHK, ${flats[i].carpet} sq ft carpet`, best: ["lowest", (_, i) => flats[i].price] },
+    { label: bhk ? `Cheapest ${bhk} BHK` : "Cheapest flat", cell: (_, i) => price(flats[i].price), note: (_, i) => `${bhkList([flats[i].bhk])}, ${flats[i].carpet} sq ft carpet`, best: ["lowest", (_, i) => flats[i].price] },
     { label: "All-in cost for that flat", cell: (_, i) => rupees(costs[i].total), note: () => "floor 8, with parking, duty, GST", best: ["lowest", (_, i) => costs[i].total] },
     { label: "All-in cost per sq ft", cell: (_, i) => rupees(costs[i].total / flats[i].carpet), best: ["lowest", (_, i) => costs[i].total / flats[i].carpet] },
     { label: "Expected rent", cell: (_, i) => (flats[i].rent ? `${rupees(flats[i].rent)} a month` : "Not known") },
     { label: "Towers", cell: (p) => `${p.towers} of ${p.floors} floors`, note: (p) => `${p.units} homes` },
-    { label: "Nearest station", cell: (_, i) => distance(near[i].stations[0].km), note: (_, i) => near[i].stations[0].name, best: ["nearest", (_, i) => near[i].stations[0].km] },
+    { label: "Nearest station", cell: (_, i) => (station[i] ? distance(station[i].km) : "No station within range"), note: (_, i) => station[i]?.name ?? "", best: ["nearest", (_, i) => station[i]?.km ?? Infinity] },
     { label: "Airport", cell: (_, i) => distance(near[i].airportKm), best: ["nearest", (_, i) => near[i].airportKm] },
     { label: "Atal Setu", cell: (_, i) => distance(near[i].setuKm), best: ["nearest", (_, i) => near[i].setuKm] },
     { label: "Schools within 2 km", cell: (_, i) => near[i].schoolsWithin2km, best: ["most", (_, i) => near[i].schoolsWithin2km] },

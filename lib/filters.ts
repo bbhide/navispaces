@@ -1,4 +1,4 @@
-import type { Card, Status } from "./types";
+import type { Card, Project, Status } from "./types";
 import { month, price, statusLabel } from "./format";
 
 /** How many projects one list page shows. */
@@ -100,4 +100,30 @@ export function priceRange(cards: Card[]): string {
   const priced = cards.filter((c) => c.priceMin !== null && c.priceMax !== null);
   if (!priced.length) return "";
   return `${price(Math.min(...priced.map((c) => c.priceMin!)))} to ${price(Math.max(...priced.map((c) => c.priceMax!)))}`;
+}
+
+export interface ListingPrices {
+  low: number;
+  high: number;
+  /** When the prices were checked, one day for each project with any, oldest first. */
+  checked: string[];
+}
+
+/**
+ * The prices on a list page, for its text and its metadata alike. Only the flats the page is about count: the
+ * cheapest 2 BHK, not the cheapest flat in a project that has one. Null when none of them has a price.
+ */
+export function listingPrices(shown: Card[], projects: Project[], filter?: string): ListingPrices | null {
+  const want = stateFor("", filter);
+  const slugs = new Set(shown.map((c) => c.slug));
+  let low = Infinity, high = -Infinity;
+  const checked: string[] = [];
+  for (const p of projects) {
+    if (!slugs.has(p.slug)) continue;
+    const flats = p.configs.filter((f) => (!want.bhk || f.bhk === want.bhk) && (!want.budget || f.price <= want.budget));
+    if (!flats.length) continue;
+    for (const f of flats) [low, high] = [Math.min(low, f.price), Math.max(high, f.price)];
+    checked.push(p.lastChecked);
+  }
+  return checked.length ? { low, high, checked: checked.sort() } : null;
 }

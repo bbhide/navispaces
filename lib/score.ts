@@ -1,4 +1,5 @@
 import { q, tx } from "./db";
+import { indiaDay } from "./format";
 
 /**
  * Lead score. Starting weights, to be tuned against real bookings.
@@ -28,7 +29,7 @@ export function scoreLead(events: ScoredEvent[]) {
   if (has("investor_view")) reasons.push({ label: "Used the investor maths", points: WEIGHTS.investor_view });
   if (has("compare")) reasons.push({ label: "Compared projects", points: WEIGHTS.compare });
   if (has("save")) reasons.push({ label: "Saved a project", points: WEIGHTS.save });
-  const days = new Set(events.map((e) => e.at.slice(0, 10)));
+  const days = new Set(events.map((e) => indiaDay(new Date(e.at))));
   if (days.size > 1) reasons.push({ label: `Came back on ${days.size} days`, points: WEIGHTS.return_visit });
   const long = new Set(events.filter((e) => e.type === "long_view" && e.slug).map((e) => e.slug));
   if (long.size)

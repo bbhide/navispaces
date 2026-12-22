@@ -16,6 +16,10 @@ interface Props {
 /** Stands for "no asking price" in the map's data, where the smallest price of a cluster is worked out. */
 const NO_PRICE = 1e12;
 
+/** With more projects than this, price labels cover each other: they are gathered sooner, and one behind another is hidden. */
+const MANY = 60;
+const clustering = (cards: Card[]) => (cards.length > MANY ? { clusterRadius: 70, clusterMaxZoom: 14 } : { clusterRadius: 48, clusterMaxZoom: 12 });
+
 const pins = (cards: Card[]): GeoJSON.FeatureCollection => ({
   type: "FeatureCollection",
   features: cards.map((c) => ({
@@ -54,8 +58,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
             type: "geojson",
             data: pins(state.current.cards),
             cluster: true,
-            clusterRadius: 48,
-            clusterMaxZoom: 12,
+            ...clustering(state.current.cards),
             clusterProperties: { minPrice: ["min", ["get", "priceMin"]] },
           });
           map.addLayer({ id: "projects-hit", type: "circle", source: "projects", paint: { "circle-radius": 1, "circle-opacity": 0 } });
@@ -94,6 +97,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
               if (!seen.has(id)) { m.remove(); held.delete(id); continue; }
               m.getElement().classList.toggle("is-on", id === state.current.selected);
             }
+            declutter(map, held, state.current.selected, state.current.cards.length > MANY);
           };
           map.on("render", sync);
           map.on("pitchend", () => setTilted(map!.getPitch() > 20));
@@ -136,7 +140,9 @@ export function MapView({ cards, selected, onSelect }: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    (map.getSource("projects") as GeoJSONSource).setData(pins(cards));
+    const source = map.getSource("projects") as GeoJSONSource;
+    source.setClusterOptions({ cluster: true, ...clustering(cards) });
+    source.setData(pins(cards));
     (map.getSource("towers") as GeoJSONSource).setData(towersGeoJSON(cards));
     import("maplibre-gl").then((ml) => frame(map, ml, cards, state.current.tilted, true));
   }, [cards, ready]);
@@ -147,7 +153,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
     if (!ready || !map) return;
     map.setPaintProperty("towers", "fill-extrusion-color", towerColor(selected));
     const c = cards.find((x) => x.slug === selected);
-    if (c) map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), tilted ? 15.6 : 14.2), speed: 1.4 });
+    if (c) map.flyTo({ center: [c.lon, c.lat], zoom: Math.max(map.getZoom(), tilted || cards.length > MANY ? 15.6 : 14.2), speed: 1.4 });
     else map.triggerRepaint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, ready]);
@@ -175,6 +181,22 @@ export function MapView({ cards, selected, onSelect }: Props) {
       {ready && tilted && <p className="map-note">Towers are indicative, drawn taller when zoomed out.</p>}
     </>
   );
+}
+
+/** Hides a label that would sit on another. The chosen project keeps its label, then the nearest ones do. */
+function declutter(map: MlMap, held: Map<string, Marker>, selected: string | null, on: boolean) {
+  const all = [...held].map(([id, m]) => {
+    const el = m.getElement();
+    const { x, y } = map.project(m.getLngLat());
+    return { el, first: id === selected, x, y, w: el.offsetWidth, h: el.offsetHeight };
+  });
+  all.sort((a, b) => Number(b.first) - Number(a.first) || b.y - a.y);
+  const kept: typeof all = [];
+  for (const p of all) {
+    const covered = on && kept.some((k) => Math.abs(k.x - p.x) < (k.w + p.w) / 2 && p.y - p.h < k.y && k.y - k.h < p.y);
+    p.el.style.visibility = covered ? "hidden" : "";
+    if (!covered) kept.push(p);
+  }
 }
 
 const TILT = { pitch: 60, bearing: -24 };

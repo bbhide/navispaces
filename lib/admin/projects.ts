@@ -3,6 +3,7 @@ import { audit } from "@/lib/audit";
 import { adminProject } from "@/lib/catalog";
 import { q, tx, type Query } from "@/lib/db";
 import { inBoundary } from "@/lib/geo";
+import { outlineFor, type Outline } from "@/lib/import/rules";
 import type { Staff } from "@/lib/staff";
 import type { Boundary, Tier } from "@/lib/types";
 import { choice, date, monthOrDate, number, required, slugify, text, today } from "./fields";
@@ -218,7 +219,7 @@ export async function addPrice(run: Query, p: Stored, input: PriceInput): Promis
   if (onDate > today()) throw new Refusal("The date of a price cannot be in the future.");
   const [same] = await run<{ rate: number }>("select rate from price_points where project_id = $1 and on_date = $2::date", [p.id, onDate]);
   if (same && !replace)
-    throw new Refusal(`A price is already recorded for ${onDate}. To correct it, tick "Correct the price on this date".`, 409);
+    throw new Refusal(`A price is already recorded for ${onDate}. To correct it, use "Record a price change" on the project's page in admin and tick "Correct the price on this date".`, 409);
   await run(
     `insert into price_points (project_id, on_date, rate, source, note) values ($1, $2::date, $3, $4, $5)
      on conflict (project_id, on_date) do update set rate = excluded.rate, source = excluded.source, note = excluded.note`,
@@ -264,7 +265,8 @@ export async function setNode(run: Query, p: Stored, node: string | null): Promi
   const found = node === null ? null : await knownNode(run, node);
   if (found?.boundary && p.position_checked && p.lat !== null && p.lon !== null && !inBoundary({ lat: p.lat, lon: p.lon }, found.boundary))
     throw new Refusal("The project's checked position is outside that area's boundary. Correct the position or the boundary first.");
-  if (found?.slug !== p.node) await run("update projects set node = $2 where id = $1", [p.id, found?.slug ?? null]);
+  // Also when it is the area it has: staff have now confirmed it, so the import must leave it alone.
+  await run("update projects set node = $2, node_set_by = 'staff' where id = $1", [p.id, found?.slug ?? null]);
 }
 
 export interface NewProject {
@@ -320,8 +322,9 @@ export const savePosition = (staff: Who, slug: string, at: z.output<typeof posit
     const point = { lat: at.lat!, lon: at.lon! };
     let node = p.node;
     if (at.checked) {
-      const areas = await run<{ slug: string; boundary: Boundary }>("select slug, boundary from nodes where boundary is not null and boundary_status = 'confirmed' order by sort, slug");
-      const inside = areas.find((a) => inBoundary(point, a.boundary));
+      const areas = await run<Outline>("select slug, boundary, true as confirmed from nodes where boundary is not null and boundary_status = 'confirmed' order by sort, slug");
+      // Where outlines overlap, the smallest, as the import decides it.
+      const inside = outlineFor(point, areas);
       // Outside the drawn boundary of its area, it is in no known area. Never guess the nearest.
       node = inside?.slug ?? (areas.some((a) => a.slug === p.node) ? null : p.node);
     }
@@ -349,7 +352,8 @@ export async function setPublished(staff: Who, slug: string, published: boolean)
 export async function setTier(staff: Who, slug: string, tier: Tier, reason?: string | null) {
   if (tier === "held" && !reason) throw new Refusal("Say why it is held. Other staff will see the reason.");
   return changeProject(staff, slug, "project_tier", (run, p) =>
-    run("update projects set tier = $2, held_reason = $3 where id = $1", [p.id, tier, tier === "held" ? reason : null]));
+    // Marked as staff's even when the import had already chosen the same tier, or a later import could change it.
+    run("update projects set tier = $2, held_reason = $3, tier_set_by = 'staff' where id = $1", [p.id, tier, tier === "held" ? reason : null]));
 }
 
 export const changeSlug = (staff: Who, slug: string, next: string) =>

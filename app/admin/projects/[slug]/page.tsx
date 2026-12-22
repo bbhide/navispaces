@@ -188,7 +188,7 @@ function Facts({ p, url }: { p: AdminProject; url: string }) {
         {box("units", "Homes", s?.units, filed(r?.units))}
         {box("price_source", "Price source", s?.price_source)}
         {box("floor_rise", "Floor rise, rupees per sq ft a floor", s?.floor_rise)}
-        {box("floor_rise_from", "First floor with a rise", s?.floor_rise_from)}
+        {box("floor_rise_from", "First floor with a rise", s?.floor_rise_from, <span className="small">A Full page needs floors, floor rise, parking, other charges and maintenance. Enter 0 for none.</span>)}
         {box("parking", "Parking, rupees", s?.parking)}
         {box("other_charges", "Other charges, rupees", s?.other_charges)}
         {box("maintenance_per_sqft", "Maintenance, rupees per sq ft a month", s?.maintenance_per_sqft)}

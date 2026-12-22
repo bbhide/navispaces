@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { allInCost, emi, grossYield, RATES } from "@/lib/cost";
+import { allInCost, emi, grossYield, hasCosts, RATES } from "@/lib/cost";
 
 const project = {
   status: "under-construction" as const,
@@ -84,4 +84,17 @@ describe("emi", () => {
 test("grossYield is a year's rent as a percentage of cost", () => {
   expect(grossYield(25000, 10000000)).toBeCloseTo(3);
   expect(grossYield(0, 10000000)).toBe(0);
+});
+
+test("with no floor there is no floor rise line, whatever floor the rise starts from", () => {
+  const c = allInCost({ ...project, floorRiseFrom: 0 }, flat, { ...plain, floor: null });
+  expect(c.lines.map((l) => l.label)).not.toContain("Floor rise");
+  expect(c.agreement).toBe(flat.price);
+});
+
+test("no total while a charge is not known; a charge of 0 is known", () => {
+  const p = { tier: "full" as const, configs: [{ bhk: 2, rent: 0, ...flat }], floorRise: 0, parking: 0, otherCharges: 0, maintenancePerSqft: 0 };
+  expect(hasCosts(p)).toBe(true);
+  for (const k of ["floorRise", "parking", "otherCharges", "maintenancePerSqft"]) expect(hasCosts({ ...p, [k]: null })).toBe(false);
+  expect(hasCosts({ ...p, tier: "register" })).toBe(false);
 });

@@ -5,10 +5,11 @@ import { POST as startImport } from "@/app/api/admin/imports/route";
 import { POST as decideRoute } from "@/app/api/admin/review/[id]/route";
 import { POST as recheckRoute } from "@/app/api/admin/review/recheck/route";
 import { POST as trustedRoute } from "@/app/api/admin/review/trusted/route";
-import { q } from "@/lib/db";
+import { q, tx } from "@/lib/db";
+import { assess } from "@/lib/import/assess";
 import { freshness } from "@/lib/import/freshness";
 import { reviewPage, trustedBatch, trustedBatches } from "@/lib/import/review";
-import { runImport } from "@/lib/import/run";
+import { freeSlug, runImport } from "@/lib/import/run";
 import { SITE } from "@/lib/site";
 import { call, freshDb, resetCookies } from "../helpers";
 import { fixture, folder, many, type Files } from "./extract-folder";
@@ -123,6 +124,52 @@ describe("importing", () => {
     expect(await mix()).toEqual(before.filter((m) => m.bhk !== 3));
   });
 
+  test("long names that differ only in their number each get an address, and an old address is not taken", async () => {
+    const files = many(4);
+    const long = "Sample Residency With A Very Long Name That Goes On Beyond Seventy Letters Phase";
+    for (const [i, p] of files.phases.entries()) p.project_name = i < 3 ? `${long} ${i + 1}` : "Old Address";
+    await q("insert into projects (slug) values ('now-here')");
+    await q("insert into slug_aliases (slug, project_id) select 'old-address', id from projects");
+    expect(await run(files)).toMatchObject({ status: "done", projects_created: 4 });
+    const slugs = async () => (await q<{ slug: string }>("select p.slug from projects p join phases h on h.project_id = p.id order by h.rera_no")).map((r) => r.slug);
+    const first = await slugs();
+    expect(first[0]).toBe("sample-residency-with-a-very-long-name-that-goes-on-beyond-seventy-let");
+    expect(first.slice(1)).toEqual([
+      "sample-residency-with-a-very-long-name-that-goes-on-bey-p88800000001",
+      "sample-residency-with-a-very-long-name-that-goes-on-bey-p88800000002",
+      "old-address-p88800000003",
+    ]);
+    expect(await run(files)).toMatchObject({ status: "done", projects_created: 0, unchanged: 4 });
+    expect(await slugs()).toEqual(first);
+    const taken = new Set(["a", "a-p1", "a-p1-2"]);
+    expect([freeSlug("A", "P1", taken), freeSlug("!", "P1", taken), freeSlug("A", "P1", taken)]).toEqual(["a-p1-3", "p1", "a-p1-4"]);
+  });
+
+  test("a phase that gives no date does not take the project's away", async () => {
+    await run(fixture());
+    const files = fixture();
+    files.phases.find((p) => p.registration_no === "P99900000001")!.current_completion_date = null;
+    await run(files);
+    const { id } = await project("P99900000001");
+    expect(await q("select possession::text from project_register where project_id = $1", [id])).toEqual([{ possession: "2028-06-30" }]);
+    expect((await changes()).filter((c) => c.field === "possession")).toEqual([]);
+  });
+
+  test("a bad progress row does not erase the figure we hold; a row truly gone does", async () => {
+    const files = many(100);
+    const [one] = fixture().progress;
+    files.progress = files.phases.map((p) => ({ ...one, registration_no: p.registration_no, avg_pct: 40 }));
+    await run(files);
+    const pct = async () => (await q<{ n: number }>("select count(*)::int as n from phase_register where progress_pct = 40"))[0].n;
+    expect(await pct()).toBe(100);
+    files.progress[0].avg_pct = "much";
+    expect(await run(files)).toMatchObject({ status: "done", bad: 1, changed: 0 });
+    expect(await pct()).toBe(100);
+    files.progress = files.progress.slice(1);
+    await run(files);
+    expect(await pct()).toBe(99);
+  });
+
   test("a regrouping in the extract does not move a project's address or phases", async () => {
     await run(fixture());
     const files = fixture();
@@ -142,6 +189,17 @@ describe("refusing", () => {
     const r = await run(many(80));
     expect(r).toMatchObject({ status: "refused", created: 0, changed: 0 });
     expect(r.refused_reason).toContain("80 registrations; the last run had 90");
+  });
+
+  test("unless someone accepts it, which is recorded and sets the new number", async () => {
+    await run(many(100));
+    const r = await run(many(50), { acceptFall: true });
+    expect(r).toMatchObject({ status: "done", registrations: 50 });
+    expect(r.notes.join()).toContain("accepted by test");
+    expect(await q("select fall_accepted_by from import_runs order by id")).toEqual([{ fall_accepted_by: null }, { fall_accepted_by: "test" }]);
+    expect(await q("select who, target from audit where action = 'import_accept_fall'")).toEqual([{ who: "test", target: `import:${r.id}` }]);
+    expect(await run(many(50))).toMatchObject({ status: "done" });
+    expect((await run({ ...many(1), phases: [] }, { acceptFall: true })).status).toBe("refused");
   });
 
   test("bad rows are counted and listed up to 2%, and refused above it", async () => {
@@ -192,6 +250,27 @@ describe("positions and tiers", () => {
     expect(rows[4].lat).toBeNull();
     expect(await q("select id from projects where position_checked or lat is not null")).toEqual([]);
   });
+});
+
+test("a staff save made while the tiers are being worked out is not overwritten", async () => {
+  await outline("kharghar", 73.05, 19.03, 73.09, 19.07);
+  await run(fixture());
+  const { id } = await project(NEW);
+  await q("update projects set tier = 'held', tier_set_by = null, node = null, node_set_by = null where id = $1", [id]);
+  await q("update projects set tier_set_by = null, node_set_by = null where id = $1", [id]);
+  let locked!: () => void, finish!: () => void;
+  const hasLock = new Promise<void>((r) => (locked = r)), mayFinish = new Promise<void>((r) => (finish = r));
+  const save = tx(async (t) => {
+    await t("update projects set node = 'ulwe', tier = 'held', held_reason = 'Staff say so' where id = $1", [id]);
+    locked();
+    await mayFinish;
+  });
+  await hasLock;
+  const work = tx((t) => assess(t, "test", TODAY));
+  await new Promise((r) => setTimeout(r, 300));
+  finish();
+  await Promise.all([save, work]);
+  expect(await project(NEW)).toMatchObject({ node: "ulwe", tier: "held", held_reason: "Staff say so" });
 });
 
 describe("in admin", () => {
@@ -299,6 +378,9 @@ describe("in admin", () => {
     process.env.RERA_EXTRACT_DIR = folder(fixture());
     expect((await post(startImport as never, { dryRun: false })).status).toBe(200);
     expect(await q("select status, started_by from import_runs")).toEqual([{ status: "done", started_by: "data@example.com" }]);
+    expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(403);
+    await q("update staff set role = 'admin'");
+    expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(200);
     await q("update staff set role = 'sales'");
     expect((await post(startImport as never, { dryRun: true })).status).toBe(403);
   });

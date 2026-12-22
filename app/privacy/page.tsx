@@ -32,7 +32,9 @@ export default function PrivacyPage() {
       <p>
         When codes are sent by text message, an SMS provider [to be confirmed] receives your number to deliver them. To
         stop misuse of codes, we keep a scrambled (hashed) record of the number and network address that asked for one,
-        for about two days. We may also use Cloudflare Turnstile to check that a person, not a program, is asking.
+        for about two days. We also keep, for about the same time, a count of activity against a hashed network
+        address, so that one connection cannot flood the site. We do not store the address itself in our database. We
+        may also use Cloudflare Turnstile to check that a person, not a program, is asking.
       </p>
 
       <h2>Your two choices</h2>
@@ -83,6 +85,10 @@ export default function PrivacyPage() {
       <ul>
         <li>The random ID cookie lasts for up to one year.</li>
         <li>A second cookie keeps you signed in, for 60 days from your last visit.</li>
+        <li>
+          When you ask for a sign-in code, a short-lived cookie marks your browser, so that only it can use the code. It
+          lasts 30 minutes and is removed once you sign in.
+        </li>
         <li>Your compare list is saved on your own device.</li>
       </ul>
 

@@ -47,6 +47,10 @@ export default function config(phase: string): NextConfig {
     throw new Error("OTP_KEY is not set. Sign-in codes are hashed with it. Make one with: openssl rand -hex 32");
   }
   return {
+    // A build folder of its own, so the browser tests never touch the build in .next. Keep it inside the project.
+    // Next writes the folder's name into the TypeScript settings, so those can be a separate file too.
+    ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+    ...(process.env.NEXT_TSCONFIG ? { typescript: { tsconfigPath: process.env.NEXT_TSCONFIG } } : {}),
     // Cache Components is left off on purpose: with it, an address that is not in the catalogue streams a
     // "not found" page with status 200. This site needs a real 404 there. Catalogue pages call notFound() before
     // anything is sent; the walkthrough pages use `dynamicParams = false`.

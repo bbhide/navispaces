@@ -14,12 +14,14 @@
     "data": "python3 scripts/make_data.py",
     "reset": "rm -rf .data",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:test@127.0.0.1:5433/postgres?sslmode=disable} vitest run",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --experimental-strip-types --no-warnings scripts/migrate.mjs",
     "retention": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/retention.mjs",
     "staff": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/staff.mjs",
     "escalate": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/escalate.mjs",
+    "db:reference": "node --experimental-strip-types --no-warnings scripts/load-reference.mjs",
     "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs",
     "alerts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/send-alerts.mjs",
     "import:rera": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/import-rera.mjs"
@@ -40,6 +42,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",

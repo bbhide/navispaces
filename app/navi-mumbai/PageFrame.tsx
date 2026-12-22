@@ -10,7 +10,7 @@ export type Trail = { name: string; path: string }[];
 export function PageFrame({ trail, children }: { trail: Trail; children: React.ReactNode }) {
   return (
     <>
-      <main className="page facts">
+      <main className="page info-page">
         <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(breadcrumbs(trail))} />
         <nav className="crumbs" aria-label="Breadcrumb">
           {trail.slice(0, -1).map((c) => (

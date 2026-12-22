@@ -24,7 +24,8 @@ const ago = (days: number | null) => (days === null ? "" : days < 1 ? "today" : 
 const STATUS = { running: "Running", done: "Finished", refused: "Refused", failed: "Failed" };
 
 export default async function ImportsPage() {
-  if (!(await checkStaff("data")).ok) return null; // the layout says why
+  const check = await checkStaff("data");
+  if (!check.ok) return null; // the layout says why
   const [runs, areas, fresh] = await Promise.all([q<Run>("select * from import_runs order by id desc limit 30"), tierCounts(), freshness()]);
   const total = areas.reduce((t, a) => ({ full: t.full + a.full, register: t.register + a.register, held: t.held + a.held }), { full: 0, register: 0, held: 0 });
 
@@ -35,7 +36,8 @@ export default async function ImportsPage() {
         MahaRERA registrations and registered prices, from RERA Inspector&apos;s extract. An import never changes what staff entered,
         never publishes a project, and never marks a position as checked.
       </p>
-      <ImportButtons ready={Boolean(process.env.RERA_EXTRACT_DIR)} running={runs.some((r) => r.status === "running")} />
+      <ImportButtons ready={Boolean(process.env.RERA_EXTRACT_DIR)} running={runs.some((r) => r.status === "running")}
+        mayAcceptFall={check.staff.role === "admin" && Boolean(runs[0]?.refused_reason?.includes("--accept-fall"))} />
 
       {fresh.extractAt && (
         <section>

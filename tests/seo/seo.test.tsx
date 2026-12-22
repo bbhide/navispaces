@@ -108,6 +108,7 @@ test("the sitemaps hold every public project and no other, with true dates", asy
 
   const index = locs(await (await sitemapIndex()).text());
   expect(index).toEqual(expect.arrayContaining(["/sitemaps/projects.xml", "/sitemaps/areas.xml", "/sitemaps/rates.xml", "/sitemaps/static.xml"]));
+  expect(locs(await (await file("static.xml")).text())).toContain("/compare");
   // Every file named in the index is there and has something in it.
   for (const path of index) expect(locs(await (await file(path.replace("/sitemaps/", ""))).text()).length).toBeGreaterThan(0);
   for (const name of ["projects-1.xml", "projects-2.xml", "nothing.xml", "constructor.xml", "projects"]) expect((await file(name)).status).toBe(404);

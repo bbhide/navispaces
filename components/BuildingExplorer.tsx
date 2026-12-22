@@ -4,9 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { bhkColour, floorPlate, priceOnFloor } from "@/lib/building";
 import type { createBuilding, ViewState } from "@/lib/building3d";
 import { price, rupees } from "@/lib/format";
+import type { Charges } from "@/lib/cost";
 import type { Project } from "@/lib/types";
 
-export function BuildingExplorer({ project: p }: { project: Project }) {
+export function BuildingExplorer({ project: p }: { project: Project & Charges }) {
   const plate = useMemo(() => floorPlate(p), [p]);
   const [state, setState] = useState<ViewState>({ level: "building", view: "side", tower: 0, floor: Math.min(p.floors, 8), flat: null });
   const [model, setModel] = useState<"waiting" | "ready" | "failed">("waiting");

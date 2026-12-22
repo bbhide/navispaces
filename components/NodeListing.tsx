@@ -3,8 +3,8 @@ import { Breadcrumbs, hubTrail } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { Pager } from "@/components/Pager";
 import { Search } from "@/components/Search";
-import { allCards, localityTrend } from "@/lib/catalog";
-import { cardPrice, MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageOf, priceRange, stateFor } from "@/lib/filters";
+import { allCards, allProjects, localityTrend } from "@/lib/catalog";
+import { cardPrice, listingPrices, MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageOf, stateFor } from "@/lib/filters";
 import { price } from "@/lib/format";
 import { getNode } from "@/lib/nodes";
 import { jsonLd } from "@/lib/seo";
@@ -29,7 +29,8 @@ export async function listingFor(slug: string, filter?: string, page = 1) {
   if (!part) return null;
   const what = filter ? PAGE_FILTERS[filter].label : "New projects";
   const heading = `${what} in ${node.name}`;
-  const range = priceRange(shown);
+  const prices = listingPrices(shown, await allProjects(), filter);
+  const range = !prices ? "" : prices.low === prices.high ? price(prices.low) : `${price(prices.low)} to ${price(prices.high)}`;
   const count = `${shown.length} ${shown.length === 1 ? "project" : "projects"}`;
   return {
     node, filter, filters, shown, part, heading, range,

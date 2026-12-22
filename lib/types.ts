@@ -73,11 +73,12 @@ export interface Project {
   units: number;
   ratePerSqft: number | null; // asking. Null on a Register page
   configs: Config[]; // empty on a Register page. Check hasCosts() before working out an all-in cost
-  floorRise: number; // ₹ per sq ft per floor
+  // Null is not known, which is not the same as 0. hasCosts() is false while any of the four is.
+  floorRise: number | null; // ₹ per sq ft per floor
   floorRiseFrom: number;
-  parking: number;
-  otherCharges: number;
-  maintenancePerSqft: number;
+  parking: number | null;
+  otherCharges: number | null;
+  maintenancePerSqft: number | null;
   amenities: string[];
   description: string | null;
   /** The first phase's number. A project with several lists them in `phases`. */

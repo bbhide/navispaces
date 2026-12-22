@@ -2,7 +2,7 @@ import { allProjects } from "./catalog";
 import { q, tx, type Query } from "./db";
 import { month, price, rupees, statusLabel } from "./format";
 import { SITE } from "./site";
-import type { Status } from "./types";
+import type { Status, Tier } from "./types";
 import { getSender, type Sender } from "./whatsapp";
 
 /**
@@ -11,7 +11,8 @@ import { getSender, type Sender } from "./whatsapp";
  */
 
 /** The fields of catalogue_changes that send a message. Any writer of a price or a date must use these names. */
-export const ALERT_FIELDS = ["ratePerSqft", "priceMin", "priceMax", "possession"];
+const PRICE_FIELDS = ["ratePerSqft", "priceMin", "priceMax"];
+export const ALERT_FIELDS = [...PRICE_FIELDS, "possession"];
 
 export const PER_BUYER_A_DAY = 2;
 const ceiling = () => {
@@ -51,9 +52,13 @@ function valueText(field: string, v: string | null): string {
   return field === "ratePerSqft" ? `${rupees(n)} per sq ft` : price(n);
 }
 
-/** One line per field that ended somewhere other than where it started: "Possession: Jun 2028 to Dec 2028". */
-export function describeChanges(changes: Changes): string[] {
+/**
+ * One line per field that ended somewhere other than where it started: "Possession: Jun 2028 to Dec 2028". A fact that
+ * is merely no longer known is not news. An asking price is public only on a Full project, so elsewhere none is told.
+ */
+export function describeChanges(changes: Changes, tier: Tier): string[] {
   return Object.entries(changes)
+    .filter(([field, c]) => c.new && (tier === "full" || !PRICE_FIELDS.includes(field)))
     .map(([field, c]) => ({ field, from: valueText(field, c.old), to: valueText(field, c.new) }))
     .filter((c) => c.from !== c.to)
     .map((c) => `${LABEL[c.field] ?? c.field}: ${c.from} to ${c.to}`);
@@ -74,11 +79,16 @@ export async function queueAlerts(): Promise<number> {
     const [{ upto }] = await run<{ upto: number }>("select coalesce(max(id), 0)::int as upto from catalogue_changes");
     if (upto <= from) return 0;
     const rows = await run<{ lead_id: string; project_id: number; field: string; old: string | null; new: string | null }>(
-      `select s.lead_id, c.project_id, c.field, c.old, c.new from catalogue_changes c
+      // Where the old value is not known, the last one that was: a date that went missing and came back is no change.
+      `select s.lead_id, c.project_id, c.field, c.new,
+         coalesce(c.old, (select x.old from catalogue_changes x
+           where x.project_id = c.project_id and x.field = c.field and x.id < c.id and x.old is not null order by x.id desc limit 1)) as old
+       from catalogue_changes c
+       join projects p on p.id = c.project_id and (p.tier = 'full' or c.field <> all($4::text[]))
        join saved_projects s on s.project_id = c.project_id and s.saved_at <= c.at
        join leads l on l.id = s.lead_id and l.consent_alerts
        where c.id > $1 and c.id <= $2 and c.field = any($3::text[]) order by c.id`,
-      [from, upto, ALERT_FIELDS],
+      [from, upto, ALERT_FIELDS, PRICE_FIELDS],
     );
     let queued = 0;
     const groups = new Map<string, typeof rows>();
@@ -103,7 +113,9 @@ async function queueOne(run: Query, group: { lead_id: string; project_id: number
     await run("update alerts set changes = $2 where id = $1", [waiting.id, JSON.stringify(changes)]);
     return 0;
   }
-  await run("insert into alerts (lead_id, project_id, changes) values ($1, $2, $3)", [lead_id, project_id, JSON.stringify(changes)]);
+  const known = Object.fromEntries(Object.entries(changes).filter(([, c]) => c.new));
+  if (!Object.keys(known).length) return 0;
+  await run("insert into alerts (lead_id, project_id, changes) values ($1, $2, $3)", [lead_id, project_id, JSON.stringify(known)]);
   return 1;
 }
 
@@ -127,7 +139,9 @@ export interface SendResult {
   held: number;
 }
 
-export async function sendAlerts(now = new Date(), send: Sender | null = getSender()): Promise<SendResult> {
+/** `now` is asked again before each message, because a long run can go on into the quiet hours. A fixed time is for tests. */
+export async function sendAlerts(now: Date | (() => Date) = () => new Date(), send: Sender | null = getSender()): Promise<SendResult> {
+  const clock = typeof now === "function" ? now : () => now;
   const pending = await q<Pending>(
     `select a.id, a.lead_id, a.project_id, a.changes, a.attempts, a.created_at, l.phone,
        l.consent_alerts and coalesce(l.consent_alerts_at <= a.created_at, true) as consented,
@@ -141,19 +155,20 @@ export async function sendAlerts(now = new Date(), send: Sender | null = getSend
 
   for (const a of pending) {
     const project = projects.get(a.project_id);
-    const lines = describeChanges(a.changes);
+    const at = clock();
+    const lines = project ? describeChanges(a.changes, project.tier) : [];
     const reason = !a.consented ? "alerts turned off"
       : !a.saved ? "no longer saved"
       : !project ? "project not listed"
       : !lines.length ? "changed back"
-      : now.getTime() - a.created_at.getTime() > STALE_DAYS * DAY ? "too old"
+      : at.getTime() - a.created_at.getTime() > STALE_DAYS * DAY ? "too old"
       : null;
     if (reason) {
       await q("update alerts set status = 'skipped', reason = $2 where id = $1 and status = 'pending'", [a.id, reason]);
       out.skipped++;
       continue;
     }
-    if (!send || quietHours(now) || !(await claim(a, now))) {
+    if (!send || quietHours(at) || !(await claim(a, at))) {
       out.held++;
       continue;
     }
@@ -210,7 +225,7 @@ async function claim(a: Pending, now: Date): Promise<boolean> {
 }
 
 /** For the scheduled job. */
-export async function runAlerts(now = new Date(), send: Sender | null = getSender()): Promise<SendResult & { queued: number }> {
+export async function runAlerts(now: Date | (() => Date) = () => new Date(), send: Sender | null = getSender()): Promise<SendResult & { queued: number }> {
   const queued = await queueAlerts();
   return { queued, ...(await sendAlerts(now, send)) };
 }
