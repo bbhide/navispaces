@@ -1,0 +1,1212 @@
+[
+ {
+  "slug": "sahyadri-greens-panvel",
+  "name": "Sahyadri Greens",
+  "developer": "Kalinga Realty",
+  "node": "panvel",
+  "lat": 18.9915,
+  "lon": 73.1262,
+  "status": "under-construction",
+  "possession": "2028-06",
+  "towers": 4,
+  "floors": 22,
+  "units": 352,
+  "ratePerSqft": 11800,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 418,
+    "price": 4932000,
+    "rent": 12300
+   },
+   {
+    "bhk": 2,
+    "carpet": 628,
+    "price": 7410000,
+    "rent": 18500
+   },
+   {
+    "bhk": 2,
+    "carpet": 702,
+    "price": 8284000,
+    "rent": 20700
+   }
+  ],
+  "floorRise": 40,
+  "floorRiseFrom": 5,
+  "parking": 300000,
+  "otherCharges": 180000,
+  "maintenancePerSqft": 4,
+  "amenities": [
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall"
+  ],
+  "reraNo": "SAMPLE-P52000010417",
+  "priceHistory": [
+   {
+    "date": "2024-06",
+    "rate": 9960
+   },
+   {
+    "date": "2024-12",
+    "rate": 10310
+   },
+   {
+    "date": "2025-06",
+    "rate": 10660
+   },
+   {
+    "date": "2025-12",
+    "rate": 11030
+   },
+   {
+    "date": "2026-06",
+    "rate": 11410
+   },
+   {
+    "date": "2026-12",
+    "rate": 11800
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-18",
+  "sample": true
+ },
+ {
+  "slug": "gadhi-riverside-panvel",
+  "name": "Gadhi Riverside",
+  "developer": "Northbay Developers",
+  "node": "panvel",
+  "lat": 18.9925,
+  "lon": 73.1118,
+  "status": "ready",
+  "possession": "2026-03",
+  "towers": 2,
+  "floors": 14,
+  "units": 140,
+  "ratePerSqft": 10400,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 425,
+    "price": 4420000,
+    "rent": 11800
+   },
+   {
+    "bhk": 1,
+    "carpet": 459,
+    "price": 4774000,
+    "rent": 12700
+   },
+   {
+    "bhk": 2,
+    "carpet": 635,
+    "price": 6604000,
+    "rent": 17600
+   },
+   {
+    "bhk": 2,
+    "carpet": 709,
+    "price": 7374000,
+    "rent": 19700
+   }
+  ],
+  "floorRise": 50,
+  "floorRiseFrom": 5,
+  "parking": 350000,
+  "otherCharges": 210000,
+  "maintenancePerSqft": 5,
+  "amenities": [
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging"
+  ],
+  "reraNo": "SAMPLE-P52000011048",
+  "priceHistory": [
+   {
+    "date": "2022-06",
+    "rate": 7360
+   },
+   {
+    "date": "2022-12",
+    "rate": 7640
+   },
+   {
+    "date": "2023-06",
+    "rate": 7940
+   },
+   {
+    "date": "2023-12",
+    "rate": 8260
+   },
+   {
+    "date": "2024-06",
+    "rate": 8580
+   },
+   {
+    "date": "2024-12",
+    "rate": 8920
+   },
+   {
+    "date": "2025-06",
+    "rate": 9270
+   },
+   {
+    "date": "2025-12",
+    "rate": 9630
+   },
+   {
+    "date": "2026-06",
+    "rate": 10010
+   },
+   {
+    "date": "2026-12",
+    "rate": 10400
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-15",
+  "sample": true
+ },
+ {
+  "slug": "karnala-heights-panvel",
+  "name": "Karnala Heights",
+  "developer": "Tarang Group",
+  "node": "panvel",
+  "lat": 19.0012,
+  "lon": 73.121,
+  "status": "under-construction",
+  "possession": "2027-12",
+  "towers": 3,
+  "floors": 27,
+  "units": 486,
+  "ratePerSqft": 12600,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 642,
+    "price": 8089000,
+    "rent": 22900
+   },
+   {
+    "bhk": 2,
+    "carpet": 716,
+    "price": 9022000,
+    "rent": 25600
+   },
+   {
+    "bhk": 3,
+    "carpet": 948,
+    "price": 11945000,
+    "rent": 33800
+   }
+  ],
+  "floorRise": 60,
+  "floorRiseFrom": 5,
+  "parking": 400000,
+  "otherCharges": 240000,
+  "maintenancePerSqft": 6,
+  "amenities": [
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse",
+   "Swimming pool"
+  ],
+  "reraNo": "SAMPLE-P52000011679",
+  "priceHistory": [
+   {
+    "date": "2024-01",
+    "rate": 10160
+   },
+   {
+    "date": "2024-07",
+    "rate": 10610
+   },
+   {
+    "date": "2025-01",
+    "rate": 11070
+   },
+   {
+    "date": "2025-07",
+    "rate": 11560
+   },
+   {
+    "date": "2026-01",
+    "rate": 12070
+   },
+   {
+    "date": "2026-07",
+    "rate": 12600
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-19",
+  "sample": true
+ },
+ {
+  "slug": "orion-parkside-panvel",
+  "name": "Orion Parkside",
+  "developer": "Aarohan Spaces",
+  "node": "panvel",
+  "lat": 19.006,
+  "lon": 73.099,
+  "status": "new-launch",
+  "possession": "2029-12",
+  "towers": 5,
+  "floors": 34,
+  "units": 680,
+  "ratePerSqft": 13400,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 649,
+    "price": 8697000,
+    "rent": 26100
+   },
+   {
+    "bhk": 2,
+    "carpet": 723,
+    "price": 9688000,
+    "rent": 29100
+   },
+   {
+    "bhk": 3,
+    "carpet": 955,
+    "price": 12797000,
+    "rent": 38400
+   },
+   {
+    "bhk": 3,
+    "carpet": 1089,
+    "price": 14593000,
+    "rent": 43800
+   }
+  ],
+  "floorRise": 70,
+  "floorRiseFrom": 5,
+  "parking": 450000,
+  "otherCharges": 270000,
+  "maintenancePerSqft": 4,
+  "amenities": [
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse",
+   "Swimming pool",
+   "Gym"
+  ],
+  "reraNo": "SAMPLE-P52000012310",
+  "priceHistory": [
+   {
+    "date": "2026-06",
+    "rate": 12780
+   },
+   {
+    "date": "2026-12",
+    "rate": 13400
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-11",
+  "sample": true
+ },
+ {
+  "slug": "matheran-view-panvel",
+  "name": "Matheran View Residences",
+  "developer": "Meridian Habitat",
+  "node": "panvel",
+  "lat": 18.9865,
+  "lon": 73.1085,
+  "status": "under-construction",
+  "possession": "2027-06",
+  "towers": 2,
+  "floors": 18,
+  "units": 180,
+  "ratePerSqft": 9800,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 423,
+    "price": 4145000,
+    "rent": 10400
+   },
+   {
+    "bhk": 2,
+    "carpet": 633,
+    "price": 6203000,
+    "rent": 15500
+   },
+   {
+    "bhk": 2,
+    "carpet": 707,
+    "price": 6929000,
+    "rent": 17300
+   }
+  ],
+  "floorRise": 40,
+  "floorRiseFrom": 5,
+  "parking": 500000,
+  "otherCharges": 300000,
+  "maintenancePerSqft": 5,
+  "amenities": [
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games"
+  ],
+  "reraNo": "SAMPLE-P52000012941",
+  "priceHistory": [
+   {
+    "date": "2023-12",
+    "rate": 8000
+   },
+   {
+    "date": "2024-06",
+    "rate": 8270
+   },
+   {
+    "date": "2024-12",
+    "rate": 8560
+   },
+   {
+    "date": "2025-06",
+    "rate": 8850
+   },
+   {
+    "date": "2025-12",
+    "rate": 9160
+   },
+   {
+    "date": "2026-06",
+    "rate": 9470
+   },
+   {
+    "date": "2026-12",
+    "rate": 9800
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-11-06",
+  "sample": true
+ },
+ {
+  "slug": "parkline-residences-kharghar",
+  "name": "Parkline Residences",
+  "developer": "Northbay Developers",
+  "node": "kharghar",
+  "lat": 19.0528,
+  "lon": 73.0748,
+  "status": "under-construction",
+  "possession": "2028-03",
+  "towers": 3,
+  "floors": 30,
+  "units": 540,
+  "ratePerSqft": 17800,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 640,
+    "price": 11392000,
+    "rent": 30400
+   },
+   {
+    "bhk": 2,
+    "carpet": 714,
+    "price": 12709000,
+    "rent": 33900
+   },
+   {
+    "bhk": 3,
+    "carpet": 946,
+    "price": 16839000,
+    "rent": 44900
+   },
+   {
+    "bhk": 3,
+    "carpet": 1080,
+    "price": 19224000,
+    "rent": 51300
+   }
+  ],
+  "floorRise": 50,
+  "floorRiseFrom": 5,
+  "parking": 300000,
+  "otherCharges": 330000,
+  "maintenancePerSqft": 6,
+  "amenities": [
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging",
+   "Rooftop deck"
+  ],
+  "reraNo": "SAMPLE-P52000013572",
+  "priceHistory": [
+   {
+    "date": "2024-06",
+    "rate": 14680
+   },
+   {
+    "date": "2024-12",
+    "rate": 15260
+   },
+   {
+    "date": "2025-06",
+    "rate": 15860
+   },
+   {
+    "date": "2025-12",
+    "rate": 16480
+   },
+   {
+    "date": "2026-06",
+    "rate": 17130
+   },
+   {
+    "date": "2026-12",
+    "rate": 17800
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-17",
+  "sample": true
+ },
+ {
+  "slug": "hillcrest-kharghar",
+  "name": "Hillcrest",
+  "developer": "Tarang Group",
+  "node": "kharghar",
+  "lat": 19.065,
+  "lon": 73.076,
+  "status": "under-construction",
+  "possession": "2027-09",
+  "towers": 4,
+  "floors": 24,
+  "units": 384,
+  "ratePerSqft": 15200,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 437,
+    "price": 6642000,
+    "rent": 18800
+   },
+   {
+    "bhk": 2,
+    "carpet": 647,
+    "price": 9834000,
+    "rent": 27900
+   },
+   {
+    "bhk": 2,
+    "carpet": 721,
+    "price": 10959000,
+    "rent": 31100
+   },
+   {
+    "bhk": 3,
+    "carpet": 953,
+    "price": 14486000,
+    "rent": 41000
+   }
+  ],
+  "floorRise": 60,
+  "floorRiseFrom": 5,
+  "parking": 350000,
+  "otherCharges": 180000,
+  "maintenancePerSqft": 4,
+  "amenities": [
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner"
+  ],
+  "reraNo": "SAMPLE-P52000014203",
+  "priceHistory": [
+   {
+    "date": "2023-12",
+    "rate": 11740
+   },
+   {
+    "date": "2024-06",
+    "rate": 12250
+   },
+   {
+    "date": "2024-12",
+    "rate": 12790
+   },
+   {
+    "date": "2025-06",
+    "rate": 13360
+   },
+   {
+    "date": "2025-12",
+    "rate": 13940
+   },
+   {
+    "date": "2026-06",
+    "rate": 14560
+   },
+   {
+    "date": "2026-12",
+    "rate": 15200
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-09",
+  "sample": true
+ },
+ {
+  "slug": "pandavkada-terraces-kharghar",
+  "name": "Pandavkada Terraces",
+  "developer": "Kalinga Realty",
+  "node": "kharghar",
+  "lat": 19.039,
+  "lon": 73.0722,
+  "status": "ready",
+  "possession": "2025-11",
+  "towers": 2,
+  "floors": 16,
+  "units": 160,
+  "ratePerSqft": 16400,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 631,
+    "price": 10348000,
+    "rent": 31000
+   },
+   {
+    "bhk": 2,
+    "carpet": 705,
+    "price": 11562000,
+    "rent": 34700
+   },
+   {
+    "bhk": 3,
+    "carpet": 937,
+    "price": 15367000,
+    "rent": 46100
+   },
+   {
+    "bhk": 3,
+    "carpet": 1071,
+    "price": 17564000,
+    "rent": 52700
+   }
+  ],
+  "floorRise": 70,
+  "floorRiseFrom": 5,
+  "parking": 400000,
+  "otherCharges": 210000,
+  "maintenancePerSqft": 5,
+  "amenities": [
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area"
+  ],
+  "reraNo": "SAMPLE-P52000014834",
+  "priceHistory": [
+   {
+    "date": "2022-01",
+    "rate": 10680
+   },
+   {
+    "date": "2022-07",
+    "rate": 11200
+   },
+   {
+    "date": "2023-01",
+    "rate": 11750
+   },
+   {
+    "date": "2023-07",
+    "rate": 12320
+   },
+   {
+    "date": "2024-01",
+    "rate": 12920
+   },
+   {
+    "date": "2024-07",
+    "rate": 13550
+   },
+   {
+    "date": "2025-01",
+    "rate": 14220
+   },
+   {
+    "date": "2025-07",
+    "rate": 14910
+   },
+   {
+    "date": "2026-01",
+    "rate": 15640
+   },
+   {
+    "date": "2026-07",
+    "rate": 16400
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-16",
+  "sample": true
+ },
+ {
+  "slug": "utsav-skyline-kharghar",
+  "name": "Utsav Skyline",
+  "developer": "Aarohan Spaces",
+  "node": "kharghar",
+  "lat": 19.0335,
+  "lon": 73.0635,
+  "status": "new-launch",
+  "possession": "2030-03",
+  "towers": 2,
+  "floors": 42,
+  "units": 504,
+  "ratePerSqft": 19200,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 638,
+    "price": 12250000,
+    "rent": 30600
+   },
+   {
+    "bhk": 2,
+    "carpet": 712,
+    "price": 13670000,
+    "rent": 34200
+   },
+   {
+    "bhk": 3,
+    "carpet": 944,
+    "price": 18125000,
+    "rent": 45300
+   }
+  ],
+  "floorRise": 40,
+  "floorRiseFrom": 5,
+  "parking": 450000,
+  "otherCharges": 240000,
+  "maintenancePerSqft": 6,
+  "amenities": [
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games",
+   "Landscaped podium"
+  ],
+  "reraNo": "SAMPLE-P52000015465",
+  "priceHistory": [
+   {
+    "date": "2026-09",
+    "rate": 19200
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-20",
+  "sample": true
+ },
+ {
+  "slug": "golf-meadow-kharghar",
+  "name": "Golf Meadow Towers",
+  "developer": "Meridian Habitat",
+  "node": "kharghar",
+  "lat": 19.044,
+  "lon": 73.0795,
+  "status": "under-construction",
+  "possession": "2028-09",
+  "towers": 3,
+  "floors": 21,
+  "units": 252,
+  "ratePerSqft": 14600,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 435,
+    "price": 6351000,
+    "rent": 16900
+   },
+   {
+    "bhk": 1,
+    "carpet": 469,
+    "price": 6847000,
+    "rent": 18300
+   },
+   {
+    "bhk": 2,
+    "carpet": 645,
+    "price": 9417000,
+    "rent": 25100
+   },
+   {
+    "bhk": 2,
+    "carpet": 719,
+    "price": 10497000,
+    "rent": 28000
+   }
+  ],
+  "floorRise": 50,
+  "floorRiseFrom": 5,
+  "parking": 500000,
+  "otherCharges": 270000,
+  "maintenancePerSqft": 4,
+  "amenities": [
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge"
+  ],
+  "reraNo": "SAMPLE-P52000016096",
+  "priceHistory": [
+   {
+    "date": "2025-01",
+    "rate": 13010
+   },
+   {
+    "date": "2025-07",
+    "rate": 13520
+   },
+   {
+    "date": "2026-01",
+    "rate": 14050
+   },
+   {
+    "date": "2026-07",
+    "rate": 14600
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-12",
+  "sample": true
+ },
+ {
+  "slug": "harbour-crest-ulwe",
+  "name": "Harbour Crest",
+  "developer": "Savli Homes",
+  "node": "ulwe",
+  "lat": 18.9788,
+  "lon": 73.0285,
+  "status": "under-construction",
+  "possession": "2027-12",
+  "towers": 3,
+  "floors": 20,
+  "units": 300,
+  "ratePerSqft": 12900,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 419,
+    "price": 5405000,
+    "rent": 15300
+   },
+   {
+    "bhk": 2,
+    "carpet": 629,
+    "price": 8114000,
+    "rent": 23000
+   },
+   {
+    "bhk": 2,
+    "carpet": 703,
+    "price": 9069000,
+    "rent": 25700
+   }
+  ],
+  "floorRise": 60,
+  "floorRiseFrom": 5,
+  "parking": 300000,
+  "otherCharges": 300000,
+  "maintenancePerSqft": 5,
+  "amenities": [
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse"
+  ],
+  "reraNo": "SAMPLE-P52000016727",
+  "priceHistory": [
+   {
+    "date": "2024-03",
+    "rate": 10400
+   },
+   {
+    "date": "2024-09",
+    "rate": 10860
+   },
+   {
+    "date": "2025-03",
+    "rate": 11340
+   },
+   {
+    "date": "2025-09",
+    "rate": 11830
+   },
+   {
+    "date": "2026-03",
+    "rate": 12360
+   },
+   {
+    "date": "2026-09",
+    "rate": 12900
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-18",
+  "sample": true
+ },
+ {
+  "slug": "runway-vista-ulwe",
+  "name": "Runway Vista",
+  "developer": "Northbay Developers",
+  "node": "ulwe",
+  "lat": 18.9742,
+  "lon": 73.0275,
+  "status": "new-launch",
+  "possession": "2029-06",
+  "towers": 4,
+  "floors": 28,
+  "units": 672,
+  "ratePerSqft": 14200,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 636,
+    "price": 9031000,
+    "rent": 27100
+   },
+   {
+    "bhk": 2,
+    "carpet": 710,
+    "price": 10082000,
+    "rent": 30200
+   },
+   {
+    "bhk": 3,
+    "carpet": 942,
+    "price": 13376000,
+    "rent": 40100
+   },
+   {
+    "bhk": 3,
+    "carpet": 1076,
+    "price": 15279000,
+    "rent": 45800
+   }
+  ],
+  "floorRise": 70,
+  "floorRiseFrom": 5,
+  "parking": 350000,
+  "otherCharges": 330000,
+  "maintenancePerSqft": 6,
+  "amenities": [
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area",
+   "Jogging track"
+  ],
+  "reraNo": "SAMPLE-P52000017358",
+  "priceHistory": [
+   {
+    "date": "2026-06",
+    "rate": 13540
+   },
+   {
+    "date": "2026-12",
+    "rate": 14200
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-14",
+  "sample": true
+ },
+ {
+  "slug": "setu-skyline-ulwe",
+  "name": "Setu Skyline",
+  "developer": "Kalinga Realty",
+  "node": "ulwe",
+  "lat": 18.9612,
+  "lon": 73.0168,
+  "status": "under-construction",
+  "possession": "2028-03",
+  "towers": 2,
+  "floors": 24,
+  "units": 192,
+  "ratePerSqft": 13600,
+  "configs": [
+   {
+    "bhk": 2,
+    "carpet": 643,
+    "price": 8745000,
+    "rent": 21900
+   },
+   {
+    "bhk": 2,
+    "carpet": 717,
+    "price": 9751000,
+    "rent": 24400
+   },
+   {
+    "bhk": 3,
+    "carpet": 949,
+    "price": 12906000,
+    "rent": 32300
+   }
+  ],
+  "floorRise": 40,
+  "floorRiseFrom": 5,
+  "parking": 400000,
+  "otherCharges": 180000,
+  "maintenancePerSqft": 4,
+  "amenities": [
+   "Clubhouse",
+   "Swimming pool",
+   "Gym",
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall"
+  ],
+  "reraNo": "SAMPLE-P52000017989",
+  "priceHistory": [
+   {
+    "date": "2024-09",
+    "rate": 11880
+   },
+   {
+    "date": "2025-03",
+    "rate": 12290
+   },
+   {
+    "date": "2025-09",
+    "rate": 12710
+   },
+   {
+    "date": "2026-03",
+    "rate": 13150
+   },
+   {
+    "date": "2026-09",
+    "rate": 13600
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-10",
+  "sample": true
+ },
+ {
+  "slug": "mangrove-court-ulwe",
+  "name": "Mangrove Court",
+  "developer": "Tarang Group",
+  "node": "ulwe",
+  "lat": 18.9885,
+  "lon": 73.0325,
+  "status": "ready",
+  "possession": "2026-06",
+  "towers": 2,
+  "floors": 13,
+  "units": 130,
+  "ratePerSqft": 11200,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 440,
+    "price": 4928000,
+    "rent": 13100
+   },
+   {
+    "bhk": 1,
+    "carpet": 474,
+    "price": 5309000,
+    "rent": 14200
+   },
+   {
+    "bhk": 2,
+    "carpet": 650,
+    "price": 7280000,
+    "rent": 19400
+   },
+   {
+    "bhk": 2,
+    "carpet": 724,
+    "price": 8109000,
+    "rent": 21600
+   }
+  ],
+  "floorRise": 50,
+  "floorRiseFrom": 5,
+  "parking": 450000,
+  "otherCharges": 210000,
+  "maintenancePerSqft": 5,
+  "amenities": [
+   "Children's play area",
+   "Jogging track",
+   "Multipurpose hall",
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging"
+  ],
+  "reraNo": "SAMPLE-P52000018620",
+  "priceHistory": [
+   {
+    "date": "2022-09",
+    "rate": 8230
+   },
+   {
+    "date": "2023-03",
+    "rate": 8560
+   },
+   {
+    "date": "2023-09",
+    "rate": 8890
+   },
+   {
+    "date": "2024-03",
+    "rate": 9240
+   },
+   {
+    "date": "2024-09",
+    "rate": 9600
+   },
+   {
+    "date": "2025-03",
+    "rate": 9980
+   },
+   {
+    "date": "2025-09",
+    "rate": 10370
+   },
+   {
+    "date": "2026-03",
+    "rate": 10780
+   },
+   {
+    "date": "2026-09",
+    "rate": 11200
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-19",
+  "sample": true
+ },
+ {
+  "slug": "junction-homes-ulwe",
+  "name": "Junction Homes",
+  "developer": "Savli Homes",
+  "node": "ulwe",
+  "lat": 18.969,
+  "lon": 73.0235,
+  "status": "under-construction",
+  "possession": "2027-03",
+  "towers": 3,
+  "floors": 16,
+  "units": 288,
+  "ratePerSqft": 10900,
+  "configs": [
+   {
+    "bhk": 1,
+    "carpet": 424,
+    "price": 4622000,
+    "rent": 13100
+   },
+   {
+    "bhk": 2,
+    "carpet": 634,
+    "price": 6911000,
+    "rent": 19600
+   },
+   {
+    "bhk": 2,
+    "carpet": 708,
+    "price": 7717000,
+    "rent": 21900
+   }
+  ],
+  "floorRise": 60,
+  "floorRiseFrom": 5,
+  "parking": 500000,
+  "otherCharges": 240000,
+  "maintenancePerSqft": 6,
+  "amenities": [
+   "Indoor games",
+   "Landscaped podium",
+   "Co-working lounge",
+   "EV charging",
+   "Rooftop deck",
+   "Senior citizens corner",
+   "Clubhouse",
+   "Swimming pool"
+  ],
+  "reraNo": "SAMPLE-P52000019251",
+  "priceHistory": [
+   {
+    "date": "2023-09",
+    "rate": 8420
+   },
+   {
+    "date": "2024-03",
+    "rate": 8790
+   },
+   {
+    "date": "2024-09",
+    "rate": 9170
+   },
+   {
+    "date": "2025-03",
+    "rate": 9580
+   },
+   {
+    "date": "2025-09",
+    "rate": 10000
+   },
+   {
+    "date": "2026-03",
+    "rate": 10440
+   },
+   {
+    "date": "2026-09",
+    "rate": 10900
+   }
+  ],
+  "priceSource": "Sample data",
+  "lastChecked": "2026-12-13",
+  "sample": true
+ }
+]

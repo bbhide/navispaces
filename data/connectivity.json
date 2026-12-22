@@ -1,0 +1,710 @@
+{
+ "built": "2026-12-22",
+ "projects": {
+  "sahyadri-greens-panvel": {
+   "roads": {
+    "nh48": 1.3,
+    "expressway": 0.9,
+    "sion-panvel": 4.1,
+    "amra-marg": 9.3,
+    "jnpt-road": 2.7,
+    "atal-setu": 11.6
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 44.3,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 41.8,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 40.5,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 37.5,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 40.6,
+     "min": 45,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "gadhi-riverside-panvel": {
+   "roads": {
+    "nh48": 0.2,
+    "expressway": 2.0,
+    "sion-panvel": 3.3,
+    "amra-marg": 7.8,
+    "jnpt-road": 2.3,
+    "atal-setu": 10.4
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 42.4,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 39.8,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 39.3,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 36.3,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 39.4,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "karnala-heights-panvel": {
+   "roads": {
+    "nh48": 1.2,
+    "expressway": 0.6,
+    "sion-panvel": 2.9,
+    "amra-marg": 8.8,
+    "jnpt-road": 3.6,
+    "atal-setu": 11.7
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 44.0,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 41.4,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 39.0,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 36.0,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 39.1,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "orion-parkside-panvel": {
+   "roads": {
+    "nh48": 0.9,
+    "expressway": 1.6,
+    "sion-panvel": 1.7,
+    "amra-marg": 6.6,
+    "jnpt-road": 3.1,
+    "atal-setu": 10.3
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 41.7,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 39.1,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 39.5,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 36.5,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 39.6,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "matheran-view-panvel": {
+   "roads": {
+    "nh48": 0.7,
+    "expressway": 2.7,
+    "sion-panvel": 3.8,
+    "amra-marg": 7.4,
+    "jnpt-road": 1.5,
+    "atal-setu": 9.7
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 41.6,
+     "min": 40,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 39.0,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 39.6,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 36.6,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 39.7,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "parkline-residences-kharghar": {
+   "roads": {
+    "nh48": 2.4,
+    "expressway": 4.7,
+    "sion-panvel": 1.6,
+    "amra-marg": 5.3,
+    "jnpt-road": 8.0,
+    "atal-setu": 13.1
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 40.3,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 36.5,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 33.7,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 30.7,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 33.8,
+     "min": 35,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "hillcrest-kharghar": {
+   "roads": {
+    "nh48": 1.8,
+    "expressway": 5.8,
+    "sion-panvel": 3.0,
+    "amra-marg": 6.2,
+    "jnpt-road": 9.3,
+    "atal-setu": 14.4
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 42.8,
+     "min": 40,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 38.9,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 36.2,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 33.1,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 36.3,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "pandavkada-terraces-kharghar": {
+   "roads": {
+    "nh48": 3.3,
+    "expressway": 3.9,
+    "sion-panvel": 0.2,
+    "amra-marg": 4.6,
+    "jnpt-road": 6.5,
+    "atal-setu": 11.6
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 38.7,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 34.9,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 32.1,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 29.1,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 32.2,
+     "min": 35,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "utsav-skyline-kharghar": {
+   "roads": {
+    "nh48": 4.3,
+    "expressway": 4.5,
+    "sion-panvel": 0.3,
+    "amra-marg": 3.6,
+    "jnpt-road": 6.2,
+    "atal-setu": 10.7
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 37.9,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 34.0,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 31.3,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 28.3,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 31.4,
+     "min": 35,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "golf-meadow-kharghar": {
+   "roads": {
+    "nh48": 2.4,
+    "expressway": 3.7,
+    "sion-panvel": 0.7,
+    "amra-marg": 5.5,
+    "jnpt-road": 7.0,
+    "atal-setu": 12.4
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 39.8,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 35.9,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 33.2,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 30.2,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 33.3,
+     "min": 35,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "harbour-crest-ulwe": {
+   "roads": {
+    "nh48": 8.7,
+    "expressway": 9.1,
+    "sion-panvel": 5.2,
+    "amra-marg": 0.9,
+    "jnpt-road": 2.5,
+    "atal-setu": 3.8
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 29.2,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 26.7,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 27.9,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 31.3,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 34.4,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "runway-vista-ulwe": {
+   "roads": {
+    "nh48": 9.0,
+    "expressway": 9.5,
+    "sion-panvel": 5.7,
+    "amra-marg": 0.8,
+    "jnpt-road": 2.1,
+    "atal-setu": 3.3
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 28.6,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 26.1,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 27.4,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 31.1,
+     "min": 35,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 34.2,
+     "min": 40,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "setu-skyline-ulwe": {
+   "roads": {
+    "nh48": 10.6,
+    "expressway": 11.2,
+    "sion-panvel": 7.4,
+    "amra-marg": 2.0,
+    "jnpt-road": 2.2,
+    "atal-setu": 2.0
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 26.9,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 24.4,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 25.7,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 31.5,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 35.8,
+     "min": 40,
+     "via": "Atal Setu"
+    }
+   ]
+  },
+  "mangrove-court-ulwe": {
+   "roads": {
+    "nh48": 8.0,
+    "expressway": 8.2,
+    "sion-panvel": 4.0,
+    "amra-marg": 0.4,
+    "jnpt-road": 3.2,
+    "atal-setu": 4.9
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 33.0,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 30.5,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 31.6,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 28.5,
+     "min": 30,
+     "via": "Vashi bridge"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 31.7,
+     "min": 35,
+     "via": "Vashi bridge"
+    }
+   ]
+  },
+  "junction-homes-ulwe": {
+   "roads": {
+    "nh48": 9.6,
+    "expressway": 10.1,
+    "sion-panvel": 6.4,
+    "amra-marg": 1.2,
+    "jnpt-road": 2.0,
+    "atal-setu": 2.7
+   },
+   "drives": [
+    {
+     "to": "csmt",
+     "name": "CSMT and Fort",
+     "km": 27.8,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "lower-parel",
+     "name": "Lower Parel",
+     "km": 25.2,
+     "min": 25,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "dadar",
+     "name": "Dadar",
+     "km": 26.5,
+     "min": 30,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "bkc",
+     "name": "Bandra Kurla Complex",
+     "km": 32.3,
+     "min": 35,
+     "via": "Atal Setu"
+    },
+    {
+     "to": "mumbai-airport",
+     "name": "Mumbai airport, Terminal 2",
+     "km": 36.7,
+     "min": 40,
+     "via": "Atal Setu"
+    }
+   ]
+  }
+ }
+}

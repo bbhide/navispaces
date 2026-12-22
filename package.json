@@ -1,20 +1,27 @@
 {
-  "name": "prototype",
+  "name": "navispaces",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "postinstall": "mkdir -p public/maplibre && cp node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs public/maplibre/",
+    "data": "python3 scripts/make_data.py",
+    "reset": "rm -rf .data"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "maplibre-gl": "^6.23.0",
     "next": "16.5.3",
+    "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "^20",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",

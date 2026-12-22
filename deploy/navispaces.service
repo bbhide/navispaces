@@ -1,0 +1,25 @@
+[Unit]
+Description=NaviSpaces web app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=navispaces
+Group=navispaces
+WorkingDirectory=/srv/navispaces
+Environment=NODE_ENV=production
+Environment=DATA_DIR=/var/lib/navispaces
+EnvironmentFile=/etc/navispaces.env
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+Restart=always
+RestartSec=3
+StateDirectory=navispaces
+StateDirectoryMode=0700
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/srv/navispaces/.next
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,131 @@
+{
+ "label": "Sample series. Replace with ready-reckoner rates for the zone.",
+ "nodes": {
+  "panvel": [
+   {
+    "year": 2017,
+    "rate": 5600
+   },
+   {
+    "year": 2018,
+    "rate": 6060
+   },
+   {
+    "year": 2019,
+    "rate": 6560
+   },
+   {
+    "year": 2020,
+    "rate": 7100
+   },
+   {
+    "year": 2021,
+    "rate": 7680
+   },
+   {
+    "year": 2022,
+    "rate": 8310
+   },
+   {
+    "year": 2023,
+    "rate": 8990
+   },
+   {
+    "year": 2024,
+    "rate": 9730
+   },
+   {
+    "year": 2025,
+    "rate": 10530
+   },
+   {
+    "year": 2026,
+    "rate": 11400
+   }
+  ],
+  "kharghar": [
+   {
+    "year": 2017,
+    "rate": 8900
+   },
+   {
+    "year": 2018,
+    "rate": 9540
+   },
+   {
+    "year": 2019,
+    "rate": 10220
+   },
+   {
+    "year": 2020,
+    "rate": 10960
+   },
+   {
+    "year": 2021,
+    "rate": 11740
+   },
+   {
+    "year": 2022,
+    "rate": 12580
+   },
+   {
+    "year": 2023,
+    "rate": 13490
+   },
+   {
+    "year": 2024,
+    "rate": 14450
+   },
+   {
+    "year": 2025,
+    "rate": 15490
+   },
+   {
+    "year": 2026,
+    "rate": 16600
+   }
+  ],
+  "ulwe": [
+   {
+    "year": 2017,
+    "rate": 5200
+   },
+   {
+    "year": 2018,
+    "rate": 5750
+   },
+   {
+    "year": 2019,
+    "rate": 6350
+   },
+   {
+    "year": 2020,
+    "rate": 7020
+   },
+   {
+    "year": 2021,
+    "rate": 7760
+   },
+   {
+    "year": 2022,
+    "rate": 8580
+   },
+   {
+    "year": 2023,
+    "rate": 9480
+   },
+   {
+    "year": 2024,
+    "rate": 10480
+   },
+   {
+    "year": 2025,
+    "rate": 11580
+   },
+   {
+    "year": 2026,
+    "rate": 12800
+   }
+  ]
+ }
+}

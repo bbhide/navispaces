@@ -1,0 +1,114 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { applyFilters, priceRange, type FilterState } from "@/lib/filters";
+import { bhkList, distance, possessionLabel, price } from "@/lib/format";
+import { track } from "@/lib/track";
+import type { Card } from "@/lib/types";
+import { CompareToggle } from "./Compare";
+import { Elevation } from "./Elevation";
+import { MapView } from "./MapView";
+
+const NODES = [["all", "All"], ["panvel", "Panvel"], ["kharghar", "Kharghar"], ["ulwe", "Ulwe"]];
+const BUDGETS = [[0, "Any budget"], [5000000, "Up to ₹50 L"], [7500000, "Up to ₹75 L"], [10000000, "Up to ₹1 Cr"], [15000000, "Up to ₹1.5 Cr"]] as const;
+
+interface Props {
+  cards: Card[];
+  initial: FilterState;
+  heading: string;
+  lockNode?: boolean;
+  embedded?: boolean;
+}
+
+export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
+  const [f, setF] = useState<FilterState>(initial);
+  const [selected, setSelected] = useState<string | null>(null);
+  const shown = useMemo(() => applyFilters(cards, f), [cards, f]);
+  const list = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  function change(patch: Partial<FilterState>) {
+    const next = { ...f, ...patch };
+    setF(next);
+    setSelected(null);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => track("search", null, { ...next }), 1200);
+  }
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  function select(slug: string) {
+    setSelected(slug);
+    list.current?.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  return (
+    <div className={embedded ? "search search-embedded" : "search"}>
+      <div className="search-list">
+        <div className="search-top">
+          {embedded ? <h2 style={{ fontSize: "1.4rem", marginBottom: "0.75rem" }}>{heading}</h2> : <h1>{heading}</h1>}
+          <div className="filters">
+            {!lockNode && (
+              <div className="seg" role="group" aria-label="Area">
+                {NODES.map(([key, label]) => (
+                  <button key={key} aria-pressed={f.node === key} onClick={() => change({ node: key })}>{label}</button>
+                ))}
+              </div>
+            )}
+            <label className="field">
+              Bedrooms
+              <select value={f.bhk} onChange={(e) => change({ bhk: Number(e.target.value) })}>
+                <option value={0}>Any</option><option value={1}>1 BHK</option><option value={2}>2 BHK</option><option value={3}>3 BHK</option>
+              </select>
+            </label>
+            <label className="field">
+              Budget
+              <select value={f.budget} onChange={(e) => change({ budget: Number(e.target.value) })}>
+                {BUDGETS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              Possession
+              <select value={f.status} onChange={(e) => change({ status: e.target.value })}>
+                <option value="any">Any</option><option value="ready">Ready to move</option>
+                <option value="under-construction">Under construction</option><option value="new-launch">New launch</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <p className="count" aria-live="polite" style={{ margin: 0, maxWidth: "none" }}>
+          <span>{shown.length} {shown.length === 1 ? "project" : "projects"}</span>
+          <span>{priceRange(shown)}</span>
+        </p>
+        <div className="search-scroll" ref={list}>
+          {shown.length === 0 && (
+            <div className="empty">
+              <p>No project matches all of these.</p>
+              <button className="btn btn-quiet" onClick={() => change({ bhk: 0, budget: 0, status: "any" })}>Clear bedrooms, budget and possession</button>
+            </div>
+          )}
+          {shown.map((c) => (
+            <article key={c.slug} className="card" data-slug={c.slug} aria-current={selected === c.slug} onClick={() => setSelected(c.slug)}>
+              <Elevation towers={c.towers} floors={c.floors} />
+              <div>
+                <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
+                <div className="card-price">{price(c.priceMin)} to {price(c.priceMax)}</div>
+                <div className="card-facts">
+                  <span>{bhkList(c.bhks)} in {c.nodeName}, by {c.developer}</span>
+                  <span>{possessionLabel(c.status, c.possession)}{c.station ? `, ${distance(c.station.km)} to ${c.station.name} station` : ""}</span>
+                </div>
+                <div className="card-actions">
+                  <Link href={`/projects/${c.slug}`} onClick={(e) => e.stopPropagation()}>See cost and details</Link>
+                  <CompareToggle slug={c.slug} name={c.name} />
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+      <div className="search-map">
+        <MapView cards={shown} selected={selected} onSelect={select} />
+      </div>
+    </div>
+  );
+}

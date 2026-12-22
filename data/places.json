@@ -1,0 +1,1788 @@
+[
+{
+"name": "Chikhale",
+"kind": "station",
+"lat": 18.97375,
+"lon": 73.15194,
+"mode": "rail",
+"line": "other"
+},
+{
+"name": "Dr Kasbekar Sterling Hospital",
+"kind": "hospital",
+"lat": 19.06985,
+"lon": 72.9874
+},
+{
+"name": "Mansarovar",
+"kind": "station",
+"lat": 19.01643,
+"lon": 73.08066,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Khandeshwar",
+"kind": "station",
+"lat": 19.00735,
+"lon": 73.09528,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Panvel",
+"kind": "station",
+"lat": 18.98942,
+"lon": 73.12269,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Sushma Patil Vidhyalaya",
+"kind": "school",
+"lat": 19.01928,
+"lon": 73.0914
+},
+{
+"name": "Medicity Hospital",
+"kind": "hospital",
+"lat": 19.03478,
+"lon": 73.06855
+},
+{
+"name": "Life Care",
+"kind": "hospital",
+"lat": 18.98628,
+"lon": 73.13008
+},
+{
+"name": "Army Medical Facility",
+"kind": "hospital",
+"lat": 19.02608,
+"lon": 73.02947
+},
+{
+"name": "om sai",
+"kind": "hospital",
+"lat": 19.02046,
+"lon": 73.08946
+},
+{
+"name": "Doctor's Clinic",
+"kind": "hospital",
+"lat": 19.00658,
+"lon": 73.01579
+},
+{
+"name": "Water Well",
+"kind": "mall",
+"lat": 19.00687,
+"lon": 73.01485
+},
+{
+"name": "K Mall",
+"kind": "mall",
+"lat": 18.98729,
+"lon": 73.11986
+},
+{
+"name": "Gaurav High School & Jr. College",
+"kind": "school",
+"lat": 19.01225,
+"lon": 73.01766
+},
+{
+"name": "Mahatma Gandhi Mission",
+"kind": "hospital",
+"lat": 19.01783,
+"lon": 73.10433
+},
+{
+"name": "Kalamboli",
+"kind": "station",
+"lat": 19.03447,
+"lon": 73.11497,
+"mode": "rail",
+"line": "other"
+},
+{
+"name": "Taloje Panchanand",
+"kind": "station",
+"lat": 19.07915,
+"lon": 73.08786,
+"mode": "rail",
+"line": "other"
+},
+{
+"name": "Somatne",
+"kind": "station",
+"lat": 18.95065,
+"lon": 73.14548,
+"mode": "rail",
+"line": "other"
+},
+{
+"name": "Dr. R.N. Patil's Suraj Neurologiacal and Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.06247,
+"lon": 73.00604
+},
+{
+"name": "M G M Hospital",
+"kind": "hospital",
+"lat": 19.02976,
+"lon": 73.10221
+},
+{
+"name": "Vatsalya Multi Speciality Hospital",
+"kind": "hospital",
+"lat": 19.02997,
+"lon": 73.10114
+},
+{
+"name": "Sudha Shankar Netralaya",
+"kind": "hospital",
+"lat": 18.99036,
+"lon": 73.11072
+},
+{
+"name": "Sahasrabudhe Hospital and I.C.C.U",
+"kind": "hospital",
+"lat": 18.99455,
+"lon": 73.10825
+},
+{
+"name": "Dr Singh's City Hospital and Medical Research Centre",
+"kind": "hospital",
+"lat": 19.02834,
+"lon": 73.09671
+},
+{
+"name": "Dr. Sonawane's Hospital",
+"kind": "hospital",
+"lat": 19.0217,
+"lon": 73.02412
+},
+{
+"name": "Janeshwari Brain and Spinte Centre Swati Maternity",
+"kind": "hospital",
+"lat": 19.01487,
+"lon": 73.11178
+},
+{
+"name": "Surya Hospital and Iccu",
+"kind": "hospital",
+"lat": 19.03609,
+"lon": 73.02317
+},
+{
+"name": "Spandan Hospital and Research Centre, Raigarh",
+"kind": "hospital",
+"lat": 19.00977,
+"lon": 73.10936
+},
+{
+"name": "Aryan Hospital",
+"kind": "hospital",
+"lat": 19.04105,
+"lon": 73.0149
+},
+{
+"name": "Shivam Eye Foundation P P N",
+"kind": "hospital",
+"lat": 19.02383,
+"lon": 73.02197
+},
+{
+"name": "Suyash Surgical and Maternity Home",
+"kind": "hospital",
+"lat": 19.0253,
+"lon": 73.10151
+},
+{
+"name": "Dhamke Hospital",
+"kind": "hospital",
+"lat": 18.99234,
+"lon": 73.11511
+},
+{
+"name": "Sushrusha Heart Care Center and Speciality Hospital",
+"kind": "hospital",
+"lat": 19.04325,
+"lon": 73.00964
+},
+{
+"name": "Sanjivani Hospital and Iccu",
+"kind": "hospital",
+"lat": 19.04095,
+"lon": 73.01455
+},
+{
+"name": "Shri Swami Samarth Hospital",
+"kind": "hospital",
+"lat": 18.99257,
+"lon": 73.11433
+},
+{
+"name": "Kamlesh Mother and Child Hospital",
+"kind": "hospital",
+"lat": 19.04342,
+"lon": 73.01553
+},
+{
+"name": "Thanawala Maternity Home",
+"kind": "hospital",
+"lat": 19.07395,
+"lon": 72.99931
+},
+{
+"name": "Suyash Hospital",
+"kind": "hospital",
+"lat": 19.01174,
+"lon": 73.03238
+},
+{
+"name": "Shree Childrens Hospital",
+"kind": "hospital",
+"lat": 19.04374,
+"lon": 73.06806
+},
+{
+"name": "Thanawalas Maternity Home & IVF Clinic",
+"kind": "hospital",
+"lat": 19.07378,
+"lon": 72.99971
+},
+{
+"name": "Likhite Orthopaedic & Paediatric Super Speciality Clinic& Nicu",
+"kind": "hospital",
+"lat": 18.98122,
+"lon": 73.1144
+},
+{
+"name": "Harish Hospital and Iccu",
+"kind": "hospital",
+"lat": 19.04341,
+"lon": 73.02046
+},
+{
+"name": "Sanpada General Hopital",
+"kind": "hospital",
+"lat": 19.06341,
+"lon": 73.01246
+},
+{
+"name": "Manak Healthcare Hospital",
+"kind": "hospital",
+"lat": 19.04328,
+"lon": 73.01789
+},
+{
+"name": "Nikam Parmer Hospital",
+"kind": "hospital",
+"lat": 18.9823,
+"lon": 73.11222
+},
+{
+"name": "Raj Hospital, Mumbai",
+"kind": "hospital",
+"lat": 19.03416,
+"lon": 73.01934
+},
+{
+"name": "Panacea Hospital",
+"kind": "hospital",
+"lat": 19.00583,
+"lon": 73.12036
+},
+{
+"name": "Birmole Hospital",
+"kind": "hospital",
+"lat": 18.9969,
+"lon": 73.10973
+},
+{
+"name": "Panvel Hospital",
+"kind": "hospital",
+"lat": 18.98302,
+"lon": 73.10825
+},
+{
+"name": "Dr. Patil's Hospital",
+"kind": "hospital",
+"lat": 19.00066,
+"lon": 73.10938
+},
+{
+"name": "Pritam Hospital, Raigarh",
+"kind": "hospital",
+"lat": 18.9819,
+"lon": 73.11415
+},
+{
+"name": "Chaitanya Child Care Centre",
+"kind": "hospital",
+"lat": 19.042,
+"lon": 73.01693
+},
+{
+"name": "Ghanate Hospital Panvel",
+"kind": "hospital",
+"lat": 18.98865,
+"lon": 73.11117
+},
+{
+"name": "Sukam Hospital",
+"kind": "hospital",
+"lat": 18.98084,
+"lon": 73.1153
+},
+{
+"name": "Navjeevan Hospital",
+"kind": "hospital",
+"lat": 19.07056,
+"lon": 72.99868
+},
+{
+"name": "Dr. Tilwe Maternity and Nursing Home",
+"kind": "hospital",
+"lat": 19.07197,
+"lon": 72.99992
+},
+{
+"name": "Gune Hospital",
+"kind": "hospital",
+"lat": 18.99029,
+"lon": 73.11447
+},
+{
+"name": "Siddhivinayak Hospital",
+"kind": "hospital",
+"lat": 18.99197,
+"lon": 73.11467
+},
+{
+"name": "Paramount Medical Services Pvt Ltd",
+"kind": "hospital",
+"lat": 18.9842,
+"lon": 73.11219
+},
+{
+"name": "Sanjeevan Hospital, Raigarh",
+"kind": "hospital",
+"lat": 19.04292,
+"lon": 73.0671
+},
+{
+"name": "Ashtvinayak Hospital",
+"kind": "hospital",
+"lat": 19.01048,
+"lon": 73.10975
+},
+{
+"name": "Jeevandeep Hospital",
+"kind": "hospital",
+"lat": 19.03735,
+"lon": 73.10186
+},
+{
+"name": "Dr. Parikhs Nursing Home and Iccu - Vashi",
+"kind": "hospital",
+"lat": 19.07386,
+"lon": 72.9993
+},
+{
+"name": "Dr. Oza's Hospital",
+"kind": "hospital",
+"lat": 18.99307,
+"lon": 73.10836
+},
+{
+"name": "Dr. Jairaj's Hospital",
+"kind": "hospital",
+"lat": 19.02538,
+"lon": 73.04215
+},
+{
+"name": "Global 5 Health Care Centre",
+"kind": "hospital",
+"lat": 19.07977,
+"lon": 72.99815
+},
+{
+"name": "Patoriya Eye Hospital",
+"kind": "hospital",
+"lat": 19.02508,
+"lon": 73.02112
+},
+{
+"name": "Lotus Multispeciality Hospital and Icu",
+"kind": "hospital",
+"lat": 19.07878,
+"lon": 73.00141
+},
+{
+"name": "Laxmi Eye Institute",
+"kind": "hospital",
+"lat": 18.9823,
+"lon": 73.11175
+},
+{
+"name": "Millennium Life Line Hospital and Research Centre",
+"kind": "hospital",
+"lat": 19.0599,
+"lon": 73.01434
+},
+{
+"name": "Dr.Prabhakar Patwardhan Smruti Rugnalaya",
+"kind": "hospital",
+"lat": 18.98888,
+"lon": 73.11309
+},
+{
+"name": "Ek Omkar Healthcare Centre",
+"kind": "hospital",
+"lat": 19.04294,
+"lon": 73.0663
+},
+{
+"name": "Manomay Hospital",
+"kind": "hospital",
+"lat": 18.97712,
+"lon": 73.10004
+},
+{
+"name": "Rural Hospital, Panvel",
+"kind": "hospital",
+"lat": 18.99051,
+"lon": 73.10785
+},
+{
+"name": "Max Life Hospital",
+"kind": "hospital",
+"lat": 18.98535,
+"lon": 73.10718
+},
+{
+"name": "Vihaan Hospital",
+"kind": "hospital",
+"lat": 19.0232,
+"lon": 73.09168
+},
+{
+"name": "Pioneer Hospital",
+"kind": "hospital",
+"lat": 19.00254,
+"lon": 73.11967
+},
+{
+"name": "Dr. Kale Hospital",
+"kind": "hospital",
+"lat": 18.9917,
+"lon": 73.11182
+},
+{
+"name": "Sunrise Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.01665,
+"lon": 73.08655
+},
+{
+"name": "Khandekar Hospital",
+"kind": "hospital",
+"lat": 18.99865,
+"lon": 73.12176
+},
+{
+"name": "Kalpataru Hospital & Maternity Clinic",
+"kind": "hospital",
+"lat": 19.04893,
+"lon": 73.06903
+},
+{
+"name": "B &J Superspeciality Hospital and Research Centre",
+"kind": "hospital",
+"lat": 19.02374,
+"lon": 73.09126
+},
+{
+"name": "Purohit Hospital",
+"kind": "hospital",
+"lat": 19.0157,
+"lon": 73.08964
+},
+{
+"name": "Jeevan Jyot Hospital",
+"kind": "hospital",
+"lat": 19.01351,
+"lon": 73.09464
+},
+{
+"name": "Yash Hospital",
+"kind": "hospital",
+"lat": 18.98232,
+"lon": 73.10821
+},
+{
+"name": "Amar Hospital",
+"kind": "hospital",
+"lat": 19.03202,
+"lon": 73.09664
+},
+{
+"name": "Criticare Lifeline Hospital",
+"kind": "hospital",
+"lat": 19.01415,
+"lon": 73.0937
+},
+{
+"name": "Dhanvantri Hospital",
+"kind": "hospital",
+"lat": 19.032,
+"lon": 73.1049
+},
+{
+"name": "Al Shifa Multi Speciality Hospital",
+"kind": "hospital",
+"lat": 19.06893,
+"lon": 73.08229
+},
+{
+"name": "Saanvi Children's Hospital",
+"kind": "hospital",
+"lat": 19.04672,
+"lon": 73.06999
+},
+{
+"name": "Health gs Hospitals",
+"kind": "hospital",
+"lat": 19.01741,
+"lon": 73.08855
+},
+{
+"name": "Jnaneshwari Accident Hospital, Brain & Spine Centre",
+"kind": "hospital",
+"lat": 19.01525,
+"lon": 73.1112
+},
+{
+"name": "Polaris Hospital",
+"kind": "hospital",
+"lat": 19.04794,
+"lon": 73.07277
+},
+{
+"name": "Tathastu Women's Hospital",
+"kind": "hospital",
+"lat": 19.03721,
+"lon": 73.09989
+},
+{
+"name": "Mhatre Accident Hospital",
+"kind": "hospital",
+"lat": 18.99138,
+"lon": 73.11388
+},
+{
+"name": "Dr. Dipalee Mane Hospital",
+"kind": "hospital",
+"lat": 18.99457,
+"lon": 73.12515
+},
+{
+"name": "Prism Eye Institute and Reseach Centre",
+"kind": "hospital",
+"lat": 18.99721,
+"lon": 73.11778
+},
+{
+"name": "Holkar Multispeciality Hospital & Dental Care",
+"kind": "hospital",
+"lat": 19.03724,
+"lon": 73.09515
+},
+{
+"name": "Shree Sai Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.05002,
+"lon": 73.06514
+},
+{
+"name": "Jeevan Jyoti Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.07258,
+"lon": 73.14051
+},
+{
+"name": "Shifa Hospital",
+"kind": "hospital",
+"lat": 18.97241,
+"lon": 73.12925
+},
+{
+"name": "Shelar Hospital",
+"kind": "hospital",
+"lat": 19.00912,
+"lon": 73.10892
+},
+{
+"name": "Riddhi Children's Hospital and Dental Clinic",
+"kind": "hospital",
+"lat": 19.0426,
+"lon": 73.06664
+},
+{
+"name": "Sai Samarth Hospital Accident & Trauma Care Centre",
+"kind": "hospital",
+"lat": 19.01943,
+"lon": 73.08898
+},
+{
+"name": "Chirayu Hospital;hospital kamothe",
+"kind": "hospital",
+"lat": 19.01465,
+"lon": 73.09967
+},
+{
+"name": "Government Rural Hospital",
+"kind": "hospital",
+"lat": 18.98276,
+"lon": 73.10774
+},
+{
+"name": "Dr. Nadkarni Children's Hospital",
+"kind": "hospital",
+"lat": 18.99262,
+"lon": 73.11432
+},
+{
+"name": "Suman Kanta Hospital",
+"kind": "hospital",
+"lat": 19.05143,
+"lon": 73.07118
+},
+{
+"name": "Care and Cure Hospital",
+"kind": "hospital",
+"lat": 19.01305,
+"lon": 73.09676
+},
+{
+"name": "Dr. Alat's Sushrut Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.0255,
+"lon": 73.10115
+},
+{
+"name": "Ashwini General Hospital",
+"kind": "hospital",
+"lat": 19.03658,
+"lon": 73.06465
+},
+{
+"name": "Aasha Hospital",
+"kind": "hospital",
+"lat": 19.03929,
+"lon": 73.10104
+},
+{
+"name": "Ayesha Hospital",
+"kind": "hospital",
+"lat": 19.07017,
+"lon": 73.08949
+},
+{
+"name": "ONGC Hospital",
+"kind": "hospital",
+"lat": 18.97335,
+"lon": 73.12632
+},
+{
+"name": "Prachin Healthcare",
+"kind": "hospital",
+"lat": 18.99762,
+"lon": 73.10849
+},
+{
+"name": "Veer Hospital & ICU",
+"kind": "hospital",
+"lat": 19.00636,
+"lon": 73.1121
+},
+{
+"name": "Kamothe Criticare Hospital",
+"kind": "hospital",
+"lat": 19.01766,
+"lon": 73.08734
+},
+{
+"name": "Anjani Maternity and Nursing Home",
+"kind": "hospital",
+"lat": 19.04503,
+"lon": 73.06605
+},
+{
+"name": "Dr. Nitin Amale Hospital",
+"kind": "hospital",
+"lat": 19.05169,
+"lon": 73.07339
+},
+{
+"name": "Sai Hospital for Child & Skin Hospital",
+"kind": "hospital",
+"lat": 19.01541,
+"lon": 73.09564
+},
+{
+"name": "Arunodaya Hospital",
+"kind": "hospital",
+"lat": 19.00075,
+"lon": 73.1231
+},
+{
+"name": "Children's Hospital",
+"kind": "hospital",
+"lat": 19.04786,
+"lon": 73.06916
+},
+{
+"name": "Shri Samarth Children's Hospital",
+"kind": "hospital",
+"lat": 19.03578,
+"lon": 73.10108
+},
+{
+"name": "Shree Sai Multispecialist Hospital",
+"kind": "hospital",
+"lat": 19.02213,
+"lon": 73.09147
+},
+{
+"name": "Aayushman Hospital",
+"kind": "hospital",
+"lat": 18.99724,
+"lon": 73.12203
+},
+{
+"name": "Shree Sangam Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.02042,
+"lon": 73.0938
+},
+{
+"name": "Acharya Shri Nanesh Hospital",
+"kind": "hospital",
+"lat": 19.03329,
+"lon": 73.04119
+},
+{
+"name": "Dr Ninad Tamboli- Urologist at Terna Hospital, Terna Speciality Hospital and research center",
+"kind": "hospital",
+"lat": 19.03153,
+"lon": 73.01634
+},
+{
+"name": "CBD Belapur",
+"kind": "station",
+"lat": 19.01901,
+"lon": 73.03913,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "CBD Belapur",
+"kind": "station",
+"lat": 19.0206,
+"lon": 73.04027,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "RBI Colony",
+"kind": "station",
+"lat": 19.02298,
+"lon": 73.04794,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Amity International School",
+"kind": "school",
+"lat": 19.0094,
+"lon": 73.0366
+},
+{
+"name": "Inorbit Mall Vashi",
+"kind": "mall",
+"lat": 19.06604,
+"lon": 73.00126
+},
+{
+"name": "Kharghar",
+"kind": "station",
+"lat": 19.02584,
+"lon": 73.0593,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Seawoods",
+"kind": "station",
+"lat": 19.02182,
+"lon": 73.01916,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Sai Asha Hospital",
+"kind": "hospital",
+"lat": 19.03756,
+"lon": 73.01904
+},
+{
+"name": "life care hospital",
+"kind": "hospital",
+"lat": 18.98635,
+"lon": 73.13008
+},
+{
+"name": "DAV International School",
+"kind": "school",
+"lat": 19.03891,
+"lon": 73.08038
+},
+{
+"name": "Euro Kids",
+"kind": "school",
+"lat": 19.00666,
+"lon": 73.03264
+},
+{
+"name": "Gandhi Superspeciality Hospital & Diagnostic Centre",
+"kind": "hospital",
+"lat": 18.98745,
+"lon": 73.11541
+},
+{
+"name": "Pendhar",
+"kind": "station",
+"lat": 19.07221,
+"lon": 73.09784,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Shreyas Hospital",
+"kind": "hospital",
+"lat": 18.99514,
+"lon": 73.11928
+},
+{
+"name": "Advanced Centre for Treatment, Research and Education in Cancer",
+"kind": "hospital",
+"lat": 19.06528,
+"lon": 73.0642
+},
+{
+"name": "Ryan International School - Kharghar",
+"kind": "school",
+"lat": 19.03825,
+"lon": 73.07085
+},
+{
+"name": "St. Lawrence High School",
+"kind": "school",
+"lat": 19.0752,
+"lon": 73.00212
+},
+{
+"name": "Vashi",
+"kind": "station",
+"lat": 19.06329,
+"lon": 72.99876,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Sanpada",
+"kind": "station",
+"lat": 19.06599,
+"lon": 73.00953,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Bharathi Vidyapeeth",
+"kind": "college",
+"lat": 19.02749,
+"lon": 73.05421
+},
+{
+"name": "Bal Bharati Public School",
+"kind": "school",
+"lat": 19.03419,
+"lon": 73.06217
+},
+{
+"name": "Tilak Public School & College",
+"kind": "college",
+"lat": 19.02134,
+"lon": 73.02272
+},
+{
+"name": "Dr. K. M. Vasudevan Pillai's College",
+"kind": "college",
+"lat": 18.99004,
+"lon": 73.12856
+},
+{
+"name": "Harmony International School",
+"kind": "school",
+"lat": 19.03689,
+"lon": 73.05891
+},
+{
+"name": "Little World Mall",
+"kind": "mall",
+"lat": 19.03069,
+"lon": 73.06644
+},
+{
+"name": "Niramaya Hospital, Raigarh",
+"kind": "hospital",
+"lat": 19.03424,
+"lon": 73.06279
+},
+{
+"name": "Om Navjeevan Hospital, Raigarh",
+"kind": "hospital",
+"lat": 19.05051,
+"lon": 73.06543
+},
+{
+"name": "Centurion Mall",
+"kind": "mall",
+"lat": 19.02475,
+"lon": 73.02213
+},
+{
+"name": "Seawoods Hospital",
+"kind": "hospital",
+"lat": 19.01106,
+"lon": 73.01574
+},
+{
+"name": "Ramsheth Thakur Public School",
+"kind": "school",
+"lat": 19.05187,
+"lon": 73.07652
+},
+{
+"name": "Jaydish Nursing Home",
+"kind": "hospital",
+"lat": 19.07318,
+"lon": 72.99836
+},
+{
+"name": "Bhoomi Mall",
+"kind": "mall",
+"lat": 19.01122,
+"lon": 73.03274
+},
+{
+"name": "Vithoba Khandappa School",
+"kind": "school",
+"lat": 18.99188,
+"lon": 73.11293
+},
+{
+"name": "Raigad Jilha Parishad High School",
+"kind": "school",
+"lat": 19.04481,
+"lon": 73.07145
+},
+{
+"name": "INDRA  HOMEOPATHY",
+"kind": "hospital",
+"lat": 19.04593,
+"lon": 73.06345
+},
+{
+"name": "YMT College of Management",
+"kind": "college",
+"lat": 19.03149,
+"lon": 73.06106
+},
+{
+"name": "YMT School of Nursing",
+"kind": "college",
+"lat": 19.03114,
+"lon": 73.06122
+},
+{
+"name": "Mitr Hospitals",
+"kind": "hospital",
+"lat": 19.03729,
+"lon": 73.05858
+},
+{
+"name": "YMT Ayurvedic Medical College",
+"kind": "college",
+"lat": 19.03108,
+"lon": 73.06249
+},
+{
+"name": "Seventh Day Adventist High School",
+"kind": "school",
+"lat": 19.06193,
+"lon": 73.01029
+},
+{
+"name": "Orion Mall",
+"kind": "mall",
+"lat": 18.99337,
+"lon": 73.11571
+},
+{
+"name": "Mahatma Gandhi Mission's New Bombay Hospital",
+"kind": "hospital",
+"lat": 19.07265,
+"lon": 72.99387
+},
+{
+"name": "Seawoods Grand Central Mall",
+"kind": "mall",
+"lat": 19.02169,
+"lon": 73.01854
+},
+{
+"name": "D.A.V Public School - Nerul",
+"kind": "school",
+"lat": 19.01268,
+"lon": 73.01553
+},
+{
+"name": "Gujrati school Ground",
+"kind": "school",
+"lat": 18.9885,
+"lon": 73.11369
+},
+{
+"name": "Savla Hospital",
+"kind": "hospital",
+"lat": 19.01629,
+"lon": 73.01727
+},
+{
+"name": "Orchid's International School",
+"kind": "school",
+"lat": 19.02156,
+"lon": 73.01398
+},
+{
+"name": "Don Bosco School - Nerul",
+"kind": "school",
+"lat": 19.01727,
+"lon": 73.01509
+},
+{
+"name": "S.S High School & RV Patel Degree College",
+"kind": "college",
+"lat": 19.01484,
+"lon": 73.01422
+},
+{
+"name": "Delhi Public School - Nerul",
+"kind": "school",
+"lat": 19.00614,
+"lon": 73.01834
+},
+{
+"name": "Podar International School",
+"kind": "school",
+"lat": 19.0135,
+"lon": 73.01023
+},
+{
+"name": "Gandhi Hospital",
+"kind": "hospital",
+"lat": 18.9875,
+"lon": 73.11539
+},
+{
+"name": "Government College Of Education Panvel",
+"kind": "college",
+"lat": 18.98865,
+"lon": 73.11699
+},
+{
+"name": "Saraswati Vidya Mandir",
+"kind": "school",
+"lat": 18.98781,
+"lon": 73.111
+},
+{
+"name": "Presentation Convent School",
+"kind": "school",
+"lat": 19.01974,
+"lon": 73.02396
+},
+{
+"name": "Dr. D.Y. Patil Hospital",
+"kind": "hospital",
+"lat": 19.04099,
+"lon": 73.02451
+},
+{
+"name": "Sterling School & College of Arts, Science & Commerce",
+"kind": "college",
+"lat": 19.03137,
+"lon": 73.02353
+},
+{
+"name": "Amity Internaltional School",
+"kind": "school",
+"lat": 19.00943,
+"lon": 73.03661
+},
+{
+"name": "Sterling Institute of Management Studies",
+"kind": "college",
+"lat": 19.02474,
+"lon": 73.02353
+},
+{
+"name": "Terna Medical College, Nerul",
+"kind": "college",
+"lat": 19.03896,
+"lon": 73.01357
+},
+{
+"name": "Terna High School, nerul",
+"kind": "school",
+"lat": 19.03827,
+"lon": 73.01412
+},
+{
+"name": "S.I.E.S College",
+"kind": "college",
+"lat": 19.04275,
+"lon": 73.02344
+},
+{
+"name": "College of Engineering",
+"kind": "college",
+"lat": 19.04454,
+"lon": 73.02551
+},
+{
+"name": "Meenatai Thakre Hospital",
+"kind": "hospital",
+"lat": 19.03416,
+"lon": 73.02077
+},
+{
+"name": "Apeejay School - Nerul",
+"kind": "school",
+"lat": 19.03533,
+"lon": 73.02073
+},
+{
+"name": "St. Xavier's High School & Jr. College",
+"kind": "school",
+"lat": 19.04232,
+"lon": 73.02063
+},
+{
+"name": "M.G.M College",
+"kind": "college",
+"lat": 19.04231,
+"lon": 73.01634
+},
+{
+"name": "St. Augustines High School",
+"kind": "school",
+"lat": 19.03842,
+"lon": 73.02094
+},
+{
+"name": "Rajiv Gandhi College",
+"kind": "college",
+"lat": 19.07854,
+"lon": 72.99446
+},
+{
+"name": "Modern School",
+"kind": "school",
+"lat": 19.07278,
+"lon": 72.98571
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.07915,
+"lon": 73.00235
+},
+{
+"name": "Karmveer Bhaurao Patil College",
+"kind": "college",
+"lat": 19.07739,
+"lon": 73.00204
+},
+{
+"name": "ICL School",
+"kind": "school",
+"lat": 19.07858,
+"lon": 73.00175
+},
+{
+"name": "Sacred Heart High School & Jr. College",
+"kind": "school",
+"lat": 19.07284,
+"lon": 72.99128
+},
+{
+"name": "Fr. Agnel's Multipurpose School & Jr. College",
+"kind": "college",
+"lat": 19.07676,
+"lon": 72.99363
+},
+{
+"name": "Motilal Jhunjhunwala Colllege",
+"kind": "college",
+"lat": 19.07671,
+"lon": 72.99204
+},
+{
+"name": "Anjuman E-Islam English School",
+"kind": "school",
+"lat": 19.07789,
+"lon": 72.9944
+},
+{
+"name": "Apollo Hospitals - Navi Mumbai",
+"kind": "hospital",
+"lat": 19.02047,
+"lon": 73.02909
+},
+{
+"name": "Ryan International School - Nerul",
+"kind": "school",
+"lat": 19.03042,
+"lon": 73.02807
+},
+{
+"name": "Mahatma Gandhi Missions Hospital",
+"kind": "hospital",
+"lat": 19.02575,
+"lon": 73.0415
+},
+{
+"name": "ESIC Hospital",
+"kind": "hospital",
+"lat": 19.07441,
+"lon": 72.98979
+},
+{
+"name": "Nerul",
+"kind": "station",
+"lat": 19.03358,
+"lon": 73.01816,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "Dnyandip Seva Mandal High School",
+"kind": "school",
+"lat": 19.02038,
+"lon": 73.00993
+},
+{
+"name": "Vidyabhavan High School",
+"kind": "school",
+"lat": 19.0337,
+"lon": 73.00965
+},
+{
+"name": "Delhi Public World School and NR Bhagat school",
+"kind": "school",
+"lat": 19.03749,
+"lon": 73.01335
+},
+{
+"name": "NMMC School - Sarsole",
+"kind": "school",
+"lat": 19.04302,
+"lon": 73.01423
+},
+{
+"name": "Shiravne School & Jr. College",
+"kind": "college",
+"lat": 19.04493,
+"lon": 73.01543
+},
+{
+"name": "I.E.S High School - Navi Mumbai",
+"kind": "school",
+"lat": 19.07125,
+"lon": 72.99547
+},
+{
+"name": "Anjuman-I-Islam High School",
+"kind": "school",
+"lat": 19.07266,
+"lon": 73.01333
+},
+{
+"name": "ICL Monami High School",
+"kind": "school",
+"lat": 19.07277,
+"lon": 73.01213
+},
+{
+"name": "Sanpada College",
+"kind": "college",
+"lat": 19.064,
+"lon": 73.00745
+},
+{
+"name": "Amrita Vidyalayam School & Jr. College",
+"kind": "school",
+"lat": 19.04874,
+"lon": 73.01685
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.05142,
+"lon": 73.01652
+},
+{
+"name": "D.Y. Patil School & Jr. College",
+"kind": "school",
+"lat": 19.02597,
+"lon": 73.04472
+},
+{
+"name": "Bharati Vidyapeeth Prashala School & Jr. College",
+"kind": "school",
+"lat": 19.02839,
+"lon": 73.04228
+},
+{
+"name": "People's Education Society High School",
+"kind": "school",
+"lat": 19.02879,
+"lon": 73.03641
+},
+{
+"name": "NMMC Hospital",
+"kind": "hospital",
+"lat": 19.01145,
+"lon": 73.01614
+},
+{
+"name": "Marathi School",
+"kind": "school",
+"lat": 19.03587,
+"lon": 73.01121
+},
+{
+"name": "Saraswati College of Management",
+"kind": "college",
+"lat": 19.03938,
+"lon": 73.02115
+},
+{
+"name": "Sunshine Hospital",
+"kind": "hospital",
+"lat": 19.03631,
+"lon": 73.00972
+},
+{
+"name": "Dr. SV Samant High School & Jr. College",
+"kind": "school",
+"lat": 19.06847,
+"lon": 73.01421
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.06852,
+"lon": 73.01356
+},
+{
+"name": "Swami Vivekanand Sankul School",
+"kind": "school",
+"lat": 19.06364,
+"lon": 73.0126
+},
+{
+"name": "Ryan International School - Sanpada",
+"kind": "school",
+"lat": 19.05841,
+"lon": 73.01515
+},
+{
+"name": "Western College of Commerce & Business Management",
+"kind": "college",
+"lat": 19.05969,
+"lon": 73.01355
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.06523,
+"lon": 73.01541
+},
+{
+"name": "Jaipuriar School",
+"kind": "school",
+"lat": 19.05645,
+"lon": 73.00532
+},
+{
+"name": "Sadhu Vaswani International School",
+"kind": "school",
+"lat": 19.06159,
+"lon": 73.00523
+},
+{
+"name": "Tilak Institute of Pharmacutical Research- Kharghar",
+"kind": "college",
+"lat": 19.04443,
+"lon": 73.07421
+},
+{
+"name": "SBOA Public School",
+"kind": "school",
+"lat": 19.03963,
+"lon": 73.02538
+},
+{
+"name": "Suasth Hospital",
+"kind": "hospital",
+"lat": 19.03901,
+"lon": 73.09124
+},
+{
+"name": "Kendriya Vihar",
+"kind": "station",
+"lat": 19.03767,
+"lon": 73.06408,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Khargar Village",
+"kind": "station",
+"lat": 19.04311,
+"lon": 73.0743,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Central Park",
+"kind": "station",
+"lat": 19.05361,
+"lon": 73.076,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Pethpada",
+"kind": "station",
+"lat": 19.06382,
+"lon": 73.07737,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Sector-34",
+"kind": "station",
+"lat": 19.07365,
+"lon": 73.08181,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Utsav Chowk",
+"kind": "station",
+"lat": 19.03258,
+"lon": 73.05906,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Belpada",
+"kind": "station",
+"lat": 19.02527,
+"lon": 73.05494,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Panchanand",
+"kind": "station",
+"lat": 19.07454,
+"lon": 73.09077,
+"mode": "metro",
+"line": "metro1"
+},
+{
+"name": "Radcliff School",
+"kind": "school",
+"lat": 18.97799,
+"lon": 73.02721
+},
+{
+"name": "NMMC School - Seawoods",
+"kind": "school",
+"lat": 19.01139,
+"lon": 73.01734
+},
+{
+"name": "Ajmera Hospital",
+"kind": "hospital",
+"lat": 19.03053,
+"lon": 73.04041
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.00866,
+"lon": 73.04066
+},
+{
+"name": "Juinagar",
+"kind": "station",
+"lat": 19.05587,
+"lon": 73.01825,
+"mode": "rail",
+"line": "harbour"
+},
+{
+"name": "NMMC School",
+"kind": "school",
+"lat": 19.03512,
+"lon": 73.0164
+},
+{
+"name": "Baman-Dongri",
+"kind": "station",
+"lat": 18.97517,
+"lon": 73.0244,
+"mode": "rail",
+"line": "uran"
+},
+{
+"name": "Kharkopar",
+"kind": "station",
+"lat": 18.95989,
+"lon": 73.01413,
+"mode": "rail",
+"line": "uran"
+},
+{
+"name": "Targhar",
+"kind": "station",
+"lat": 18.98994,
+"lon": 73.03433,
+"mode": "rail",
+"line": "uran"
+},
+{
+"name": "Turbhe",
+"kind": "station",
+"lat": 19.07615,
+"lon": 73.0177,
+"mode": "rail",
+"line": "other"
+},
+{
+"name": "School of Architecture",
+"kind": "college",
+"lat": 19.04411,
+"lon": 73.02359
+},
+{
+"name": "Neurogen Hospital",
+"kind": "hospital",
+"lat": 19.02146,
+"lon": 73.01509
+},
+{
+"name": "Apex Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.07544,
+"lon": 73.09122
+},
+{
+"name": "Taloja Multispeciality Hospital",
+"kind": "hospital",
+"lat": 19.07611,
+"lon": 73.09405
+},
+{
+"name": "Jeevandeep Hospital",
+"kind": "hospital",
+"lat": 19.07939,
+"lon": 73.09179
+},
+{
+"name": "NMMC School - Vashi Gaon",
+"kind": "school",
+"lat": 19.06736,
+"lon": 72.98781
+},
+{
+"name": "D.Y Patil School of Biotechnology and Bioinformatics",
+"kind": "college",
+"lat": 19.0083,
+"lon": 73.03316
+},
+{
+"name": "IIM Indore, Mumbai Campus",
+"kind": "college",
+"lat": 19.01026,
+"lon": 73.03737
+},
+{
+"name": "MES Vidya Mandir School & Junior College",
+"kind": "school",
+"lat": 19.01799,
+"lon": 73.03062
+},
+{
+"name": "Raghuleela Mall",
+"kind": "mall",
+"lat": 19.06387,
+"lon": 72.99687
+},
+{
+"name": "Vashi Central",
+"kind": "mall",
+"lat": 19.06722,
+"lon": 72.99838
+},
+{
+"name": "Radcliffe School",
+"kind": "school",
+"lat": 19.03046,
+"lon": 73.06798
+},
+{
+"name": "Sai Health Centre",
+"kind": "hospital",
+"lat": 19.02938,
+"lon": 73.06564
+},
+{
+"name": "The Gokhale Education Society",
+"kind": "school",
+"lat": 19.04127,
+"lon": 73.06643
+},
+{
+"name": "Empyrean School",
+"kind": "school",
+"lat": 19.06899,
+"lon": 73.06862
+},
+{
+"name": "Vidya Prasarsk High School & College",
+"kind": "college",
+"lat": 19.01298,
+"lon": 73.0349
+},
+{
+"name": "NMMC Hospital",
+"kind": "hospital",
+"lat": 19.01374,
+"lon": 73.03305
+},
+{
+"name": "Vidya Utkarsh Mandal English Medium School",
+"kind": "school",
+"lat": 19.01377,
+"lon": 73.03403
+},
+{
+"name": "School of Management",
+"kind": "college",
+"lat": 19.04447,
+"lon": 73.02419
+},
+{
+"name": "Vibgyor High School",
+"kind": "school",
+"lat": 19.04299,
+"lon": 73.08068
+},
+{
+"name": "Nimisha Superspeciality Hospital",
+"kind": "hospital",
+"lat": 19.03148,
+"lon": 73.06336
+},
+{
+"name": "DAV Public School",
+"kind": "school",
+"lat": 19.00194,
+"lon": 73.12219
+},
+{
+"name": "ST. XAVIERS",
+"kind": "school",
+"lat": 19.03808,
+"lon": 73.02078
+},
+{
+"name": "Glomax Mall",
+"kind": "mall",
+"lat": 19.03053,
+"lon": 73.06566
+},
+{
+"name": "Society for Applied Microwave Electronics Engineering & Research - Mumbai",
+"kind": "college",
+"lat": 19.0262,
+"lon": 73.05314
+},
+{
+"name": "C-DAC Mumbai",
+"kind": "college",
+"lat": 19.02618,
+"lon": 73.05396
+},
+{
+"name": "Medicover Hospital",
+"kind": "hospital",
+"lat": 19.037,
+"lon": 73.07659
+},
+{
+"name": "YMT Medical and Dental College",
+"kind": "college",
+"lat": 19.03195,
+"lon": 73.06196
+},
+{
+"name": "DAV International School, Kharghar",
+"kind": "school",
+"lat": 19.03894,
+"lon": 73.08032
+},
+{
+"name": "Dr D Y Patil Hospital and Research Center",
+"kind": "hospital",
+"lat": 19.04117,
+"lon": 73.02474
+},
+{
+"name": "Jio Institute",
+"kind": "college",
+"lat": 18.98012,
+"lon": 73.02143
+}
+]

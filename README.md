@@ -1,36 +1,63 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NaviSpaces
 
-## Getting Started
+Map-first property research for Navi Mumbai: projects on a map with 3D towers, an all-in cost calculator,
+side-by-side comparison, connectivity to Mumbai, phone sign-in and a sales desk that scores leads.
 
-First, run the development server:
+This is a working prototype. Everything about the projects is sample data: names, developers, prices and registration numbers are invented and
+labelled as such on screen. Stations, schools, hospitals and malls are real, from OpenStreetMap.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Run it
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+    npm install
+    npm run dev          # http://localhost:3000
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`npm run build && npm start` runs the production build. `npm run reset` (with the server stopped) empties the
+database, so the sales desk goes back to the five sample leads.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Settings
 
-## Learn More
+| Variable | What it does |
+|---|---|
+| `DESK_KEY` | Key the sales desk (`/desk`) asks for. In production the desk stays locked until this is set |
+| `SITE_URL` | Public address, used in the sitemap and page metadata. Read at build time |
+| `DATA_DIR` | Folder for the database. Defaults to `.data/` |
 
-To learn more about Next.js, take a look at the following resources:
+## What is real and what is simplified
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Part | In the prototype | In the build |
+|---|---|---|
+| Map, filters, clusters, 3D towers | Working. Towers are blocks sized from tower and floor counts | Real footprints where available |
+| All-in cost | Working, standard Navi Mumbai rates in `lib/cost.ts` | Rates confirmed by an accountant, per-project charges from cost sheets |
+| Comparison | Working for any two projects | Same |
+| Phone sign-in | Working, but the code is shown on screen | SMS through a registered sender and template |
+| Consent | Two optional boxes, recorded with wording and time; editable; data can be deleted | Same |
+| Activity tracking and lead score | Working, including activity from before sign-in | Weights tuned on real bookings |
+| Sales desk | Working, refreshes every 3 seconds, shows the seven-day contact window | Staff login, assignment, export |
+| Area and filter pages | Titles, descriptions and structured data generated from the catalogue; filter pages need 3+ projects | Same, for all nodes |
+| Sitemap | Generated at `/sitemap.xml` | Same, split by page type |
+| Search engines | Blocked (`robots.txt` and noindex) because the data is sample data | Open |
+| Major connectivity | Real road, rail and metro positions from OpenStreetMap; drive distances and off-peak times from OSRM routing (`scripts/make_connectivity.py`) | Peak-hour times from a traffic-aware source; works-in-progress list kept current |
+| Price history | Sample series | Dated price checks and ready-reckoner rates |
+| Database | Postgres running inside the app (PGlite), file in `.data/` | Hosted Postgres; only `lib/db.ts` changes |
+| Project data | `data/projects.json`, built by `scripts/make_data.py` | Admin screens |
+| Elevations | Drawn from tower and floor counts | Developer images, used with permission |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Not built: admin, alerts, saved lists, guides, property-rate pages, other nodes, investor report, CRM export.
 
-## Deploy on Vercel
+## Where things are
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `app/` pages and API routes. `app/api/otp`, `app/api/events`, `app/api/desk` are the lead pipeline.
+- `lib/catalog.ts` reads the catalogue; `lib/cost.ts` the cost maths; `lib/score.ts` the lead score and contact window;
+  `lib/filters.ts` the list of filter pages that exist as URLs; `lib/db.ts` the schema and sample leads.
+- `components/Search.tsx` and `components/MapView.tsx` the map search; `components/Desk.tsx` the sales desk.
+- `data/places.json` is OpenStreetMap data (ODbL). Regenerate with `python3 scripts/make_data.py <overpass.json>`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Before showing real projects
+
+Replace `data/projects.json` with real projects and their genuine MahaRERA numbers, add the agent registration
+number in `lib/site.ts`, and get written permission for any developer images or brochures.
+
+## Deployment
+
+`deploy/` holds the systemd unit and nginx site used on the server, and `deploy/update.sh`, which pulls, builds and
+restarts. Run it on the server as `ubuntu`.

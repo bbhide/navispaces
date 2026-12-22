@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { Map as MlMap } from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { addTowers, createMap, towersGeoJSON } from "@/lib/mapkit";
+import type { NearPlace } from "@/lib/types";
+
+interface Props {
+  project: { slug: string; name: string; lat: number; lon: number; towers: number; floors: number };
+  places: NearPlace[];
+}
+
+export function ProjectMap({ project: p, places }: Props) {
+  const el = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<MlMap | null>(null);
+  const [view, setView] = useState<"area" | "towers">("area");
+
+  useEffect(() => {
+    let dead = false;
+    let map: MlMap | null = null;
+    (async () => {
+      const made = await createMap(el.current!, { center: [p.lon, p.lat], zoom: 13.2, cooperativeGestures: true });
+      if (dead) return made.map.remove();
+      map = made.map;
+      mapRef.current = map;
+      const { ml } = made;
+      map.on("load", () => {
+        if (!map) return;
+        addTowers(map, towersGeoJSON([p]), p.slug);
+        const pin = document.createElement("div");
+        pin.className = "pin";
+        pin.textContent = p.name;
+        new ml.Marker({ element: pin, anchor: "bottom", offset: [0, -8] }).setLngLat([p.lon, p.lat]).addTo(map);
+        const bounds = new ml.LngLatBounds([p.lon, p.lat], [p.lon, p.lat]);
+        for (const pl of places) {
+          const d = document.createElement("div");
+          d.className = `dot dot-${pl.kind}`;
+          d.innerHTML = "<i></i><span></span>";
+          d.lastElementChild!.textContent = pl.name;
+          new ml.Marker({ element: d, anchor: "left", offset: [-6, 0] }).setLngLat([pl.lon, pl.lat]).addTo(map);
+          bounds.extend([pl.lon, pl.lat]);
+        }
+        map.fitBounds(bounds, { padding: { top: 50, bottom: 40, left: 40, right: 110 }, maxZoom: 14.5, animate: false });
+      });
+    })().catch(() => {});
+    return () => {
+      dead = true;
+      map?.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.slug]);
+
+  function show(next: "area" | "towers") {
+    setView(next);
+    const map = mapRef.current;
+    if (!map) return;
+    if (next === "towers") map.flyTo({ center: [p.lon, p.lat], zoom: 16.2, pitch: 62, bearing: -28, speed: 1.2 });
+    else map.flyTo({ center: [p.lon, p.lat], zoom: 13.2, pitch: 0, bearing: 0, speed: 1.2 });
+  }
+
+  return (
+    <div className="where-map">
+      <div ref={el} className="map" role="application" aria-label={`Map around ${p.name}`} />
+      <div className="map-tools">
+        <button className="btn btn-quiet btn-small" aria-pressed={view === "area"} onClick={() => show("area")}>Neighbourhood</button>
+        <button className="btn btn-quiet btn-small" aria-pressed={view === "towers"} onClick={() => show("towers")}>Towers in 3D</button>
+      </div>
+    </div>
+  );
+}
