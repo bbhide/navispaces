@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./Auth";
@@ -7,7 +8,9 @@ import { useAuth } from "./Auth";
 export function Header({ name }: { name: string }) {
   return (
     <header className="head">
-      <Link href="/" className="wordmark"><i aria-hidden="true" />{name}</Link>
+      <Link href="/" className="wordmark">
+        <Image src="/brand/logo-light.svg" alt={name} width={153} height={34} unoptimized />
+      </Link>
       <nav aria-label="Main">
         <Link href="/">Map</Link>
         <Link href="/navi-mumbai/panvel">Panvel</Link>
