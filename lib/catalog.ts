@@ -77,6 +77,7 @@ export function toCard(p: Project): Card {
     ratePerSqft: p.ratePerSqft,
     station: st ? { name: st.name, km: st.km, mode: st.mode } : null,
     lastChecked: p.lastChecked,
+    tour3d: p.tour3d,
   };
 }
 

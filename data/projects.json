@@ -74,7 +74,8 @@
   ],
   "priceSource": "Sample data",
   "lastChecked": "2026-12-18",
-  "sample": true
+  "sample": true,
+  "tour3d": true
  },
  {
   "slug": "gadhi-riverside-panvel",
@@ -320,7 +321,8 @@
   ],
   "priceSource": "Sample data",
   "lastChecked": "2026-12-11",
-  "sample": true
+  "sample": true,
+  "tour3d": true
  },
  {
   "slug": "matheran-view-panvel",
@@ -487,7 +489,8 @@
   ],
   "priceSource": "Sample data",
   "lastChecked": "2026-12-17",
-  "sample": true
+  "sample": true,
+  "tour3d": true
  },
  {
   "slug": "hillcrest-kharghar",
@@ -674,7 +677,8 @@
   ],
   "priceSource": "Sample data",
   "lastChecked": "2026-12-16",
-  "sample": true
+  "sample": true,
+  "tour3d": true
  },
  {
   "slug": "utsav-skyline-kharghar",
@@ -1028,7 +1032,8 @@
   ],
   "priceSource": "Sample data",
   "lastChecked": "2026-12-10",
-  "sample": true
+  "sample": true,
+  "tour3d": true
  },
  {
   "slug": "mangrove-court-ulwe",

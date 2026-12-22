@@ -40,6 +40,7 @@ database, so the sales desk goes back to the five sample leads.
 | Price history | Sample series | Dated price checks and ready-reckoner rates |
 | Database | Postgres running inside the app (PGlite), file in `.data/` | Hosted Postgres; only `lib/db.ts` changes |
 | Project data | `data/projects.json`, built by `scripts/make_data.py` | Admin screens |
+| Explore the building (3D) | Working on listings marked `tour3d`, the ones whose builder pays. Towers, floors and flats are generated from the project's counts in `lib/building.ts`, not from drawings | Layouts from the developer's drawings; the flag set from the builder's plan |
 | Elevations | Drawn from tower and floor counts | Developer images, used with permission |
 
 Not built: admin, alerts, saved lists, guides, property-rate pages, other nodes, investor report, CRM export.

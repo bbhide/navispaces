@@ -68,6 +68,9 @@ rows = [
  ('mangrove-court-ulwe','Mangrove Court','Tarang Group','ulwe',18.9885,73.0325,'ready','2026-06',2,13,11200,[1,2],'2022-09'),
  ('junction-homes-ulwe','Junction Homes','Savli Homes','ulwe',18.9690,73.0235,'under','2027-03',3,16,10900,[1,2],'2023-09'),
 ]
+# Listings whose builder pays for the 3D building explorer.
+TOUR3D = {'sahyadri-greens-panvel', 'orion-parkside-panvel', 'parkline-residences-kharghar',
+          'pandavkada-terraces-kharghar', 'setu-skyline-ulwe'}
 CARPET = {1: [418, 452], 2: [628, 702], 3: [934, 1068]}
 AMEN = ['Clubhouse', 'Swimming pool', 'Gym', "Children's play area", 'Jogging track', 'Multipurpose hall',
         'Indoor games', 'Landscaped podium', 'Co-working lounge', 'EV charging', 'Rooftop deck', 'Senior citizens corner']
@@ -103,6 +106,7 @@ for i, (slug, name, dev, node, lat, lon, st, poss, towers, floors, rate, bhks, l
         'amenities': [AMEN[(i * 3 + k) % len(AMEN)] for k in range(6 + i % 3)],
         'reraNo': 'SAMPLE-P520000%05d' % (10417 + i * 631), 'priceHistory': hist,
         'priceSource': 'Sample data', 'lastChecked': CHECKED[i], 'sample': True,
+        **({'tour3d': True} if slug in TOUR3D else {}),
     })
 json.dump(projects, open('data/projects.json', 'w'), ensure_ascii=False, indent=1)
 

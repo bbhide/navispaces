@@ -33,6 +33,8 @@ export interface Project {
   priceSource: string;
   lastChecked: string; // YYYY-MM-DD
   sample: boolean;
+  /** The builder pays for the 3D building explorer on this listing. */
+  tour3d?: boolean;
 }
 
 export interface Place {
@@ -74,4 +76,5 @@ export interface Card {
   ratePerSqft: number;
   station: { name: string; km: number; mode?: string } | null;
   lastChecked: string;
+  tour3d?: boolean;
 }

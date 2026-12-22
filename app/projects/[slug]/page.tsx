@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
+import { BuildingTour } from "@/components/BuildingTour";
 import { CompareToggle } from "@/components/Compare";
 import { Connectivity } from "@/components/Connectivity";
 import { Contact } from "@/components/Contact";
@@ -75,7 +76,7 @@ export default async function ProjectPage({ params }: Params) {
 
         <div className="hero">
           <div>
-            {p.sample && <span className="tag">Sample project</span>}
+            {p.sample && <span className="tag">Sample project</span>}{p.tour3d && <> <span className="tag tag-ok">3D tour</span></>}
             <h1>{p.name}</h1>
             <p className="muted" style={{ margin: 0 }}>By {p.developer}, {c.nodeName}, Navi Mumbai</p>
             <div className="board">{price(c.priceMin)} to {price(c.priceMax)}</div>
@@ -108,6 +109,16 @@ export default async function ProjectPage({ params }: Params) {
           <p className="muted">Pick a flat and a floor. Stamp duty, registration, GST and the charges that usually appear late are all in the total.</p>
           <CostCalculator project={p} />
         </section>
+
+        {p.tour3d && (
+          <section className="section" id="building">
+            <h2>Explore the building</h2>
+            <p className="muted">
+              This layout is indicative. It is generated from the project&rsquo;s tower, floor and flat counts, not the developer&rsquo;s drawings.
+            </p>
+            <BuildingTour project={p} />
+          </section>
+        )}
 
         <section className="section">
           <h2>Price per sq ft over time</h2>

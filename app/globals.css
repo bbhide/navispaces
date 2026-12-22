@@ -98,6 +98,8 @@ button, input, select { font: inherit; color: inherit; }
 .crumbs a { color: var(--slate); }
 .section { padding: 2rem 0; border-top: 1px solid var(--line); }
 .section > h2 { margin-bottom: 1rem; }
+/* Keeps the heading clear of the sticky header when a link jumps to a section. */
+.section[id] { scroll-margin-top: 32px; }
 .foot { border-top: 1px solid var(--line); padding: 1.5rem 1rem 6rem; color: var(--slate); font-size: 0.85rem; }
 .foot p { max-width: none; margin: 0 0 0.35rem; }
 
@@ -133,6 +135,7 @@ button, input, select { font: inherit; color: inherit; }
 .card h3 a { color: var(--ink); text-decoration: none; }
 .card h3 a:hover { text-decoration: underline; }
 .card-price { font-weight: 700; font-size: 1.05rem; margin-top: 0.25rem; }
+.card .tag { font-size: 0.75rem; line-height: 1.3; padding: 0 0.4rem; margin-left: 0.3rem; vertical-align: 1px; white-space: nowrap; }
 .card-facts { font-size: 0.875rem; color: var(--slate); margin: 0.15rem 0 0.45rem; }
 .card-facts span { display: block; }
 .card-actions { display: flex; gap: 0.9rem; align-items: center; font-size: 0.875rem; }
@@ -259,6 +262,37 @@ button, input, select { font: inherit; color: inherit; }
 .conn-table tr:last-child th, .conn-table tr:last-child td { border-bottom: 0; }
 .conn-rail li { padding-bottom: 0.7rem; }
 .conn-rail li:last-child { padding-bottom: 0; }
+
+/* Explore the building: 3D model beside a panel of controls */
+.tour { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 1.5rem; align-items: start; }
+.tour-stage { border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.tour-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0.6rem; border-bottom: 1px solid var(--line); }
+.tour-bar .seg button { padding: 0 0.9rem; white-space: nowrap; }
+.tour-canvas { position: relative; height: 500px; background: var(--wash); overflow: hidden; }
+/* A sideways drag turns the model. Up and down swipes still scroll the page, and a pinch still zooms it. */
+.tour-canvas canvas { display: block; touch-action: pan-y pinch-zoom; cursor: grab; user-select: none; -webkit-user-select: none; }
+.tour-canvas canvas:active { cursor: grabbing; }
+.tour-note { position: absolute; inset: 0; display: grid; place-items: center; margin: auto; padding: 1.5rem; max-width: 40ch; text-align: center; color: var(--slate); }
+.tour-canvas canvas ~ .tour-note { display: none; }
+.tour-label { display: none; position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; background: var(--ink); color: #fff; border-radius: 4px; padding: 0.2rem 0.55rem; font-size: 0.875rem; font-weight: 650; }
+.tour-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; list-style: none; margin: 0; padding: 0.6rem 0.8rem; border-top: 1px solid var(--line); font-size: 0.875rem; }
+.tour-legend li { display: flex; align-items: center; gap: 0.4rem; }
+.tour-legend i, .tour-flats i { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 2px; flex: none; }
+.tour-hint { margin: 0; max-width: none; padding: 0.6rem 0.8rem; border-top: 1px solid var(--line); font-size: 0.875rem; color: var(--slate); }
+.tour-panel { display: grid; gap: 1rem; }
+.tour-panel .seg { margin-top: 0.25rem; }
+.tour-floor { display: grid; grid-template-columns: 44px 1fr 44px; gap: 0.6rem; align-items: center; margin-top: 0.25rem; }
+.tour-floor .btn { padding: 0; font-size: 1.3rem; }
+.tour-floor input { width: 100%; height: 44px; margin: 0; accent-color: var(--ink); }
+.tour-flats { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tour-flats li + li { border-top: 1px solid var(--line); }
+.tour-flats li.is-on { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
+.tour-flats button { display: grid; grid-template-columns: auto 1fr auto; gap: 0.6rem; align-items: center; width: 100%; min-height: 44px; padding: 0.4rem 0.8rem; background: none; border: 0; text-align: left; cursor: pointer; }
+.tour-flats button:focus-visible { outline-offset: -3px; }
+.tour-flat { padding: 0 0.8rem 0.5rem; }
+.tour-flat .board { font-size: 1.5rem; }
+.tour-flat p { margin: 0.5rem 0 0; font-size: 0.9rem; }
+.tour-flat a { display: inline-flex; align-items: center; min-height: 40px; }
 
 /* Sign-in sheet */
 .veil { position: fixed; inset: 0; z-index: 60; background: rgba(16, 38, 31, 0.55); display: grid; place-items: end center; }
@@ -392,6 +426,10 @@ button, input, select { font: inherit; color: inherit; }
   .conn-table th, .conn-table td { padding: 0.5rem 0.5rem; font-size: 0.9rem; }
   .hero-art { height: 220px; order: -1; }
   .where-map { height: 340px; }
+  .tour { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .tour-canvas { height: 360px; }
+  .tour-bar .seg { flex: 1 1 auto; }
+  .tour-bar .seg button { padding: 0 0.5rem; }
   .contact { grid-template-columns: 1fr; }
   .invest { grid-template-columns: 1fr; }
   .picker { grid-template-columns: 1fr; }

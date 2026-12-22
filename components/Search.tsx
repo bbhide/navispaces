@@ -144,7 +144,7 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
               <Elevation towers={c.towers} floors={c.floors} />
               <div>
                 <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
-                <div className="card-price">{price(c.priceMin)} to {price(c.priceMax)}</div>
+                <div className="card-price">{price(c.priceMin)} to {price(c.priceMax)}{c.tour3d && <> <span className="tag">3D tour</span></>}</div>
                 <div className="card-facts">
                   <span>{bhkList(c.bhks)} in {c.nodeName}, by {c.developer}</span>
                   <span>{possessionLabel(c.status, c.possession)}{c.station ? `, ${distance(c.station.km)} to ${c.station.name} station` : ""}</span>
