@@ -1,3 +1,4 @@
+# Installed by deploy/update.sh. Change it in the repo, not on the server.
 [Unit]
 Description=NaviSpaces web app
 After=network-online.target

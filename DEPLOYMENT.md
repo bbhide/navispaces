@@ -22,36 +22,38 @@ The map uses OpenStreetMap data served by OpenFreeMap. It needs no API key and n
 
 ## Release a change
 
-Push to `main`, then run the update script on the server:
+Every change goes laptop, GitHub, server, in that order. Nothing is copied to the server or edited on it.
 
-```bash
-ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
-```
+1. Commit and push to `main` from the laptop:
 
-It pulls, installs packages, builds, restarts the app and prints `app answers 200`. The build replaces files the
-running app uses, so expect the site to be unreliable until it finishes, usually under a minute.
+   ```bash
+   git add -A && git commit -m "What changed" && git push
+   ```
 
-If the build fails, the script stops before the restart. Fix the problem and run it again promptly, because the
-running app may be missing files.
+2. Pull and deploy on the server:
 
-The script does not touch nginx or systemd. If `deploy/nginx.conf` changed, also run this on the server:
+   ```bash
+   ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
+   ```
 
-```bash
-sudo install -m 644 /srv/navispaces/deploy/nginx.conf /etc/nginx/sites-available/navispaces && sudo nginx -t && sudo systemctl reload nginx
-```
+The script pulls `main`, installs packages, builds, restarts the app and checks that it answers. It also installs
+`deploy/nginx.conf` and `deploy/navispaces.service` if they changed. It ends with `deployed` and the commit that is now
+live.
 
-If `deploy/navispaces.service` changed:
+It stops without deploying if files were edited on the server. If the new nginx config is not valid, it puts the old
+one back.
 
-```bash
-sudo install -m 644 /srv/navispaces/deploy/navispaces.service /etc/systemd/system/navispaces.service && sudo systemctl daemon-reload && sudo systemctl restart navispaces
-```
+The build replaces files the running app uses, so the site can be unreliable until it finishes, usually under a
+minute. If the build fails, fix it and deploy again promptly.
+
+The only thing kept outside the repo is `/etc/navispaces.env`, because it holds the desk key.
 
 ### Undo a release
 
-Revert the commit, push, and run the update script again:
+Revert the commit and push, then deploy as above:
 
 ```bash
-git revert HEAD && git push
+git revert --no-edit HEAD && git push
 ```
 
 ## Check a release
