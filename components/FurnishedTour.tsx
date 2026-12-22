@@ -93,7 +93,7 @@ export function FurnishedTour({ file, bytes, name, facts, plan, view }: {
 
   return (
     <div className="furnished-stage">
-      {src && <iframe ref={frame} src={src} title={`${name} furnished walkthrough`} allow="fullscreen" inert={phase !== "ready"} />}
+      {src && <iframe ref={frame} src={src} title={`${name} furnished walkthrough`} allow="fullscreen; accelerometer; gyroscope; magnetometer" inert={phase !== "ready"} />}
       {!gone && (
         <div className={phase === "ready" ? "tour-load is-done" : "tour-load"}>
           <div className="tour-load-in">
