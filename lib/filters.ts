@@ -21,9 +21,10 @@ export interface FilterState {
   bhk: number; // 0 = any
   budget: number; // 0 = any, else maximum starting price
   status: string; // "any" or a status
+  q: string; // words typed into the name search, "" = none
 }
 
-export const NO_FILTER: FilterState = { node: "all", bhk: 0, budget: 0, status: "any" };
+export const NO_FILTER: FilterState = { node: "all", bhk: 0, budget: 0, status: "any", q: "" };
 
 export function stateFor(node: string, filter?: string): FilterState {
   const s: FilterState = { ...NO_FILTER, node };
@@ -36,9 +37,22 @@ export function stateFor(node: string, filter?: string): FilterState {
   return s;
 }
 
+/** Lower case, accents and punctuation dropped, so "sai-krupa" and "Sai Krupa" match. */
+function plain(text: string): string {
+  return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Every typed word must appear somewhere in the project's or the developer's name, so "north bay" finds Northbay. */
+export function matchesName(c: Card, q: string): boolean {
+  const words = plain(q).split(" ").filter(Boolean);
+  const hay = plain(`${c.name} ${c.developer}`);
+  return words.every((w) => hay.includes(w));
+}
+
 export function applyFilters(cards: Card[], f: FilterState): Card[] {
   return cards.filter(
     (c) =>
+      matchesName(c, f.q) &&
       (f.node === "all" || c.node === f.node) &&
       (f.bhk === 0 || c.bhks.includes(f.bhk)) &&
       (f.budget === 0 || c.priceMin <= f.budget) &&

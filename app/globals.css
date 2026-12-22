@@ -118,12 +118,14 @@ button, input, select { font: inherit; color: inherit; }
 .map-note { position: absolute; left: 12px; bottom: 12px; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem 0.55rem; font-size: 0.8rem; color: var(--slate); max-width: 70%; }
 
 .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
+.name-search { grid-column: 1 / -1; }
+.name-search input { appearance: none; }
 .seg { grid-column: 1 / -1; display: flex; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; }
 .seg button { flex: 1; min-height: 40px; background: var(--surface); border: 0; border-left: 1px solid var(--line); cursor: pointer; font-weight: 600; padding: 0 0.25rem; }
 .seg button:first-child { border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: var(--slate); }
-.field select, .field input[type="text"], .field input[type="tel"], .field input[type="number"] {
+.field select, .field input[type="text"], .field input[type="search"], .field input[type="tel"], .field input[type="number"] {
   min-height: 40px; border: 1.5px solid #9fb0a9; border-radius: 6px; background: var(--surface); padding: 0 0.5rem; font-size: 0.95rem; color: var(--ink); width: 100%;
 }
 .count { padding: 0.6rem 1rem; font-size: 0.9rem; color: var(--slate); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 1rem; }
@@ -426,6 +428,9 @@ body:has(.notice-own) .notice:not(.notice-own) { display: none; }
   .search-top { grid-row: 1; padding: 0.5rem 0.75rem 0.6rem; background: var(--surface); }
   .search-top h1, .search-top h2 { font-size: 1.05rem !important; margin-bottom: 0.45rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .filters { gap: 0.4rem; }
+  /* The name search takes the heading's place on phones, so the map keeps its height. */
+  .search-top h1, .search-top h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .filters .field input[type="search"] { min-height: 38px; font-size: 1rem; }
   .seg button { min-height: 38px; }
   .filters .field span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .filters .field select { min-height: 38px; font-size: 1rem; padding: 0 0.3rem; }

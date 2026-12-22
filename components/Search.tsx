@@ -36,7 +36,9 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
   function change(patch: Partial<FilterState>) {
     const next = { ...f, ...patch };
     setF(next);
-    setSelected(null);
+    // A name that leaves one project selects it, so the map goes straight there.
+    const found = next.q.trim() ? applyFilters(cards, next) : [];
+    setSelected(found.length === 1 ? found[0].slug : null);
     hush(600);
     list.current?.scrollTo({ left: 0, top: 0 });
     clearTimeout(timer.current);
@@ -100,6 +102,14 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
         <div className="search-top">
           {embedded ? <h2 style={{ fontSize: "1.4rem", marginBottom: "0.75rem" }}>{heading}</h2> : <h1>{heading}</h1>}
           <div className="filters">
+            <label className="field name-search">
+              <span>Project or builder name</span>
+              <input
+                type="search" value={f.q} onChange={(e) => change({ q: e.target.value })}
+                placeholder="Search by project or builder name" autoComplete="off" spellCheck={false} enterKeyHint="search"
+                onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+              />
+            </label>
             {!lockNode && (
               <div className="seg" role="group" aria-label="Area">
                 {NODES.map(([key, label]) => (
@@ -135,8 +145,10 @@ export function Search({ cards, initial, heading, lockNode, embedded }: Props) {
         <div className="search-scroll" ref={list} onScroll={onStripScroll}>
           {shown.length === 0 && (
             <div className="empty">
-              <p>No project matches all of these.</p>
-              <button className="btn btn-quiet" onClick={() => change({ bhk: 0, budget: 0, status: "any" })}>Clear bedrooms, budget and possession</button>
+              <p>{f.q.trim() ? `No project matches “${f.q.trim()}” with these filters.` : "No project matches all of these."}</p>
+              <button className="btn btn-quiet" onClick={() => change({ bhk: 0, budget: 0, status: "any", q: "" })}>
+                {f.q.trim() ? "Clear the name and filters" : "Clear bedrooms, budget and possession"}
+              </button>
             </div>
           )}
           {shown.map((c) => (
