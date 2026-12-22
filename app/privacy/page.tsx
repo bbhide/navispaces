@@ -52,6 +52,14 @@ export default function PrivacyPage() {
         ID, not your number, and is kept even if you delete your data.
       </p>
 
+      <h2>Saved projects and alerts</h2>
+      <p>
+        When you are signed in you can save a project. We store your saved list with your number. If you also agree to
+        alerts, a change in the price or possession date of a saved project is sent to you on WhatsApp, and a WhatsApp
+        provider [to be confirmed] receives your number to deliver it. We keep a record of each alert: the project, what
+        changed and whether and when it was sent. &ldquo;Delete my data&rdquo; removes your saved list and these records.
+      </p>
+
       <h2>Activity on this site</h2>
       <p>
         We give your browser a random ID in a cookie. It does not hold your name or number. Against that ID we record:
@@ -59,6 +67,7 @@ export default function PrivacyPage() {
       <ul>
         <li>project pages you open, and whether one stays on screen for a minute</li>
         <li>projects you compare</li>
+        <li>projects you save</li>
         <li>search filters you choose, including words you type in the search box</li>
         <li>whether you open the rent and yield figures</li>
         <li>cost sheets you open, with the flat and floor</li>

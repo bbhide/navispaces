@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
 import { WalkthroughExplorer } from "@/components/WalkthroughExplorer";
 import { walkthroughs } from "@/data/walkthroughs";
+import { SITE } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -10,12 +11,12 @@ type Params = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return walkthroughs.map((w) => ({ slug: w.slug }));
+  return SITE.showDemoWalkthroughs ? walkthroughs.map((w) => ({ slug: w.slug })) : [];
 }
 
 const find = async ({ params }: Params) => {
   const { slug } = await params;
-  return walkthroughs.find((w) => w.slug === slug);
+  return SITE.showDemoWalkthroughs ? walkthroughs.find((w) => w.slug === slug) : undefined;
 };
 
 export async function generateMetadata(props: Params): Promise<Metadata> {

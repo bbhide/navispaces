@@ -1,0 +1,66 @@
+import { z } from "zod";
+import { audit } from "@/lib/audit";
+import { q, tx, type Query } from "@/lib/db";
+import type { Role, Staff } from "@/lib/staff";
+import { required } from "./fields";
+import { Refusal } from "./http";
+
+const role = z.enum(["admin", "sales", "data"], { error: "Choose a role." });
+export const staffBody = z.object({
+  email: z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), z.email("Enter a full email address.").max(200)),
+  name: required("The name", 80),
+  role,
+});
+export const staffEditBody = z.object({ role: role.optional(), active: z.boolean().optional() });
+
+export interface StaffRow { id: number; email: string; name: string; role: Role; active: boolean; created_at: Date }
+
+export const listStaff = () => q<StaffRow>("select id, email, name, role, active, created_at from staff order by active desc, name, id");
+
+export async function addStaff(by: Pick<Staff, "email">, b: z.output<typeof staffBody>): Promise<void> {
+  await tx(async (run) => {
+    const [added] = await run("insert into staff (email, name, role) values ($1, $2, $3) on conflict (email) do nothing returning id", [b.email, b.name, b.role]);
+    if (!added) throw new Refusal(`${b.email} is already on the staff list. Change them there.`, 409);
+    await audit(by, "staff_add", `staff:${b.email}`, { role: b.role }, run);
+  });
+}
+
+/** Locks every admin row, so two admins removing each other at the same moment cannot leave none. */
+const admins = (run: Query) => run<{ id: number }>("select id from staff where role = 'admin' and active order by id for update");
+
+export async function editStaff(by: Pick<Staff, "id" | "email">, id: number, b: z.output<typeof staffEditBody>): Promise<void> {
+  await tx(async (run) => {
+    const active = await admins(run);
+    const [old] = await run<StaffRow>("select id, email, role, active from staff where id = $1 for update", [id]);
+    if (!old) throw new Refusal("That person is not on the staff list.", 404);
+    const next = { role: b.role ?? old.role, active: b.active ?? old.active };
+    if (next.role === old.role && next.active === old.active) return;
+    const stops = old.role === "admin" && old.active && !(next.role === "admin" && next.active);
+    if (stops && !active.some((a) => a.id !== id)) throw new Refusal("This is the last admin. Make someone else an admin first.", 409);
+    if (id === by.id) throw new Refusal("You cannot switch yourself off or change your own role. Ask another admin.", 409);
+    await run("update staff set role = $2, active = $3 where id = $1", [id, next.role, next.active]);
+    if (next.role !== old.role) await audit(by, "staff_role", `staff:${old.email}`, { from: old.role, to: next.role }, run);
+    if (next.active !== old.active) await audit(by, next.active ? "staff_on" : "staff_off", `staff:${old.email}`, null, run);
+  });
+}
+
+export interface AuditRow { id: number; who: string; action: string; target: string | null; detail: Record<string, unknown> | null; at: Date }
+
+export const ACTIVITY_PAGE = 50;
+
+/** The audit list, newest first: one more row than a page, to tell whether there is a next one. */
+export function activity(f: { who?: string; action?: string; page: number }): Promise<AuditRow[]> {
+  return q<AuditRow>(
+    `select id, who, action, target, detail, at from audit
+     where ($1::text is null or who = $1) and ($2::text is null or action = $2) order by id desc limit $3 offset $4`,
+    [f.who || null, f.action || null, ACTIVITY_PAGE + 1, (f.page - 1) * ACTIVITY_PAGE],
+  );
+}
+
+export async function activityFilters(): Promise<{ people: string[]; actions: string[] }> {
+  const [people, actions] = await Promise.all([
+    q<{ v: string }>("select distinct who as v from audit order by v"),
+    q<{ v: string }>("select distinct action as v from audit order by v"),
+  ]);
+  return { people: people.map((r) => r.v), actions: actions.map((r) => r.v) };
+}

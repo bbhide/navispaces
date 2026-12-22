@@ -1,0 +1,17 @@
+# Installed by deploy/update.sh. Checks the server and posts a short message to ALERT_WEBHOOK on a fault.
+[Unit]
+Description=NaviSpaces server checks
+
+[Service]
+Type=oneshot
+User=navispaces
+Group=navispaces
+EnvironmentFile=/etc/navispaces.env
+ExecStart=/srv/navispaces/current/scripts/monitor.sh
+# Holds when each fault was last reported.
+StateDirectory=navispaces-monitor
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+TimeoutStartSec=120

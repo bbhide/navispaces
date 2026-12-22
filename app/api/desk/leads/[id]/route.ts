@@ -4,6 +4,7 @@ import { q, tx } from "@/lib/db";
 import { callbackAnswered } from "@/lib/notify";
 import { rescoreLead } from "@/lib/score";
 import { requireStaff } from "@/lib/staff";
+import { refuseOtherOrigin } from "@/lib/validate";
 import { STATUSES, type DeskDetail, type DeskEvent, type DeskNote } from "@/components/desk/types";
 import { fail, findLead, NO_STORE, readBody, toDeskLeads } from "../../_lib";
 
@@ -44,6 +45,8 @@ export async function GET(_req: Request, ctx: Ctx) {
 
 /** Changes the status, the owner or both: { status?, ownerId? }. A null ownerId leaves the lead unowned. */
 export async function PATCH(req: Request, ctx: Ctx) {
+  const refused = refuseOtherOrigin(req);
+  if (refused) return refused;
   const staff = await requireStaff("sales");
   if (staff instanceof Response) return staff;
   const { id } = await ctx.params;

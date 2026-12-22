@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { POST as create } from "@/app/api/admin/projects/route";
+import { POST as address } from "@/app/api/admin/projects/[slug]/address/route";
+import { POST as checked } from "@/app/api/admin/projects/[slug]/checked/route";
+import { PATCH as facts } from "@/app/api/admin/projects/[slug]/facts/route";
+import { PUT as flats } from "@/app/api/admin/projects/[slug]/flats/route";
+import { PUT as position } from "@/app/api/admin/projects/[slug]/position/route";
+import { POST as price } from "@/app/api/admin/projects/[slug]/price/route";
+import { POST as publish } from "@/app/api/admin/projects/[slug]/publish/route";
+import { PUT as registrations } from "@/app/api/admin/projects/[slug]/registrations/route";
+import { POST as tier } from "@/app/api/admin/projects/[slug]/tier/route";
+import { today } from "@/lib/admin/fields";
+import { adminProject, getProject, movedTo } from "@/lib/catalog";
+import { q } from "@/lib/db";
+import { freshDb } from "../helpers";
+import { importOwned, projectId, publicSlugs, sample, send, signIn } from "./helpers";
+
+let slug: string;
+beforeEach(async () => {
+  await freshDb();
+  await signIn("data");
+  slug = await sample();
+});
+afterEach(() => vi.unstubAllEnvs());
+
+const changes = async () =>
+  Object.fromEntries((await q<{ field: string; old: string; new: string; source: string }>("select field, old, new, source from catalogue_changes")).map((c) => [c.field, c]));
+const NEW_PRICE = { rate: "12,345", source: "Cost sheet", note: "By phone" };
+
+test("a price change writes a dated price, the change log and the audit, and moves last checked", async () => {
+  await getProject(slug); // the public copy is now in memory, and must not outlive the save
+  const before = (await adminProject(slug))!;
+  const id = await projectId(slug);
+  const cheapest = (await q<{ id: number; price: number }>("select id, price from configurations where project_id = $1 order by price, id limit 1", [id]))[0];
+  const register = await importOwned();
+
+  const r = await send(price, { params: { slug }, body: { ...NEW_PRICE, prices: { [cheapest.id]: cheapest.price - 100000 } } });
+  expect(r.json).toEqual({ current: true });
+
+  expect(await q("select rate, source, note from price_points where project_id = $1 and on_date = $2::date", [id, today()]))
+    .toEqual([{ rate: 12345, source: "Cost sheet", note: "By phone" }]);
+  const log = await changes();
+  // Buyer alerts read these names, and the values as plain rupees.
+  expect(log.ratePerSqft).toEqual({ field: "ratePerSqft", old: String(before.ratePerSqft), new: "12345", source: "staff:data@example.com" });
+  expect(log.priceMin).toMatchObject({ old: String(cheapest.price), new: String(cheapest.price - 100000) });
+  expect(await q("select who from audit where action = 'price_change' and target = $1", [`project:${slug}`])).toEqual([{ who: "data@example.com" }]);
+  expect(await getProject(slug)).toMatchObject({ ratePerSqft: 12345, lastChecked: today(), priceSource: "Cost sheet" });
+  expect(await importOwned()).toBe(register);
+});
+
+test("the highest flat price and the possession month are logged in the form alerts expect", async () => {
+  const id = await projectId(slug);
+  const list = await q<{ id: number; bhk: number; carpet: number; price: number; rent: number }>("select id, bhk, carpet, price, rent from configurations where project_id = $1 order by price", [id]);
+  const top = list.at(-1)!;
+  expect((await send(flats, { method: "PUT", params: { slug }, body: list.map((c) => (c === top ? { ...c, price: c.price + 5 } : c)) })).status).toBe(200);
+  expect((await send(facts, { method: "PATCH", params: { slug }, body: { possession: "2031-03" } })).status).toBe(200);
+  const log = await changes();
+  expect(log.priceMax).toMatchObject({ old: String(top.price), new: String(top.price + 5) });
+  expect(log.possession.new).toBe("2031-03");
+  expect(log.possession.old).toMatch(/^\d{4}-\d{2}$/);
+});
+
+test("a second price on one date needs the correction box, and an old date fills in history only", async () => {
+  await send(price, { params: { slug }, body: NEW_PRICE });
+  expect((await send(price, { params: { slug }, body: { ...NEW_PRICE, rate: 13000 } })).status).toBe(409);
+  expect((await send(price, { params: { slug }, body: { ...NEW_PRICE, rate: 13000, replace: true } })).status).toBe(200);
+  expect((await send(price, { params: { slug }, body: { ...NEW_PRICE, rate: 9000, on_date: "2019-05-01" } })).json).toEqual({ current: false });
+  expect((await adminProject(slug))!.ratePerSqft).toBe(13000);
+  expect((await send(price, { params: { slug }, body: { ...NEW_PRICE, on_date: "2099-01-01" } })).status).toBe(400);
+});
+
+test("checked today moves the date and nothing else", async () => {
+  await q("update project_staff set last_checked = '2026-01-01'");
+  const before = (await adminProject(slug))!;
+  expect((await send(checked, { params: { slug } })).status).toBe(200);
+  const after = (await adminProject(slug))!;
+  expect(after.lastChecked).toBe(today());
+  expect({ ...after, staff: { ...after.staff, last_checked: "" }, lastChecked: "", daysUnchecked: 0, updatedAt: "", stale: false })
+    .toEqual({ ...before, staff: { ...before.staff, last_checked: "" }, lastChecked: "", daysUnchecked: 0, updatedAt: "", stale: false });
+  expect(await q("select 1 from catalogue_changes")).toEqual([]);
+});
+
+test("a new project cannot be published until every rule passes", async () => {
+  const made = await send(create, { body: { name: "Test Towers", developer: "Test Homes", node: "ulwe" } });
+  expect(made.json).toEqual({ slug: "test-towers-ulwe" });
+  const params = { slug: "test-towers-ulwe" };
+  const refused = await send(publish, { params, body: { published: true } });
+  expect(refused.status).toBe(409);
+  expect(refused.json.reasons.length).toBeGreaterThan(4);
+  expect((await adminProject(params.slug))!.published).toBe(false);
+
+  const ok = async (h: Parameters<typeof send>[0], method: string, body: unknown) => {
+    const r = await send(h, { method, params, body });
+    expect(r.json, r.text).not.toHaveProperty("error");
+  };
+  await ok(facts, "PATCH", { status: "ready" });
+  await ok(registrations, "PUT", [{ rera_no: "p52000099999", qr_url: "https://maharera.maharashtra.gov.in/test" }]);
+  await ok(flats, "PUT", [{ bhk: "2", carpet: "650", price: "78,00,000", rent: "" }]);
+  await ok(price, "POST", NEW_PRICE);
+  await ok(position, "PUT", { lat: "18.975", lon: "73.026", checked: true });
+  await ok(tier, "POST", { tier: "full" });
+  expect(await publicSlugs()).not.toContain(params.slug);
+  await ok(publish, "POST", { published: true });
+  expect(await publicSlugs()).toContain(params.slug);
+  const [row] = await q<{ position_checked_by: string; position_checked_at: Date }>("select position_checked_by, position_checked_at from projects where slug = $1", [params.slug]);
+  expect(row.position_checked_by).toBe("data@example.com");
+  expect(row.position_checked_at).toBeInstanceOf(Date);
+
+  await ok(publish, "POST", { published: false });
+  expect(await publicSlugs()).not.toContain(params.slug);
+});
+
+test("holding a project needs a reason", async () => {
+  expect((await send(tier, { params: { slug }, body: { tier: "held" } })).status).toBe(400);
+  expect((await send(tier, { params: { slug }, body: { tier: "held", reason: "Mandate ended" } })).status).toBe(200);
+  expect(await adminProject(slug)).toMatchObject({ tier: "held", heldReason: "Mandate ended", isPublic: false });
+});
+
+test("a position is filed by a confirmed boundary, never by a draft one", async () => {
+  const box = JSON.stringify({ type: "Polygon", coordinates: [[[73, 18.9], [73.05, 18.9], [73.05, 19], [73, 19], [73, 18.9]]] });
+  await q("update nodes set boundary = $1, boundary_status = 'draft' where slug = 'ulwe'", [box]);
+  const body = { lat: 18.95, lon: 73.02, checked: true };
+  expect((await send(position, { method: "PUT", params: { slug }, body })).json).toEqual({ node: "panvel" });
+  await q("update nodes set boundary_status = 'confirmed' where slug = 'ulwe'");
+  expect((await send(position, { method: "PUT", params: { slug }, body })).json).toEqual({ node: "ulwe" });
+});
+
+test("changing the address keeps the old one, and no other project can take it", async () => {
+  expect((await send(address, { params: { slug }, body: { slug: "new-address" } })).json).toEqual({ slug: "new-address" });
+  expect(await q("select a.slug from slug_aliases a join projects p on p.id = a.project_id where p.slug = 'new-address'")).toEqual([{ slug }]);
+  expect(await movedTo(slug)).toBe("new-address");
+  const other = (await publicSlugs()).find((s) => s !== "new-address")!;
+  expect((await send(address, { params: { slug: other }, body: { slug } })).status).toBe(409);
+  expect((await send(address, { params: { slug: other }, body: { slug: "new-address" } })).status).toBe(409);
+  // Going back is allowed, and leaves no address pointing at itself.
+  expect((await send(address, { params: { slug: "new-address" }, body: { slug } })).status).toBe(200);
+  expect(await q("select slug from slug_aliases")).toEqual([{ slug: "new-address" }]);
+});
+
+test("facts override the register and clearing them brings it back; the register is never written", async () => {
+  const register = await importOwned();
+  const name = (await adminProject(slug))!.name;
+  await send(facts, { method: "PATCH", params: { slug }, body: { name: "Our Name", amenities: "Pool\nGym\nPool" } });
+  expect(await adminProject(slug)).toMatchObject({ name: "Our Name", amenities: ["Pool", "Gym"] });
+  await send(facts, { method: "PATCH", params: { slug }, body: { name: "" } });
+  expect((await adminProject(slug))!.name).toBe(name);
+  const [phase] = await q<{ id: number; rera_no: string }>("select id, rera_no from phases where project_id = $1", [await projectId(slug)]);
+  expect((await send(registrations, { method: "PUT", params: { slug }, body: [] })).status).toBe(400);
+  expect((await send(registrations, { method: "PUT", params: { slug }, body: [{ id: phase.id, rera_no: "P52000000001" }] })).status).toBe(400);
+  expect((await send(registrations, { method: "PUT", params: { slug }, body: [{ ...phase, name: "Phase 1", qr_url: "https://evil.example/" }] })).status).toBe(400);
+  expect((await send(registrations, { method: "PUT", params: { slug }, body: [{ ...phase, name: "Phase 1", qr_url: "" }] })).status).toBe(200);
+  expect(await importOwned()).toBe(register);
+});

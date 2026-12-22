@@ -2,11 +2,14 @@ import { audit } from "@/lib/audit";
 import { tx } from "@/lib/db";
 import { callbackAnswered } from "@/lib/notify";
 import { requireStaff } from "@/lib/staff";
+import { refuseOtherOrigin } from "@/lib/validate";
 import type { DeskNote } from "@/components/desk/types";
 import { fail, NO_STORE, readBody } from "../../../_lib";
 
 /** Adds a note: { text }. Notes are never edited or removed, except when the buyer deletes their data. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const refused = refuseOtherOrigin(req);
+  if (refused) return refused;
   const staff = await requireStaff("sales");
   if (staff instanceof Response) return staff;
   const { id } = await ctx.params;

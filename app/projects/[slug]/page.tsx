@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import QRCode from "qrcode";
+import { AreaLinks } from "@/app/projects/AreaLinks";
+import { buyerQuestions, openingFacts } from "@/app/projects/facts";
+import { Breadcrumbs, hubTrail } from "@/components/Breadcrumbs";
 import { BuildingTour } from "@/components/BuildingTour";
 import { CompareToggle } from "@/components/Compare";
 import { Connectivity } from "@/components/Connectivity";
@@ -11,15 +14,19 @@ import { Elevation } from "@/components/Elevation";
 import { Footer } from "@/components/Footer";
 import { PriceChart } from "@/components/PriceChart";
 import { ProjectMap } from "@/components/ProjectMap";
+import { SaveButton } from "@/components/SaveButton";
 import { Tracker } from "@/components/Tracker";
 import { allCards, getProject, localityTrend, movedTo, nearby, toCard } from "@/lib/catalog";
 import { hasCosts } from "@/lib/cost";
+import { developerPage, slugify } from "@/lib/developers";
 import { cardPrice } from "@/lib/filters";
 import { bhkList, day, distance, month, price, statusLabel } from "@/lib/format";
 import { km } from "@/lib/geo";
-import { breadcrumbs, jsonLd } from "@/lib/seo";
+import { jsonLd, projectData, projectMeta } from "@/lib/seo";
 import { SITE } from "@/lib/site";
+import { stationPages } from "@/lib/stations";
 import type { Phase } from "@/lib/types";
+import "../project.css";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -46,16 +53,7 @@ function phaseFacts(h: Phase): string {
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await getProject((await params).slug);
   if (!p) return {};
-  const c = await toCard(p);
-  const range = cardPrice(c);
-  return {
-    title: range ? `${p.name}, ${c.nodeName}: price, all-in cost and possession` : `${p.name}, ${c.nodeName}: MahaRERA record and possession`,
-    description: `${p.name} by ${p.developer} in ${c.nodeName}: ${[
-      c.bhks.length > 0 && `${bhkList(c.bhks)}${range ? ` from ${range}` : ""}`,
-      p.status === "ready" ? "ready to move" : p.possession ? `possession ${month(p.possession)}` : "under construction",
-    ].filter(Boolean).join(", ")}. ${range ? "All-in cost with stamp duty and GST, nearby" : "Registration, nearby"} stations and price history.`,
-    alternates: { canonical: `/projects/${p.slug}` },
-  };
+  return projectMeta(p, await toCard(p));
 }
 
 export default async function ProjectPage({ params }: Params) {
@@ -66,7 +64,9 @@ export default async function ProjectPage({ params }: Params) {
     if (now) permanentRedirect(`/projects/${now}`);
     notFound();
   }
-  const [c, near, trend, cards] = await Promise.all([toCard(p), nearby(p), localityTrend(p.node), allCards()]);
+  const [c, near, trend, cards, home, developer, stations] = await Promise.all([
+    toCard(p), nearby(p), localityTrend(p.node), allCards(), hubTrail(), developerPage(slugify(p.developer)), stationPages(),
+  ]);
   const range = cardPrice(c);
   const costs = hasCosts(p);
   const paid = p.registeredPrices.map((r) => ({ date: r.quarter.slice(0, 7), rate: r.rate }));
@@ -77,48 +77,51 @@ export default async function ProjectPage({ params }: Params) {
   const mapPlaces = [...near.stations.slice(0, 2), ...near.schools.slice(0, 2), ...near.hospitals.slice(0, 1)];
   const others = cards.filter((x) => x.node === p.node && x.slug !== p.slug).sort((a, b) => km(p, a) - km(p, b)).slice(0, 12);
   const trail = [
-    { name: "Navi Mumbai", path: "/" },
+    ...home,
     { name: c.nodeName, path: `/navi-mumbai/${p.node}` },
     { name: p.name, path: `/projects/${p.slug}` },
   ];
-  const listing = {
-    "@context": "https://schema.org",
-    "@type": "ApartmentComplex",
-    name: p.name,
-    url: `${SITE.url}/projects/${p.slug}`,
-    address: { "@type": "PostalAddress", addressLocality: c.nodeName, addressRegion: "Maharashtra", addressCountry: "IN" },
-    geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lon },
-    ...(p.units > 0 && { numberOfAccommodationUnits: p.units }),
-    ...(range && { makesOffer: { "@type": "AggregateOffer", priceCurrency: "INR", lowPrice: c.priceMin, highPrice: c.priceMax, offerCount: p.configs.length } }),
+  const questions = buyerQuestions(p, near);
+  const [filed] = registrations;
+  // Few stations and developers have a page of their own. The rest stay plain text.
+  const stationName = (name: string) => {
+    const page = stations.find((x) => x.slug === `${slugify(name)}-station`);
+    return page ? <Link href={`/navi-mumbai/near/${page.slug}`}>{name}</Link> : name;
   };
 
   return (
     <>
       <main className="page">
         <Tracker slug={p.slug} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(breadcrumbs(trail))} />
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(listing)} />
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/">Navi Mumbai</Link> / <Link href={`/navi-mumbai/${p.node}`}>{c.nodeName}</Link> / {p.name}
-        </nav>
+        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(projectData(p, c))} />
+        <Breadcrumbs trail={trail} />
 
         <div className="hero">
           <div>
             {p.sample && <span className="tag">Sample project</span>}{p.tour3d && <> <span className="tag tag-ok">3D tour</span></>}
             <h1>{p.name}</h1>
-            <p className="muted" style={{ margin: 0 }}>By {p.developer}, {c.nodeName}, Navi Mumbai</p>
+            <p className="muted" style={{ margin: 0 }}>By {developer ? <Link href={`/developers/${developer.slug}`}>{p.developer}</Link> : p.developer}, {c.nodeName}, Navi Mumbai</p>
             {range && <div className="board">{range}</div>}
             <p className="small muted" style={{ margin: 0 }}>
               {range
                 ? `Base prices, checked ${day(p.lastChecked)}. Source: ${p.priceSource}.`
                 : `We hold no asking price for this project. The facts here are from its MahaRERA record, read ${day(p.lastChecked)}.`}
             </p>
-            {costs && (
-              <div className="hero-actions">
-                <a className="btn" href="#cost">Work out the all-in cost</a>
-                <CompareToggle slug={p.slug} name={p.name} as="button" />
-              </div>
+            <p className="hero-rera">
+              MahaRERA {registrations.length > 1 ? "registrations" : "registration"}{" "}
+              <a href="#rera">{filed?.reraNo}{registrations.length > 1 && ` and ${registrations.length - 1} more`}</a>
+            </p>
+            {p.tier === "register" && !p.sample && (
+              <p className="small" style={{ margin: "0.3rem 0 0" }}>
+                {filed?.qrUrl?.startsWith("https://") && <><a href={filed.qrUrl} rel="noopener">MahaRERA record</a>{" "}</>}
+                {p.recordUrl?.startsWith("https://") && <a href={p.recordUrl} rel="noopener">Record and risks on RERA Inspector</a>}
+              </p>
             )}
+            <div className="hero-actions">
+              {costs && <a className="btn" href="#cost">Work out the all-in cost</a>}
+              {costs && <CompareToggle slug={p.slug} name={p.name} as="button" />}
+              <SaveButton slug={p.slug} name={p.name} as="button" />
+            </div>
           </div>
           {p.towers > 0 && p.floors > 0 && (
             <div className="hero-art">
@@ -128,6 +131,8 @@ export default async function ProjectPage({ params }: Params) {
           )}
         </div>
 
+        <p>{openingFacts(p, c)}</p>
+
         <dl className="facts">
           <div><dt>Status</dt><dd>{statusLabel(p.status)}</dd></div>
           <div><dt>Possession</dt><dd>{p.status === "ready" ? "Now" : p.possession ? month(p.possession) : "Not known"}</dd></div>
@@ -135,7 +140,7 @@ export default async function ProjectPage({ params }: Params) {
           {p.ratePerSqft !== null && <div><dt>Rate</dt><dd>₹{p.ratePerSqft.toLocaleString("en-IN")} per sq ft</dd></div>}
           {p.towers > 0 && <div><dt>Towers</dt><dd>{p.towers}{p.floors > 0 && ` of ${p.floors} floors`}</dd></div>}
           {p.units > 0 && <div><dt>Homes</dt><dd>{p.units}</dd></div>}
-          {c.station && <div><dt>Nearest station</dt><dd>{c.station.name}, {distance(c.station.km)}</dd></div>}
+          {c.station && <div><dt>Nearest station</dt><dd>{stationName(c.station.name)}, {distance(c.station.km)}</dd></div>}
         </dl>
 
         {p.description && <section className="section"><p>{p.description}</p></section>}
@@ -191,7 +196,7 @@ export default async function ProjectPage({ params }: Params) {
             <ProjectMap project={{ slug: p.slug, name: p.name, lat: p.lat, lon: p.lon, towers: p.towers, floors: p.floors }} places={mapPlaces} />
             <div className="near">
               <h3>Stations</h3>
-              <ul>{near.stations.map((s) => <li key={s.name + s.km}><span>{s.name}{s.mode === "metro" ? " (metro)" : ""}</span><span>{distance(s.km)}</span></li>)}</ul>
+              <ul>{near.stations.map((s) => <li key={s.name + s.km}><span>{stationName(s.name)}{s.mode === "metro" ? " (metro)" : ""}</span><span>{distance(s.km)}</span></li>)}</ul>
               <h3>Schools</h3>
               <ul>{near.schools.map((s) => <li key={s.name + s.km}><span>{s.name}</span><span>{distance(s.km)}</span></li>)}</ul>
               <h3>Hospitals</h3>
@@ -214,29 +219,36 @@ export default async function ProjectPage({ params }: Params) {
           </section>
         )}
 
-        <section className="section">
+        <section className="section" id="rera">
           <h2>MahaRERA registration</h2>
-          {registrations.map((h) => (
-            <div className="rera" key={h.id}>
-              {h.qr && <div dangerouslySetInnerHTML={{ __html: h.qr }} />}
-              <div>
-                {h.name && registrations.length > 1 && <b>{h.name}</b>}
-                <div className="rera-no">{h.reraNo}</div>
-                {p.sample ? (
-                  <p className="small muted" style={{ margin: "0.3rem 0 0" }}>Placeholder number for a sample project. The code opens MahaRERA&rsquo;s home page.</p>
-                ) : (
-                  <>
-                    {h.facts && <p className="small" style={{ margin: "0.3rem 0 0" }}>{h.facts}.</p>}
-                    <p className="small muted" style={{ margin: "0.3rem 0 0" }}>
-                      {h.qrUrl?.startsWith("https://") && <a href={h.qrUrl} rel="noopener">See this registration on MahaRERA</a>}
-                      {h.readOn && ` Read ${day(h.readOn)}. Progress and sales are the builder's own returns.`}
-                    </p>
-                  </>
-                )}
+          <div className="rera-list">
+            {registrations.map((h) => (
+              <div className="rera" key={h.id}>
+                {h.qr && <div dangerouslySetInnerHTML={{ __html: h.qr }} />}
+                <div>
+                  {h.name && registrations.length > 1 && <b>{h.name}</b>}
+                  <div className="rera-no">{h.reraNo}</div>
+                  {p.sample ? (
+                    <p className="small muted" style={{ margin: "0.3rem 0 0" }}>Placeholder number for a sample project. The code opens MahaRERA&rsquo;s home page.</p>
+                  ) : (
+                    <>
+                      {h.facts && <p className="small" style={{ margin: "0.3rem 0 0" }}>{h.facts}.</p>}
+                      <p className="small muted" style={{ margin: "0.3rem 0 0" }}>
+                        {h.qrUrl?.startsWith("https://") && <a href={h.qrUrl} rel="noopener">See this registration on MahaRERA</a>}
+                        {h.readOn && ` Read ${day(h.readOn)}. Progress and sales are the builder's own returns.`}
+                      </p>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
           {p.recordUrl?.startsWith("https://") && <p className="small"><a href={p.recordUrl} rel="noopener">Full record on RERA Inspector</a></p>}
+        </section>
+
+        <section className="section questions">
+          <h2>Questions buyers ask</h2>
+          {questions.map((x) => <div key={x.question}><h3>{x.question}</h3><p>{x.answer}</p></div>)}
         </section>
 
         {/* No contact button on a project the sales team holds no mandate for, until the lawyer has answered whether one may be shown. */}
@@ -254,6 +266,7 @@ export default async function ProjectPage({ params }: Params) {
             </ul>
           </section>
         )}
+        <AreaLinks node={{ slug: p.node, name: p.nodeName }} />
       </main>
       <Footer />
     </>

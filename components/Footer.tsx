@@ -7,6 +7,10 @@ export function Footer() {
       <p className="foot-tagline">{SITE.tagline.map((line) => <span key={line}>{line}</span>)}</p>
       <p>{SITE.agentRera}. Every project page shows the project&rsquo;s own MahaRERA number and QR code.</p>
       <p>
+        <Link href="/navi-mumbai">New projects by area</Link> ·{" "}
+        <Link href="/tools/stamp-duty-calculator-maharashtra">Stamp duty calculator</Link>
+      </p>
+      <p>
         <Link href="/about">About</Link> · <Link href="/method">How we work out costs</Link> · <Link href="/guides">Guides</Link> ·{" "}
         <Link href="/privacy">Privacy and grievances</Link> · <Link href="/terms">Terms</Link>
       </p>

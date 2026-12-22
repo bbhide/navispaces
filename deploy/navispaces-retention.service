@@ -1,0 +1,14 @@
+# Installed by deploy/update.sh. Runs as root because with PGlite it has to stop and start the app.
+[Unit]
+Description=NaviSpaces deletes data it no longer keeps
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/navispaces/current
+Environment=DATA_DIR=/var/lib/navispaces
+EnvironmentFile=/etc/navispaces.env
+ExecStart=/srv/navispaces/current/scripts/retention.sh
+PrivateTmp=true
+TimeoutStartSec=1800

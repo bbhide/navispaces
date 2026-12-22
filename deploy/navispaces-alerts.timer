@@ -1,0 +1,9 @@
+# Installed by deploy/update.sh and enabled once JOB_KEY is in /etc/navispaces.env.
+[Unit]
+Description=Every fifteen minutes, send price and possession alerts
+
+[Timer]
+OnCalendar=*:0/15
+
+[Install]
+WantedBy=timers.target

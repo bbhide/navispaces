@@ -3,60 +3,58 @@
 Map-first property research for Navi Mumbai: projects on a map with 3D towers, an all-in cost calculator,
 side-by-side comparison, connectivity to Mumbai, phone sign-in and a sales desk that scores leads.
 
-This is a working prototype. Everything about the projects is sample data: names, developers, prices and registration numbers are invented and
-labelled as such on screen. Stations, schools, hospitals and malls are real, from OpenStreetMap.
+The site is still closed to search engines and shows a prototype banner until it is built with `SITE_LIVE=1`. The
+sample projects (names, developers, prices and registration numbers) are invented and labelled as such on screen.
+Stations, schools, hospitals and malls are real, from OpenStreetMap.
 
 ## Run it
 
     npm install
     npm run dev          # http://localhost:3000
 
-`npm run build && npm start` runs the production build. `npm run reset` (with the server stopped) empties the
-database, so the sales desk goes back to the five sample leads.
+With no settings the database is PGlite, Postgres running inside the app, kept in `.data/`. It migrates itself and
+loads the sample projects and five sample leads when empty. `npm run reset` (server stopped) empties it.
 
-## Settings
+To use `/desk` and `/admin` locally, add yourself as staff with the server stopped, then start it as that person:
 
-| Variable | What it does |
+    npm run staff -- add you@example.com "Your Name" admin
+    STAFF_DEV_EMAIL=you@example.com npm run dev
+
+`STAFF_DEV_EMAIL` is ignored in production, where staff sign in through Cloudflare Access.
+
+## Commands
+
+| Command | What it does |
 |---|---|
-| `DESK_KEY` | Key the sales desk (`/desk`) asks for. In production the desk stays locked until this is set |
-| `SITE_URL` | Public address, used in the sitemap and page metadata. Read at build time |
-| `DATA_DIR` | Folder for the database. Defaults to `.data/` |
+| `npm test` | Runs the tests (vitest, each file on its own in-memory database) |
+| `npm run typecheck`, `npm run lint` | Type check and lint |
+| `npm run build && npm start` | The production build. `npm start` needs `OTP_KEY` |
+| `npm run db:migrate` | Applies `db/migrations/` to the Postgres at `DATABASE_URL` |
+| `npm run db:sample` | Loads the invented projects into the Postgres at `DATABASE_URL` |
+| `npm run staff -- add\|off\|list` | Manages staff |
+| `npm run retention` | Deletes what we no longer keep. With PGlite, stop the app first |
+| `npm run alerts` | Asks the running app to send price and possession alerts. Needs `JOB_KEY` |
+| `npm run escalate` | Asks the running app to chase unanswered callback requests. Needs `JOB_KEY` |
 
-## What is real and what is simplified
+Every environment variable is listed in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-| Part | In the prototype | In the build |
-|---|---|---|
-| Map, filters, clusters, 3D towers | Working. MapLibre with OpenFreeMap tiles, so no API key is needed. Towers are blocks sized from tower and floor counts | Real footprints where available |
-| All-in cost | Working, standard Navi Mumbai rates in `lib/cost.ts` | Rates confirmed by an accountant, per-project charges from cost sheets |
-| Comparison | Working for two to four projects | Same |
-| Phone sign-in | Working, but the code is shown on screen | SMS through a registered sender and template |
-| Consent | Two optional boxes, recorded with wording and time; editable; data can be deleted | Same |
-| Activity tracking and lead score | Working, including activity from before sign-in | Weights tuned on real bookings |
-| Sales desk | Working, refreshes every 3 seconds, shows the seven-day contact window | Staff login, assignment, export |
-| Area and filter pages | Titles, descriptions and structured data generated from the catalogue; filter pages need 3+ projects | Same, for all nodes |
-| Sitemap | Generated at `/sitemap.xml` | Same, split by page type |
-| Search engines | Blocked (`robots.txt` and noindex) because the data is sample data | Open |
-| Major connectivity | Real road, rail and metro positions from OpenStreetMap; drive distances and off-peak times from OSRM routing (`scripts/make_connectivity.py`) | Peak-hour times from a traffic-aware source; works-in-progress list kept current |
-| Price history | Sample series | Dated price checks and ready-reckoner rates |
-| Database | Postgres running inside the app (PGlite), file in `.data/` | Hosted Postgres; only `lib/db.ts` changes |
-| Project data | `data/projects.json`, built by `scripts/make_data.py` | Admin screens |
-| Explore the building (3D) | Working on listings marked `tour3d`, the ones whose builder pays. Towers, floors and flats are generated from the project's counts in `lib/building.ts`, not from drawings | Layouts from the developer's drawings; the flag set from the builder's plan |
-| Elevations | Drawn from tower and floor counts | Developer images, used with permission |
+## How it is put together
 
-Not built: admin, alerts, saved lists, guides, property-rate pages, other nodes, investor report, CRM export.
-
-## Where things are
-
-- `app/` pages and API routes. `app/api/otp`, `app/api/events`, `app/api/desk` are the lead pipeline.
-- `lib/catalog.ts` reads the catalogue; `lib/cost.ts` the cost maths; `lib/score.ts` the lead score and contact window;
-  `lib/filters.ts` the list of filter pages that exist as URLs; `lib/db.ts` the schema and sample leads.
-- `components/Search.tsx` and `components/MapView.tsx` the map search; `components/Desk.tsx` the sales desk.
-- `data/places.json` is OpenStreetMap data (ODbL). Regenerate with `python3 scripts/make_data.py <overpass.json>`.
+- The catalogue is in the database: `db/migrations/` holds the schema, `lib/catalog.ts` reads it. Public pages show
+  only publishable projects. Registration facts come from a RERA Inspector extract (`integrations/rera-inspector/`,
+  `scripts/import-rera.mjs`); prices, pictures and publishing are done by staff in `/admin`.
+- Buyers sign in with a mobile number and a one-time code, save projects, and can ask for alerts and a call back.
+- Staff sign in through Cloudflare Access and are matched to the staff table, with roles `admin`, `sales` and `data`.
+  `/desk` scores leads and shows the seven-day contact window; what staff do is logged.
+- `lib/cost.ts` holds the cost maths, `lib/score.ts` the lead score and contact window.
+- `data/places.json` is OpenStreetMap data (ODbL).
+- The 3D building explorer is generated from a project's tower, floor and flat counts. The walkthrough built from a
+  real developer's plans is shown only by a build made with `DEMO_WALKTHROUGHS=1`, until there is written permission.
 
 ## Before showing real projects
 
-Replace `data/projects.json` with real projects and their genuine MahaRERA numbers, add the agent registration
-number in `lib/site.ts`, and get written permission for any developer images or brochures.
+Publish real projects with their genuine MahaRERA numbers, add the agent registration number in `lib/site.ts`, and get
+written permission for any developer images, plans or brochures.
 
 ## Deployment
 

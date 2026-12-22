@@ -1,0 +1,13 @@
+.saved-out { margin-top: 1rem; max-width: 44ch; }
+.saved-out .btn { margin-top: 1rem; }
+.saved-alerts { margin: 1rem 0 1.5rem; max-width: 56ch; }
+.saved-alerts .muted { margin: 0.25rem 0 0; }
+.saved-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 1rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.saved-card { display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1rem; }
+.saved-card h2 { font-size: 1.3rem; }
+.saved-card h2 a { color: var(--ink); text-decoration: none; }
+.saved-card h2 a:hover { text-decoration: underline; }
+.saved-card p { margin: 0; }
+.saved-changes { background: #fdf6d8; border-radius: 4px; padding: 0.5rem 0.75rem; align-self: stretch; font-size: 0.9rem; }
+.saved-changes ul { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+.saved-card > span { margin-top: auto; padding-top: 0.5rem; }

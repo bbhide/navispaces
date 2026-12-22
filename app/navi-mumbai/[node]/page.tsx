@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { listingFor, listingMetadata, NodeListing } from "@/components/NodeListing";
+import { listingMetadata } from "@/app/navi-mumbai/[node]/[filter]/meta";
+import { AreaLinks } from "@/app/projects/AreaLinks";
+import { listingFor, NodeListing } from "@/components/NodeListing";
 
 type Params = { params: Promise<{ node: string }> };
 
@@ -20,5 +22,5 @@ export default async function NodePage({ params }: Params) {
   const { node } = await params;
   const listing = await listingFor(node);
   if (!listing) notFound();
-  return <NodeListing listing={listing} />;
+  return <NodeListing listing={listing}><AreaLinks node={listing.node} filter={listing.filter} /></NodeListing>;
 }

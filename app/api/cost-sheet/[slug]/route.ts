@@ -18,7 +18,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string }>
   const floor = Math.min(p.floors, Math.max(1, Number(u.get("floor")) || p.floorRiseFrom));
   const opts = { floor, parking: u.get("parking") !== "0", woman: u.get("woman") === "1" };
   const cost = allInCost(p, cfg, opts);
-  await record(await visitorId(), "cost_sheet", slug, { bhk: cfg.bhk, carpet: cfg.carpet, floor });
+  await record(await visitorId(), "cost_sheet", slug, { bhk: cfg.bhk, carpet: cfg.carpet, floor }, lead.id);
 
   const rows = cost.lines
     .map((l) => `<tr><td>${esc(l.label)}<small>${esc(l.note ?? "")}</small></td><td>${rupees(l.amount)}</td></tr>`)

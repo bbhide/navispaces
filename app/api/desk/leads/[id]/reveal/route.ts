@@ -3,12 +3,15 @@ import { tx } from "@/lib/db";
 import { callbackAnswered } from "@/lib/notify";
 import { contactRefusal } from "@/lib/score";
 import { requireStaff } from "@/lib/staff";
+import { refuseOtherOrigin } from "@/lib/validate";
 import { fail, NO_STORE, readBody } from "../../../_lib";
 
 /**
  * The only way to a full number. It refuses a lead that may not be contacted, and records who asked either way.
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const refused = refuseOtherOrigin(req);
+  if (refused) return refused;
   const staff = await requireStaff("sales");
   if (staff instanceof Response) return staff;
   if (!(await readBody(req))) return fail(400, "Body must be JSON.");

@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { checkStaff } from "@/lib/staff";
+import { AdminNav } from "./_ui/AdminNav";
+import "../desk/desk.css";
+import "./admin.css";
+
+export const metadata: Metadata = { title: { default: "Admin", template: "%s | Admin" }, robots: { index: false, follow: false } };
+
+/** The frame round every admin page. Each page checks the sign-in again for itself: a layout is not run on every visit. */
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const check = await checkStaff("data");
+  if (!check.ok)
+    return (
+      <main className="page">
+        <h1>Admin</h1>
+        <p className="error desk-foot" role="alert">{check.error}</p>
+      </main>
+    );
+  return (
+    <div className="admin">
+      <AdminNav admin={check.staff.role === "admin"} name={check.staff.name} />
+      <main className="admin-main">{children}</main>
+    </div>
+  );
+}

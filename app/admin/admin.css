@@ -1,0 +1,55 @@
+/* The admin panel. It uses the desk's look and the shared buttons, fields and tags from globals.css. */
+.admin { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: calc(100dvh - var(--head-h) - 30px); }
+.admin-nav { background: var(--surface); border-right: 1px solid var(--line); padding: 1rem 0; }
+.admin-nav h2 { font-size: 1.35rem; padding: 0 1rem 0.8rem; border-bottom: 2px solid var(--ink); }
+.admin-nav ul { list-style: none; margin: 0; padding: 0; }
+.admin-nav a { display: block; padding: 0.6rem 1rem; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 0.95rem; }
+.admin-nav a:hover { background: var(--wash); }
+.admin-nav a[aria-current="page"] { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
+.admin-nav p { padding: 0.8rem 1rem 0; margin: 0; overflow-wrap: anywhere; }
+.admin-main { padding: 1.25rem 1.5rem 4rem; max-width: 1180px; min-width: 0; }
+.admin-main > h1, .admin-head h1 { font-size: 2.1rem; }
+.admin-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.admin-main section { border-top: 2px solid var(--ink); padding: 1rem 0 1.5rem; margin-top: 1rem; scroll-margin-top: var(--head-h); }
+.admin-main section > h2 { font-size: 1.5rem; margin-bottom: 0.6rem; }
+
+.admin-filters { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 0.6rem; align-items: end; margin: 0.9rem 0; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0.9rem; align-items: start; margin-bottom: 0.9rem; }
+.admin-wide { grid-column: 1 / -1; }
+.admin .field input:not([type="checkbox"]), .admin .field textarea, .admin td input, .admin td select {
+  font: inherit; font-size: 0.95rem; color: var(--ink); background: var(--surface); border: 1.5px solid #9fb0a9; border-radius: 6px;
+  min-height: 40px; padding: 0.3rem 0.5rem; width: 100%;
+}
+.admin .field textarea { padding: 0.5rem; resize: vertical; }
+.admin-tick { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0 0 0.9rem; max-width: 68ch; }
+.admin-tick input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; }
+.admin-actions { display: flex; gap: 0.6rem; flex-wrap: wrap; align-items: center; }
+.admin-said { color: var(--teal-deep); font-weight: 600; font-size: 0.9rem; margin: 0; }
+.admin-problem ul { margin: 0.3rem 0 0; padding-left: 1.2rem; font-weight: 400; }
+.admin-facts { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.5rem 0 0; }
+.admin-jump { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.8rem 0 0; font-size: 0.95rem; }
+
+.admin-scroll { overflow-x: auto; margin-bottom: 0.9rem; }
+.admin-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); font-size: 0.93rem; }
+.admin-table th, .admin-table td { text-align: left; vertical-align: top; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--line); }
+.admin-table thead th { font-size: 0.8rem; font-weight: 500; color: var(--slate); background: var(--wash); border-bottom: 2px solid var(--ink); white-space: nowrap; }
+.admin-table ul { margin: 0; padding-left: 1.1rem; }
+.admin-table td { overflow-wrap: anywhere; }
+.admin-table tr.is-bad td { background: #fdf0ee; }
+.admin-pages { display: flex; justify-content: space-between; align-items: center; }
+.admin-map { height: 400px; border: 2px solid var(--ink); border-radius: 6px; overflow: hidden; margin-bottom: 0.9rem; }
+.admin-media { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.admin-media > li { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 0.8rem; }
+.admin-media img { display: block; width: 100%; height: 170px; object-fit: contain; background: var(--wash); margin-bottom: 0.6rem; }
+.admin-media summary { cursor: pointer; font-weight: 600; margin: 0.5rem 0; }
+
+@media (max-width: 860px) {
+  .admin { grid-template-columns: minmax(0, 1fr); }
+  .admin-nav { border-right: 0; border-bottom: 1px solid var(--line); padding: 0; }
+  .admin-nav h2, .admin-nav p { display: none; }
+  .admin-nav ul { display: flex; overflow-x: auto; }
+  .admin-nav a { white-space: nowrap; border-bottom: 0; }
+  .admin-nav a[aria-current="page"] { box-shadow: inset 0 -4px 0 var(--ink); }
+  .admin-main { padding: 1rem 1rem 3rem; }
+  .admin-filters { grid-template-columns: 1fr 1fr; }
+}

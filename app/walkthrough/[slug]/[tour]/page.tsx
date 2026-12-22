@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FurnishedTour, type PlanRoom } from "@/components/FurnishedTour";
 import { walkthroughs } from "@/data/walkthroughs";
+import { SITE } from "@/lib/site";
 
 type Params = { params: Promise<{ slug: string; tour: string }> };
 
@@ -12,12 +13,13 @@ type Params = { params: Promise<{ slug: string; tour: string }> };
 export const dynamicParams = false;
 
 export function generateStaticParams() {
+  if (!SITE.showDemoWalkthroughs) return [];
   return walkthroughs.flatMap((w) => w.floor.flats.filter((f) => f.tour).map((f) => ({ slug: w.slug, tour: f.tour!.slug })));
 }
 
 const find = async ({ params }: Params) => {
   const { slug, tour } = await params;
-  const w = walkthroughs.find((x) => x.slug === slug);
+  const w = SITE.showDemoWalkthroughs ? walkthroughs.find((x) => x.slug === slug) : undefined;
   const flat = w?.floor.flats.find((f) => f.tour?.slug === tour);
   return w && flat?.tour ? { w, flat, tour: flat.tour } : null;
 };

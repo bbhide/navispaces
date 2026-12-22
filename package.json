@@ -19,7 +19,9 @@
     "retention": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/retention.mjs",
     "staff": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/staff.mjs",
     "escalate": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/escalate.mjs",
-    "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs"
+    "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs",
+    "alerts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/send-alerts.mjs",
+    "import:rera": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/import-rera.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",

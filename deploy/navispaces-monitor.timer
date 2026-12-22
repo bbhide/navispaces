@@ -1,0 +1,9 @@
+# Installed and enabled by deploy/update.sh.
+[Unit]
+Description=Every five minutes, check the server
+
+[Timer]
+OnCalendar=*:2/5
+
+[Install]
+WantedBy=timers.target

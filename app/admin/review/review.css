@@ -1,0 +1,16 @@
+/* The position queue: projects on the left, the chosen one's pin on the right. */
+.review { display: grid; grid-template-columns: minmax(220px, 320px) minmax(0, 1fr); gap: 1.2rem; margin: 1rem 0; align-items: start; }
+.review-list { list-style: none; margin: 0; padding: 0; max-height: 75dvh; overflow-y: auto; background: var(--surface); border: 1px solid var(--line); }
+.review-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 0.55rem 0.8rem; cursor: pointer; overflow-wrap: anywhere; }
+.review-list button:hover { background: var(--wash); }
+.review-list button[aria-current="true"] { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
+.review-list span { display: block; }
+.review-one h2 { font-size: 1.5rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+.review-one p { margin: 0 0 0.6rem; }
+.review .admin-map { height: 440px; margin-top: 0.8rem; }
+.admin-jump a[aria-current="page"] { color: var(--ink); font-weight: 700; text-decoration: none; }
+.review-none { margin-top: 1.5rem; }
+@media (max-width: 860px) {
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .review-list { max-height: 35dvh; }
+}

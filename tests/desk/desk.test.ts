@@ -17,7 +17,9 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllEnvs());
 
 const ids = (r: { json: { leads: { id: string }[] } }) => r.json.leads.map((l) => l.id);
-const on = (id: string, body: unknown = {}) => ({ params: { id }, body });
+/** Writes are only taken from our own pages. */
+const headers = { origin: "http://localhost:3000" };
+const on = (id: string, body: unknown = {}) => ({ params: { id }, body, headers });
 
 test("lists sample leads best score first, with numbers masked", async () => {
   await seed();
@@ -108,7 +110,7 @@ test("a bad change is refused whole", async () => {
   expect(await q("select status, owner_id from leads")).toEqual([{ status: "new", owner_id: null }]);
   expect(await audits("lead_status")).toEqual([]);
   // A form on another website cannot send JSON without asking first.
-  const form = await call(patch, { method: "PATCH", params: { id: "a" }, body: '{"status":"lost"}', headers: { "content-type": "text/plain" } });
+  const form = await call(patch, { method: "PATCH", params: { id: "a" }, body: '{"status":"lost"}', headers: { ...headers, "content-type": "text/plain" } });
   expect(form.status).toBe(400);
 });
 
@@ -145,11 +147,11 @@ test("only an admin can export, and the export is audited with numbers masked", 
   await addLead("a", "9000000001", { events: [["project_view", "hillcrest-kharghar"]] });
   await addLead("b", "9000000002");
   await q("update leads set status = 'lost' where id = 'b'");
-  expect((await call(exportCsv, { body: {} })).status).toBe(403);
+  expect((await call(exportCsv, { body: {}, headers })).status).toBe(403);
   expect(await audits("lead_export")).toEqual([]);
 
   await signIn("admin");
-  const res = await call(exportCsv, { body: { status: "new" } });
+  const res = await call(exportCsv, { body: { status: "new" }, headers });
   expect(res.headers.get("content-type")).toContain("text/csv");
   expect(res.text.trim().split("\r\n")).toHaveLength(2);
   expect(res.text).toContain("90xxxxxx01");
@@ -164,4 +166,16 @@ test("deleting a lead takes its notes and callbacks with it", async () => {
   await q("delete from leads where id = 'a'");
   expect(await q("select id from lead_notes union all select id from callback_requests")).toEqual([]);
   expect((await call(detail, { params: { id: "a" } })).status).toBe(404);
+});
+
+test.each([
+  ["another site", { origin: "https://elsewhere.example" }],
+  ["no origin", {}],
+])("a write from %s is refused", async (_name, from) => {
+  await addLead("a", "9000000001");
+  await signIn("admin");
+  const send = { params: { id: "a" }, body: { status: "lost", text: "x" }, headers: from as Record<string, string> };
+  expect((await call(patch, { method: "PATCH", ...send })).status).toBe(403);
+  for (const write of [reveal, addNote, exportCsv]) expect((await call(write, send)).status).toBe(403);
+  expect(await q("select status from leads")).toEqual([{ status: "new" }]);
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { gaEvent } from "@/lib/track";
 
@@ -177,7 +178,9 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
               </label>
               <p className="muted small" style={{ margin: "0.4rem 0 0" }}>
                 Both are optional. Nobody will contact you unless you agree, here or when you signed in before. You can change this or delete your data from the
-                account menu.
+                account menu.{" "}
+                {/* A new tab, so the sheet and what was typed in it stay. */}
+                <Link href="/privacy" target="_blank">Privacy notice</Link>
               </p>
             </div>
             {SITE_KEY && <Turnstile key={round} siteKey={SITE_KEY} onToken={setHuman} />}

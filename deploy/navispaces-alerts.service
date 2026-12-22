@@ -1,0 +1,15 @@
+# Installed by deploy/update.sh. Asks the running app to queue and send price and possession alerts.
+[Unit]
+Description=NaviSpaces price and possession alerts
+After=navispaces.service
+
+[Service]
+Type=oneshot
+User=navispaces
+Group=navispaces
+EnvironmentFile=/etc/navispaces.env
+ExecStart=/usr/bin/node /srv/navispaces/current/scripts/send-alerts.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

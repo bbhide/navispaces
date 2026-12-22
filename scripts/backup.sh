@@ -9,6 +9,7 @@
 #   BACKUP_AGE_RECIPIENT     an age public key (age1...), or
 #   BACKUP_GPG_KEY_FILE      path to an exported gpg public key
 # DATABASE_URL (from /etc/navispaces.env) picks Postgres; otherwise the PGlite folder DATA_DIR is copied.
+# Pictures kept on this server (MEDIA_DIR, or media/ in DATA_DIR) are copied too when that folder exists.
 set -euo pipefail
 umask 077
 
@@ -84,10 +85,22 @@ else
   fi
 fi
 
-size=$(wc -c <"$work/$name" | tr -d ' ')
-s3 s3 cp --only-show-errors "$work/$name" "s3://$BACKUP_S3_BUCKET/$PREFIX/$name"
-stored=$(s3 s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$PREFIX/$name" --query ContentLength --output text)
-[ "$stored" = "$size" ] || die "the stored copy is $stored bytes, expected $size."
+# Copies a file from the work folder off the server and checks that all of it arrived.
+store() {
+  size=$(wc -c <"$work/$1" | tr -d ' ')
+  s3 s3 cp --only-show-errors "$work/$1" "s3://$BACKUP_S3_BUCKET/$PREFIX/$1"
+  stored=$(s3 s3api head-object --bucket "$BACKUP_S3_BUCKET" --key "$PREFIX/$1" --query ContentLength --output text)
+  [ "$stored" = "$size" ] || die "the stored copy is $stored bytes, expected $size."
+  echo "Backup stored: $PREFIX/$1 ($size bytes)"
+}
+store "$name"
+
+# The PGlite copy above already holds a media folder inside DATA_DIR. Anything else needs its own copy.
+media="${MEDIA_DIR:-$DATA_DIR/media}"
+if [ -d "$media" ] && { [ -n "${DATABASE_URL:-}" ] || [[ "$media/" != "$DATA_DIR"/* ]]; }; then
+  tar -C "$(dirname "$media")" -czf - "$(basename "$media")" | encrypt >"$work/$stamp.media.tar.gz.$EXT"
+  store "$stamp.media.tar.gz.$EXT"
+fi
 
 # Read by /api/health. Written only after the off-server copy is confirmed.
 mkdir -p "$(dirname "$STATUS")"
@@ -103,5 +116,3 @@ s3 s3 ls "s3://$BACKUP_S3_BUCKET/$PREFIX/" | awk '{print $4}' | while read -r ol
     s3 s3 rm --only-show-errors "s3://$BACKUP_S3_BUCKET/$PREFIX/$old"
   fi
 done
-
-echo "Backup stored: $PREFIX/$name ($size bytes)"

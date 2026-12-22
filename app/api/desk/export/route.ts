@@ -2,6 +2,7 @@ import { audit } from "@/lib/audit";
 import { q } from "@/lib/db";
 import { scorePending } from "@/lib/score";
 import { requireStaff } from "@/lib/staff";
+import { refuseOtherOrigin } from "@/lib/validate";
 import { statusName } from "@/components/desk/types";
 import { fail, LEAD_COLUMNS, leadWhere, readBody, toDeskLeads, type LeadRow } from "../_lib";
 
@@ -19,6 +20,8 @@ const ist = (iso: string | null) =>
 
 /** The leads matching the filters { status?, owner?, search? } as CSV. Admins only. Numbers stay masked. */
 export async function POST(req: Request) {
+  const refused = refuseOtherOrigin(req);
+  if (refused) return refused;
   const staff = await requireStaff("admin");
   if (staff instanceof Response) return staff;
   const body = await readBody(req);

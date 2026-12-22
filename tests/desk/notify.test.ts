@@ -67,7 +67,7 @@ test("escalates once, after 30 working minutes", async () => {
 test("opening the number answers the request, so it is not escalated", async () => {
   await notifyCallback("a", send);
   await requestedAt("2026-12-01T12:00");
-  expect((await call(reveal, { params: { id: "a" }, body: {} })).status).toBe(200);
+  expect((await call(reveal, { params: { id: "a" }, body: {}, headers: { origin: "http://localhost:3000" } })).status).toBe(200);
   expect(await escalateCallbacks(ist("2026-12-01T13:00"), send)).toBe(0);
 });
 

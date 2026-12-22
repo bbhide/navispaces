@@ -6,12 +6,13 @@ import { allCards } from "@/lib/catalog";
 import { listNames } from "@/lib/compare";
 import { NO_FILTER, pageHref, pageNumber, pageOf, priceRange } from "@/lib/filters";
 import { allNodes } from "@/lib/nodes";
+import { noindex } from "@/lib/seo";
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const page = pageNumber((await searchParams).page);
-  return page > 1 ? { title: `New projects in Navi Mumbai, page ${page}`, alternates: { canonical: pageHref("/", page) } } : { alternates: { canonical: "/" } };
+  return page > 1 ? { title: `New projects in Navi Mumbai, page ${page}`, alternates: { canonical: pageHref("/", page) }, ...noindex() } : { alternates: { canonical: "/" } };
 }
 
 /**

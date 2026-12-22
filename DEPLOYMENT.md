@@ -23,7 +23,7 @@ recovery procedure below were written and checked on a laptop only. Try each on 
 | Code | `/srv/navispaces`, a clone of this repo | The scripts run from here |
 | Releases | `/srv/navispaces/releases/<commit>`, `current` links to the live one | The last five are kept |
 | App | systemd service `navispaces` | `deploy/navispaces.service`. Starts on boot, restarts on failure |
-| Scheduled jobs | `navispaces-backup.timer`, `navispaces-escalate.timer` | Nightly backup; callback escalation every five minutes |
+| Scheduled jobs | `navispaces-*.timer`: `backup`, `retention`, `escalate`, `alerts`, `monitor` | See "Scheduled jobs" |
 | Settings | `/etc/navispaces.env` and two more, below | Readable by root only, never committed |
 | Database | `/var/lib/navispaces` (PGlite), or Postgres when `DATABASE_URL` is set | |
 
@@ -61,7 +61,7 @@ What `update.sh` does, in order:
 The restart takes a few seconds, during which nginx answers 502.
 
 After changing `/etc/navispaces.env`, run `sudo systemctl restart navispaces`. After changing a `NEXT_PUBLIC_*`
-value, `SITE_URL` or `DATABASE_URL`, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
+value, `SITE_URL`, `SITE_LIVE`, `DEMO_WALKTHROUGHS` or `DATABASE_URL`, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
 time.
 
 **Migrations are forward only and are not undone by a rollback.** A migration must leave the previous release
@@ -126,36 +126,81 @@ query. It answers 503 when the query fails. A late backup is reported (`"stale":
 
 ## Environment variables
 
+"Run" means the app or script reads it when it runs: restart after a change. "Build" means it is compiled in: set it
+where `update.sh` reads it and run `REBUILD=1 update.sh`.
+
 `/etc/navispaces.env`, read by the app and its jobs. Mode 600, owner root.
 
-| Name | What it is |
-|---|---|
-| `DATABASE_URL` | Postgres address. Unset means PGlite in `DATA_DIR` |
-| `DATA_DIR` | Set in the service file to `/var/lib/navispaces` |
-| `OTP_KEY` | Key for hashing sign-in codes. Required in production |
-| `SMS_SENDER` | `msg91` for real SMS, `screen` to show the code on the page (default) |
-| `ALLOW_SCREEN_OTP` | `1` allows `screen` in production. Demo only; anyone can sign in as any number |
-| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | `MSG91_*`: the SMS provider's key and DLT template |
-| `SMS_DAILY_CAP` | Ceiling on messages a day. Default 500 |
-| `TURNSTILE_SECRET` | Cloudflare Turnstile. Set together with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither |
-| `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) |
-| `CF_ACCESS_AUD` | Audience tag of the Access application |
-| `NOTIFY_SENDER`, `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | Callback alerts to sales. Nothing is sent until the last three are set |
-| `JOB_KEY` | Lets the escalation timer call the app. The timer stays off without it |
-| `R2_*` | Object storage for media. Names to be added with the admin upload work |
+| Name | What it is for | When | Unset |
+|---|---|---|---|
+| `DATABASE_URL` | Postgres address | Build and run | PGlite in `DATA_DIR` |
+| `DATA_DIR` | PGlite folder (and `media/` under it). The service file sets `/var/lib/navispaces` | Run | `.data/` |
+| `MEDIA_DIR` | Folder for uploaded pictures when R2 is not set up. The app serves them at `/media/...` once permission is on file and the project is published | Run | `media/` in `DATA_DIR`, else `.data/media` |
+| `OTP_KEY` | Key for hashing sign-in codes | Run | Production refuses to start |
+| `SMS_SENDER` | `msg91` for real SMS, `screen` to show the code on the page | Run | `screen` |
+| `ALLOW_SCREEN_OTP` | `1` allows `screen` in production. Demo only; anyone can sign in as any number | Run | Nobody can sign in on `screen` in production |
+| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | The SMS provider's key and DLT template | Run | `msg91` fails: no codes are sent |
+| `SMS_DAILY_CAP` | Ceiling on sign-in codes in 24 hours | Run | 500 |
+| `TURNSTILE_SECRET` | Cloudflare Turnstile check before a code is sent. Set with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither | Run | No check |
+| `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) | Run | Staff pages are closed to everyone |
+| `CF_ACCESS_AUD` | Audience tag of the Access application | Run | Staff pages are closed to everyone |
+| `STAFF_DEV_EMAIL` | Local development only: signs this staff member in | Run | No effect. Ignored in production |
+| `NOTIFY_SENDER` | How sales are told of callbacks: `email`, or `log` (development) | Run | `email` in production, `log` otherwise |
+| `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | The email provider for those messages | Run | Nothing is sent; retried by the escalation job |
+| `WHATSAPP_SENDER` | `template` for real messages, `log` (development) | Run | `template` in production, `log` otherwise |
+| `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ALERT_TEMPLATE` | The WhatsApp provider and approved template for alerts | Run | Alerts stay queued and are dropped after 7 days |
+| `WHATSAPP_TEMPLATE_LANG` | Language code of that template | Run | `en` |
+| `ALERTS_DAILY_CEILING` | Most alerts sent a day, to everyone | Run | 500. A value that is not a number stops sending |
+| `JOB_KEY` | Lets the escalation and alert timers call the app | Run | Those routes answer 503 and the timers stay off |
+| `APP_URL` | Where the two job scripts call the app | Run | `http://127.0.0.1:3000` |
+| `CF_ZONE_ID`, `CF_PURGE_TOKEN` | The zone, and a token that may purge its cache. Changed pages are cleared from Cloudflare after a save. Both or neither | Run | Old pages are served until they expire |
+| `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
+| `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token that signs uploads and deletes | Run | See below |
+| `R2_BUCKET` | Bucket the pictures are written to | Run | See below |
+| `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time. `update.sh` does not yet pass it to the build | Run and build | Unless all five `R2_*` are set, pictures are kept on the server |
+| `INDEXNOW_KEY` | Tells Bing and others which pages changed. 8 to 128 letters, digits or `-` | Run | Off. Also off before launch |
+| `RERA_EXTRACT_DIR` | Folder `scripts/import-rera.mjs` reads when none is given | Run (script) | The folder must be given |
+| `ALERT_WEBHOOK` | Where `monitor.sh` posts faults, as `{"text": "..."}`. A secret | Run | Faults are only logged |
+| `RELEASE_COMMIT` | Overrides the commit `/api/health` reports | Run | Read from the release's `RELEASE` file |
+| `BACKUP_STATUS_FILE` | Where the last backup time is written and read | Run | `/var/lib/navispaces-status/last-backup` |
+| `HEALTH_URL` | What `monitor.sh` checks | Run | `http://127.0.0.1:3000/api/health` |
+
+`NODE_ENV`, `NEXT_PHASE` and `VITEST` are set by the service file, Next.js and the test runner; do not set them.
+systemd sets `STATE_DIRECTORY` for the monitor.
 
 `/etc/navispaces-deploy.env`, read by `update.sh` and `rollback.sh`. All optional. Mode 600, root.
 
-| Name | What it is |
-|---|---|
-| `SITE_URL` | Default `https://navispaces.com`. Analytics load only for that value |
-| `DOMAIN` | Host name put into the nginx config. Default `navispaces.com` |
-| `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) |
-| `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions |
-| `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | For clearing the cache after a release. A token with Cache Purge only. Needs the `cf` CLI on the server |
-| `NEXT_PUBLIC_*` | Public values compiled into pages, such as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` |
+| Name | What it is for | When | Unset |
+|---|---|---|---|
+| `SITE_URL` | Public address: links, sitemap, the same-site check on writes. Analytics load only for `https://navispaces.com` | Build | `https://navispaces.com` (`http://localhost:3000` outside `update.sh`) |
+| `SITE_LIVE` | `1` opens the site to search engines and removes the prototype banner | Build | Closed |
+| `DEMO_WALKTHROUGHS` | `1` shows the walkthrough made from a developer's plans. Staging only until permission is in writing | Build | Those pages and `/tours/` answer 404 |
+| `NEXT_PUBLIC_*` | Public values compiled into pages. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` shows the Turnstile widget. May also be in `navispaces.env` | Build | No widget |
+| `DOMAIN` | Host name put into the nginx config | Deploy | `navispaces.com` |
+| `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) | Deploy | Port 80 serves the site |
+| `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions | Deploy | Uses `gh` if signed in, else warns and skips |
+| `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | Clears the cache after a release. A token with Cache Purge only. Needs the `cf` CLI | Deploy | Warns; purge by hand |
 
-`/etc/navispaces-backup.env` is described under "Backups".
+Set for one command only: `SKIP_CI_CHECK=1`, `REBUILD=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
+`CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` (`check-release.sh`); `NAVISPACES_ROOT`, `HEALTH_TRIES` (trying the
+scripts against a throwaway folder).
+
+`/etc/navispaces-backup.env` is described under "Backups". `backup.sh` also reads `BACKUP_S3_PREFIX` (default
+`navispaces`), `BACKUP_KEEP_DAYS` (35) and `AWS_REQUEST_CHECKSUM_CALCULATION` (`when_required`).
+
+## Scheduled jobs
+
+`update.sh` installs them.
+
+| Timer | Runs | What | On when |
+|---|---|---|---|
+| `navispaces-backup` | 02:00 India | Encrypted backup off the server | `/etc/navispaces-backup.env` exists |
+| `navispaces-retention` | 02:30 India | `scripts/retention.sh`: deletes what the privacy notice says we do not keep. With PGlite it stops the app for a few seconds | Always |
+| `navispaces-escalate` | Every 5 minutes | Chases unanswered callback requests | `JOB_KEY` is set |
+| `navispaces-alerts` | Every 15 minutes | Price and possession alerts. Nothing is sent from 21:00 to 09:00 India | `JOB_KEY` is set |
+| `navispaces-monitor` | Every 5 minutes | `scripts/monitor.sh`, below | Always |
+
+`sudo journalctl -u navispaces-NAME -n 50` shows a job's output.
 
 ## Cloudflare settings
 
@@ -256,6 +301,12 @@ event in the Analytics property.
 S3-compatible object storage, checks the stored size, records the time for `/api/health`, and deletes copies older
 than 35 days. With `DATABASE_URL` it uses `pg_dump`. With PGlite it stops the app for the few seconds the copy takes,
 because the files belong to the one running process.
+
+Without R2, uploaded pictures live in the media folder (`MEDIA_DIR`, or `media/` in the data folder) and must be in
+the backup. The script includes it when it exists: inside the PGlite copy, or else as a separate `STAMP.media.tar.gz`
+file. To restore that file, decrypt it and unpack it beside where the media folder belongs
+(`sudo tar -xzf media.tar.gz -C /var/lib/navispaces`), then give it to the `navispaces` user. Pictures in R2 are not
+copied by this script.
 
 A nightly copy can lose up to a day of leads. The five-minute target needs managed Postgres with point-in-time
 restore; this backup is then the second copy.
@@ -417,16 +468,21 @@ Postgres with point-in-time restore is in place.
 
 ### Alerts
 
-An outside monitor checks `https://navispaces.com/api/health` every minute and alerts on anything but 200, and on the
-text `"stale":true`. It has to be set up in that service. The error rate, SMS and disk alerts below still need a tool
-to raise them.
+`scripts/monitor.sh` runs on the server every five minutes. It checks `/api/health`, disk above 80%, a last backup
+missing or older than 26 hours, and, with Postgres (`psql` installed), sign-in codes above four fifths of
+`SMS_DAILY_CAP` in 24 hours. A fault is logged, and posted to `ALERT_WEBHOOK` at most once an hour for each fault.
+Try it after setting the webhook: `sudo systemctl start navispaces-monitor && sudo journalctl -u navispaces-monitor -n 20`.
+
+It cannot report a server that is down, so an outside monitor must also check `https://navispaces.com/api/health`
+every minute and alert on anything but 200. That has to be set up in that service. The error rate and SMS failure
+alerts below still need a tool to raise them.
 
 | Alert | What to do |
 |---|---|
 | Health check failing | Open the site. `sudo systemctl status navispaces nginx`, then `sudo journalctl -u navispaces -n 100`. 503 means the database: check the provider, disk space and `DATABASE_URL`. If it began with a release, `rollback.sh` |
 | Error rate high | Read the logs for the first error. If it began with a release, `rollback.sh` |
 | SMS failures | Check the MSG91 balance, template status and service page. The log shows the HTTP status |
-| SMS spend above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, turn on Turnstile, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
+| SMS spend near or above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, turn on Turnstile, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
 | Disk above 80% | `df -h`, then `sudo du -sh /srv/navispaces/releases/* /var/lib/navispaces /var/log`. Remove releases that are not live; `sudo journalctl --vacuum-time=14d` |
 | Last backup older than 26 hours | `systemctl list-timers navispaces-backup.timer`, `sudo journalctl -u navispaces-backup -n 50`, fix, then `sudo systemctl start navispaces-backup`. Confirm the app is running |
 
@@ -439,6 +495,9 @@ After editing a settings file, `sudo systemctl restart navispaces`. Rotate at on
 | `DATABASE_URL` | New password or second database user at the provider, update the file, restart, remove the old one |
 | `OTP_KEY` | Replace and restart. Codes already sent stop working; buyers ask again. Anything else hashed with it is reset too |
 | `JOB_KEY` | Replace and restart |
+| `WHATSAPP_API_TOKEN` | New token at the provider, replace, restart, revoke the old |
+| `ALERT_WEBHOOK` | New webhook in the chat tool, replace; no restart needed |
+| `CF_PURGE_TOKEN`, `INDEXNOW_KEY` | Create new, replace, restart, revoke the old |
 | `MSG91_AUTH_KEY` | New key in MSG91, replace, restart, delete the old key |
 | `TURNSTILE_SECRET` | Rotate in Cloudflare Turnstile, replace, restart |
 | `EMAIL_API_KEY` | New key at the email provider, replace, restart, delete the old |

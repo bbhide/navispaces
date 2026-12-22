@@ -20,6 +20,7 @@ export function describe(e: DeskEvent): string {
     case "cost_sheet": return `Downloaded the cost sheet for ${e.project ?? "a project"}${m.bhk ? ` (${m.bhk} BHK, floor ${m.floor})` : ""}`;
     case "callback": return `Asked for a ${m.channel === "whatsapp" ? "WhatsApp chat" : "call back"}${e.project ? ` about ${e.project}` : ""}`;
     case "compare": return "Compared projects";
+    case "save": return `Saved ${e.project ?? "a project"}`;
     case "login": return "Verified their mobile number";
     case "search": {
       const bits = [m.bhk ? `${m.bhk} BHK` : "", m.budget ? `up to ₹${Number(m.budget) / 100000} L` : "", m.status && m.status !== "any" ? String(m.status).replace(/-/g, " ") : "", m.node && m.node !== "all" ? `in ${String(m.node)[0].toUpperCase()}${String(m.node).slice(1)}` : ""].filter(Boolean);

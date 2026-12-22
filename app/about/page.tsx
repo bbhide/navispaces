@@ -34,7 +34,7 @@ export default function AboutPage() {
         <li>A developer can pay for the 3D building explorer on its listing.</li>
         <li>Other commission or fees from developers: [to be confirmed].</li>
         <li>We do not pass your number to developers or other agents.</li>
-        <li>Walkthroughs made from a developer&rsquo;s published plans are marked as unofficial models.</li>
+        {SITE.showDemoWalkthroughs && <li>Walkthroughs made from a developer&rsquo;s published plans are marked as unofficial models.</li>}
       </ul>
 
       <h2>More</h2>

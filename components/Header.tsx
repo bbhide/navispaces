@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "./Auth";
+import { useSavedSlugs } from "./SaveButton";
 
 /** The areas in the menu. The layout may pass others; there is no room for every node here. */
 const AREAS = [{ slug: "panvel", name: "Panvel" }, { slug: "kharghar", name: "Kharghar" }, { slug: "ulwe", name: "Ulwe" }];
@@ -18,10 +19,17 @@ export function Header({ name, areas = AREAS }: { name: string; areas?: { slug: 
         <Link href="/">Map</Link>
         {areas.map((a) => <Link key={a.slug} href={`/navi-mumbai/${a.slug}`}>{a.name}</Link>)}
         <Link href="/compare">Compare</Link>
+        <SavedLink />
       </nav>
       <Account />
     </header>
   );
+}
+
+/** The count shows only when signed in. */
+function SavedLink() {
+  const saved = useSavedSlugs();
+  return <Link href="/saved">Saved{saved?.length ? ` (${saved.length})` : ""}</Link>;
 }
 
 function Account() {

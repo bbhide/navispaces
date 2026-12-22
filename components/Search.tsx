@@ -10,6 +10,7 @@ import { CompareToggle } from "./Compare";
 import { Elevation } from "./Elevation";
 import { MapView } from "./MapView";
 import { Pager } from "./Pager";
+import { SaveButton } from "./SaveButton";
 
 const BUDGETS = [[0, "Any budget"], [5000000, "Up to ₹50 L"], [7500000, "Up to ₹75 L"], [10000000, "Up to ₹1 Cr"], [15000000, "Up to ₹1.5 Cr"]] as const;
 
@@ -197,6 +198,7 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
                 <div className="card-actions">
                   <Link href={`/projects/${c.slug}`} onClick={(e) => e.stopPropagation()}>{c.tier === "full" ? "See cost and details" : "See details"}</Link>
                   {c.tier === "full" && <CompareToggle slug={c.slug} name={c.name} />}
+                  <SaveButton slug={c.slug} name={c.name} />
                 </div>
               </div>
             </article>

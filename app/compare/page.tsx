@@ -9,14 +9,20 @@ import { allProjects, getProject, movedTo, nearby } from "@/lib/catalog";
 import { MAX_COMPARE } from "@/lib/compare";
 import { allInCost, hasCosts } from "@/lib/cost";
 import { bhkList, distance, month, price, rupees, statusLabel } from "@/lib/format";
+import { noindex } from "@/lib/seo";
 import type { Project } from "@/lib/types";
 
-export const metadata: Metadata = {
-  title: "Compare projects side by side",
-  description: "Put up to four Navi Mumbai projects next to each other: all-in cost, rate per sq ft, possession, station distance and amenities.",
-};
-
 type Search = Promise<{ p?: string; a?: string; b?: string }>;
+
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const { p, a, b } = await searchParams;
+  return {
+    title: "Compare projects side by side",
+    description: "Put up to four Navi Mumbai projects next to each other: all-in cost, rate per sq ft, possession, station distance and amenities.",
+    // A chosen set is worth reading but not worth finding.
+    ...((p || a || b) && noindex()),
+  };
+}
 
 export default function ComparePage({ searchParams }: { searchParams: Search }) {
   return (

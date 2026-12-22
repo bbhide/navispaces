@@ -6,8 +6,8 @@
 #          /srv/navispaces/releases/X   one built copy of commit X
 #          /srv/navispaces/current      link to the release the service runs
 #
-# Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, DOMAIN, HTTPS_ONLY, GITHUB_REPO,
-# GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*.
+# Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, SITE_LIVE, DEMO_WALKTHROUGHS, DOMAIN,
+# HTTPS_ONLY, GITHUB_REPO, GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*.
 # For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again).
 set -euo pipefail
 
@@ -60,7 +60,7 @@ check_ci() {
 
 # Builds in its own folder. The running app is not touched, and a failure leaves nothing behind.
 build() {
-  local rel=$1 sha=$2 site_url database_url line
+  local rel=$1 sha=$2 site_url database_url line name value
   site_url=$(envget "$DEPLOY_ENV" SITE_URL)
   database_url=$(envget "$APP_ENV" DATABASE_URL)
   sudo rm -rf "$rel"
@@ -76,6 +76,14 @@ build() {
       export "${line?}"
     done < <(for f in "$APP_ENV" "$DEPLOY_ENV"; do if sudo test -f "$f"; then sudo grep '^NEXT_PUBLIC_' "$f" || true; fi; done)
     export SITE_URL="${site_url:-https://navispaces.com}"
+    # The launch and demo switches are compiled in too. Unset leaves them off.
+    for name in SITE_LIVE DEMO_WALKTHROUGHS; do
+      value=$(envget "$DEPLOY_ENV" "$name")
+      if [ -n "$value" ]; then export "$name=$value"; fi
+    done
+    # The media address goes into the Content-Security-Policy, which is fixed at build.
+    value=$(envget "$APP_ENV" R2_PUBLIC_URL)
+    if [ -n "$value" ]; then export "R2_PUBLIC_URL=$value"; fi
     if [ -n "$database_url" ]; then
       export DATABASE_URL="$database_url"
       # Before the build, which may read the catalogue, and so before the switch.
@@ -171,7 +179,7 @@ install_nginx() {
 # Installs the scheduled jobs, and switches each on once its setting exists.
 install_timers() {
   local rel=$1 name changed=0
-  for name in navispaces-backup.service navispaces-backup.timer navispaces-escalate.service navispaces-escalate.timer; do
+  for name in navispaces-{backup,escalate,retention,alerts,monitor}.{service,timer}; do
     if ! cmp -s "$rel/deploy/$name" "$SYSTEMD/$name"; then
       sudo install -m 644 "$rel/deploy/$name" "$SYSTEMD/$name"
       changed=1
@@ -183,11 +191,13 @@ install_timers() {
   else
     warn "no $BACKUP_ENV, so nightly backups are off."
   fi
+  sudo systemctl enable --now navispaces-retention.timer navispaces-monitor.timer
   if [ -n "$(envget "$APP_ENV" JOB_KEY)" ]; then
-    sudo systemctl enable --now navispaces-escalate.timer
+    sudo systemctl enable --now navispaces-escalate.timer navispaces-alerts.timer
   else
-    warn "no JOB_KEY in $APP_ENV, so unanswered callback requests are not escalated."
+    warn "no JOB_KEY in $APP_ENV, so callback requests are not escalated and price alerts are not sent."
   fi
+  if [ -z "$(envget "$APP_ENV" ALERT_WEBHOOK)" ]; then warn "no ALERT_WEBHOOK in $APP_ENV, so faults are only logged."; fi
 }
 
 # Keeps the most recently deployed releases, and always the live one and the one before it.

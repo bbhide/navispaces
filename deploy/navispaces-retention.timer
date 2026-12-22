@@ -1,0 +1,11 @@
+# Installed and enabled by deploy/update.sh.
+[Unit]
+Description=Nightly NaviSpaces retention
+
+[Timer]
+# 02:30 in India, after the backup.
+OnCalendar=*-*-* 21:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

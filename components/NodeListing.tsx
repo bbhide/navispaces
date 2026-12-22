@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs, hubTrail } from "@/components/Breadcrumbs";
 import { Footer } from "@/components/Footer";
 import { Pager } from "@/components/Pager";
 import { Search } from "@/components/Search";
 import { allCards, localityTrend } from "@/lib/catalog";
-import { cardPrice, MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageHref, pageOf, priceRange, stateFor } from "@/lib/filters";
+import { cardPrice, MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageOf, priceRange, stateFor } from "@/lib/filters";
 import { price } from "@/lib/format";
 import { getNode } from "@/lib/nodes";
-import { breadcrumbs, jsonLd } from "@/lib/seo";
+import { jsonLd } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import type { Card } from "@/lib/types";
 
@@ -39,24 +39,13 @@ export async function listingFor(slug: string, filter?: string, page = 1) {
   };
 }
 
-export async function listingMetadata(slug: string, filter?: string, page = 1): Promise<Metadata> {
-  const l = await listingFor(slug, filter, page);
-  if (!l) return {};
-  return {
-    title: l.title,
-    description: l.description,
-    alternates: { canonical: pageHref(l.path, page) },
-    // A node with nothing in it yet is a thin page.
-    ...(l.shown.length === 0 && { robots: { index: false } }),
-  };
-}
-
 function avgRate(cards: Card[]): number | null {
   const rates = cards.map((c) => c.ratePerSqft).filter((r): r is number => r !== null);
   return rates.length ? Math.round(rates.reduce((s, r) => s + r, 0) / rates.length / 10) * 10 : null;
 }
 
-export async function NodeListing({ listing: l }: { listing: NonNullable<Awaited<ReturnType<typeof listingFor>>> }) {
+/** `children` goes below the list, above the footer. */
+export async function NodeListing({ listing: l, children }: { listing: NonNullable<Awaited<ReturnType<typeof listingFor>>>; children?: React.ReactNode }) {
   const { node, filter, part } = l;
   const home = `/navi-mumbai/${node.slug}`;
   const trend = await localityTrend(node.slug);
@@ -64,7 +53,7 @@ export async function NodeListing({ listing: l }: { listing: NonNullable<Awaited
   const stations = [...new Set(l.shown.map((c) => c.station?.name).filter(Boolean))].slice(0, 6);
   const ready = l.shown.filter((c) => c.status === "ready").length;
   const avg = avgRate(l.shown);
-  const trail = [{ name: "Navi Mumbai", path: "/" }, { name: node.name, path: home }];
+  const trail = [...(await hubTrail()), { name: node.name, path: home }];
   if (filter) trail.push({ name: PAGE_FILTERS[filter].label, path: l.path });
   const itemList = {
     "@context": "https://schema.org",
@@ -79,11 +68,8 @@ export async function NodeListing({ listing: l }: { listing: NonNullable<Awaited
   return (
     <>
       <main className="page">
-        <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(breadcrumbs(trail))} />
         <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(itemList)} />
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <Link href="/">Navi Mumbai</Link> / {filter ? <><Link href={home}>{node.name}</Link> / {PAGE_FILTERS[filter].label}</> : node.name}
-        </nav>
+        <Breadcrumbs trail={trail} />
         <div className="node-head">
           <h1>{filter ? `${PAGE_FILTERS[filter].label} in ` : "New projects in "}<span className="board">{node.name}</span></h1>
           <p>
@@ -113,6 +99,7 @@ export async function NodeListing({ listing: l }: { listing: NonNullable<Awaited
             <Pager path={l.path} page={part.page} pages={part.pages} className="pager-section" />
           </section>
         )}
+        {children}
       </main>
       <Footer />
     </>

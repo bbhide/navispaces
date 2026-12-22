@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants";
 
+/** Where uploaded pictures are served from when R2 is used, or nothing if unset or not a web address. */
+function mediaOrigin(): string {
+  try {
+    const url = new URL(process.env.R2_PUBLIC_URL ?? "");
+    return url.protocol === "https:" || url.protocol === "http:" ? ` ${url.origin}` : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Report-only for now: browsers log what it would block and block nothing.
  * Inline scripts are allowed because Next writes some into every page. The stricter way, a nonce, has to be new
@@ -18,7 +28,7 @@ function contentSecurityPolicy(dev: boolean): string {
     // React uses eval in development only.
     `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://*.clarity.ms ${turnstile}`,
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${map} ${google} ${clarity}`,
+    `img-src 'self' blob: data: ${map} ${google} ${clarity}${mediaOrigin()}`,
     "font-src 'self'",
     `connect-src 'self' ${map} ${google} https://*.analytics.google.com ${clarity}`,
     "worker-src 'self' blob:",
@@ -45,12 +55,20 @@ export default function config(phase: string): NextConfig {
     poweredByHeader: false,
     // SITE_URL is set for the build only. Writing it into the bundle gives the running server the same value;
     // the check that a request came from our own pages depends on it.
-    env: process.env.SITE_URL ? { SITE_URL: process.env.SITE_URL } : {},
+    // SITE_LIVE is the launch switch (lib/site.ts). It is inlined for the same reason: pages rendered after the
+    // build must agree with the pages built ahead.
+    env: {
+      ...(process.env.SITE_URL ? { SITE_URL: process.env.SITE_URL } : {}),
+      ...(process.env.SITE_LIVE ? { SITE_LIVE: process.env.SITE_LIVE } : {}),
+      ...(process.env.DEMO_WALKTHROUGHS ? { DEMO_WALKTHROUGHS: process.env.DEMO_WALKTHROUGHS } : {}),
+    },
     // ?page=2 on a list is served by its own cached page, so the plain address stays cacheable.
     async rewrites() {
       const has = [{ type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d+)" }];
       return {
         beforeFiles: [
+          // The walkthrough files are in public/, which no page guards. Without the switch they are not there.
+          ...(process.env.DEMO_WALKTHROUGHS === "1" ? [] : [{ source: "/tours/:path*", destination: "/withheld" }]),
           { source: "/navi-mumbai/:node", has, destination: "/navi-mumbai/:node/page/:page" },
           { source: "/navi-mumbai/:node/:filter", has, destination: "/navi-mumbai/:node/:filter/page/:page" },
         ],
