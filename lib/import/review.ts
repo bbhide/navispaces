@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Refusal } from "@/lib/admin/http";
-import { changeWithin, refresh, type Touched } from "@/lib/admin/save";
+import { changeWithin, reassess, refresh, type Touched } from "@/lib/admin/save";
 import { audit } from "@/lib/audit";
 import { q, tx, type Query } from "@/lib/db";
 import { inBoundary } from "@/lib/geo";
 import type { Staff } from "@/lib/staff";
 import type { Boundary } from "@/lib/types";
-import { assess, lockCatalogue } from "./assess";
+import { lockCatalogue } from "./assess";
 import { filedNode, REASON, type TrustCode } from "./rules";
 
 /** Staff's side of positions. Accepting a position is the only thing here that writes to projects. */
@@ -118,8 +118,7 @@ export async function decide(staff: Who, id: number, d: z.output<typeof decision
       await decided(run, staff, id, "rejected");
       await audit(staff, "position_reject", `project:${id}`, null, run);
     }
-    await assess(run, `staff:${staff.email}`);
-    return out;
+    return [...out, ...(await reassess(run, staff)).touched];
   });
   await refresh(touched);
 }
@@ -180,9 +179,9 @@ export const trustedBody = z.object({
 
 /** Accepts one area's trusted positions as they stand, as one action. If any has changed since `key` was made, none is. */
 export async function acceptTrusted(staff: Who, { area, key }: z.output<typeof trustedBody>): Promise<{ accepted: number }> {
-  const rows = await tx(async (run) => {
+  const { rows, touched } = await tx(async (run) => {
     // Worked out again first, so that nothing rests on an answer from before some other change.
-    await assess(run, `staff:${staff.email}`);
+    const { touched } = await reassess(run, staff);
     await run("select set_config('navispaces.writer', '', true)"); // what follows is staff's doing, not the import's
     const found = await batchRows(run, area, "for update of p, v");
     if (!found.length || keyOf(found) !== key) throw new Refusal("These positions have changed. Reload the page and look again.", 409);
@@ -192,21 +191,21 @@ export async function acceptTrusted(staff: Who, { area, key }: z.output<typeof t
        from position_reviews v where v.project_id = p.id and p.id = any($1::int[])`, [ids, staff.email]);
     await run("update position_reviews set state = 'accepted', decided_by = $2, decided_at = now() where project_id = any($1::int[])", [ids, staff.email]);
     await audit(staff, "positions_accept", `area:${area}`, { count: ids.length, ids }, run);
-    return found;
+    return { rows: found, touched };
   });
   const open = rows.filter((r) => r.published);
-  await refresh(open.length ? [{ slugs: open.map((r) => r.slug), nodes: [area], open: true }] : []);
+  await refresh([...touched, ...(open.length ? [{ slugs: open.map((r) => r.slug), nodes: [area], open: true, visible: true }] : [])]);
   return { accepted: rows.length };
 }
 
 /** Works positions, areas and tiers out again. Saving an outline does this by itself; this is for any other doubt. */
 export async function recheck(staff: Who): Promise<{ changed: number }> {
-  const changed = await tx(async (run) => {
-    const ids = await assess(run, `staff:${staff.email}`);
+  const { changed, touched } = await tx(async (run) => {
+    const { ids, touched } = await reassess(run, staff);
     await audit(staff, "position_recheck", null, { changed: ids.length }, run);
-    return ids.length;
+    return { changed: ids.length, touched };
   });
-  await refresh([]);
+  await refresh(touched);
   return { changed };
 }
 

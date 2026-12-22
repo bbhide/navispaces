@@ -19,6 +19,11 @@ interface Row {
 /**
  * Whatever changes many projects in one transaction takes this first. Each locks projects in an order of its own,
  * and two at once could otherwise wait for each other for ever. Held until the transaction ends.
+ *
+ * The order for every writer, leaving out what it does not need:
+ *   1. this lock   2. rows of nodes, `for no key update`   3. rows of projects   4. everything that hangs off a project
+ * Nobody may take 1 while holding any of the others. Saving one project (changeWithin) takes 3 and 4 only. Setting
+ * projects.node makes Postgres hold the area's row "for key share", which `for no key update` does not get in the way of.
  */
 export const lockCatalogue = (q: Query) => q("select pg_advisory_xact_lock(727002)");
 

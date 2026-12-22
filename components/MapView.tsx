@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MlMap, Marker } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { price } from "@/lib/format";
 import { addTowers, createMap, towerColor, towersGeoJSON } from "@/lib/mapkit";
 import type { Card } from "@/lib/types";
+import { whenNear } from "./whenNear";
 
 interface Props {
   cards: Card[];
@@ -45,7 +45,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
     let dead = false;
     let map: MlMap | null = null;
     const held = markers.current;
-    (async () => {
+    const cancel = whenNear(el.current!, async () => {
       try {
         const made = await createMap(el.current!, { center: [73.07, 19.01], zoom: 10.6, maxZoom: 18, minZoom: 9 });
         if (dead) return made.map.remove();
@@ -107,9 +107,10 @@ export function MapView({ cards, selected, onSelect }: Props) {
       } catch {
         if (!dead) setFailed(true);
       }
-    })();
+    });
     return () => {
       dead = true;
+      cancel();
       held.forEach((m) => m.remove());
       held.clear();
       map?.remove();
@@ -178,7 +179,8 @@ export function MapView({ cards, selected, onSelect }: Props) {
         </button>
       </div>
       {failed && <p className="map-note">The map could not load. The list still works.</p>}
-      {ready && tilted && <p className="map-note">Towers are indicative, drawn taller when zoomed out.</p>}
+      {/* In the page from the start, so that nothing large is drawn late. */}
+      {!failed && tilted && <p className="map-note">Towers are indicative, drawn taller when zoomed out.</p>}
     </>
   );
 }

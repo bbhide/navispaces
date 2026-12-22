@@ -51,8 +51,11 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 
 ## Known limits
 
-- **Sample data and the built-in database.** A site without `DATABASE_URL` fills an empty database with invented
-  projects by itself, and there is no command to remove them there. Go live on Postgres, without loading the sample.
+- **Sample data and the built-in database.** With `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1`, which the demo needs, a
+  site without `DATABASE_URL` fills an empty database with invented projects by itself, and there is no command to
+  remove them there. Go live on Postgres, without either setting and without loading the sample.
+- Someone with several network addresses can use up the sign-in codes one number may be sent (15 an hour, 30 a day),
+  so its owner waits for a new one.
 - `npm run db:sample -- --remove` removes sample projects but not sample leads.
 - The Content-Security-Policy is report-only. Enforcing it needs a code change in `next.config.ts`.
 - The releases layout, rollback, TLS, backups, Cloudflare script, staging and recovery steps have **not yet been run

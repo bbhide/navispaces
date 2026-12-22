@@ -1,6 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { listNames } from "./compare";
 import { q, tx, type Query } from "./db";
+import { mayLoadSample } from "./embedded";
 import { km } from "./geo";
 import { cached, clearCached } from "./nodes";
 import { promotersOf, publishCheck, type Reason } from "./publish";
@@ -228,6 +229,9 @@ function toPublic(a: AdminProject): Project {
  * An embedded database (local work, tests, a demo with no server) gets the real stations, schools and hospitals by
  * itself, and the invented projects when it has none. With DATABASE_URL set this never happens: there they are the
  * commands `npm run db:reference`, which every deploy runs, and `npm run db:sample`.
+ *
+ * A production server loads the invented projects only with ALLOW_SAMPLE=1. A build without DATABASE_URL still does,
+ * in memory: it answers no visitor, and the server that would serve its pages refuses to start without a database.
  */
 let filling: Promise<void> | undefined;
 function fillEmbedded(): Promise<void> {
@@ -242,7 +246,7 @@ async function fillIfEmpty() {
     const [{ loadPlaces }, places] = await Promise.all([import("../scripts/load-reference-data.mjs"), import("@/data/places.json")]);
     await tx((t) => loadPlaces(t, places.default));
   }
-  if (hasProjects) return;
+  if (hasProjects || !mayLoadSample()) return;
   const [{ loadSample }, projects, connectivity, trend] = await Promise.all([
     import("../scripts/load-sample-data.mjs"),
     import("@/data/projects.json"),
@@ -378,6 +382,13 @@ export interface AdminFilter {
   search?: string;
   limit?: number;
   offset?: number;
+}
+
+/** One project as the public sees it at this point of a transaction, or null when they do not. For telling whether a save shows. */
+export async function publicProject(run: Query, id: number): Promise<Project | null> {
+  const [row] = await run<Row>(`${SELECT} where p.id = $1 and p.published and p.tier <> 'held'`, [id]);
+  const p = row && merge(row);
+  return p?.isPublic ? toPublic(p) : null;
 }
 
 /** Every project, held and hidden ones included, with the reasons each is not public. Never cached. */

@@ -44,6 +44,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [sheet, setSheet] = useState<{ reason: string } | null>(null);
   const pending = useRef<(() => void) | null>(null);
+  /** The first answer to "who is this?", which a button can be pressed ahead of. */
+  const asked = useRef<Promise<Me | null> | null>(null);
 
   const refresh = useCallback(async () => {
     const lead = await fetchMe();
@@ -53,7 +55,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let live = true;
-    fetchMe().then((lead) => {
+    asked.current = fetchMe();
+    asked.current.then((lead) => {
       if (!live) return;
       setMe(lead);
       setReady(true);
@@ -66,10 +69,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const requireLogin = useCallback(
     (reason: string, then: () => void) => {
       if (me) return then();
-      pending.current = then;
-      setSheet({ reason });
+      const ask = () => {
+        pending.current = then;
+        setSheet({ reason });
+      };
+      // Asking someone already signed in for their number would be wrong, so an early press waits for the answer.
+      if (ready || !asked.current) return ask();
+      void asked.current.then((lead) => (lead ? then() : ask()));
     },
-    [me],
+    [me, ready],
   );
   const openLogin = useCallback(() => {
     pending.current = null;

@@ -13,6 +13,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../../lib/migrate.ts";
 import { loadPlaces } from "../../scripts/load-reference-data.mjs";
 import { loadSample } from "../../scripts/load-sample-data.mjs";
+import { assertThrowaway, throwawayEnv } from "../../scripts/throwaway-env.mjs";
 
 const [kind, port] = process.argv.slice(2);
 if (!["plain", "live", "dev"].includes(kind) || !/^\d+$/.test(port ?? "")) {
@@ -44,23 +45,21 @@ async function prepare() {
   await db.close();
 }
 
-const env = {
-  ...process.env,
+// Nothing from the shell or an .env file may point a test at a real database or service, or change what is being tested.
+const env = throwawayEnv({
   DATA_DIR: dataDir,
   SITE_URL: `http://localhost:${port}`,
   NEXT_DIST_DIR: `.next/e2e-${kind}`,
   NEXT_TSCONFIG: `.data/e2e-${kind}/tsconfig.json`,
   NEXT_TELEMETRY_DISABLED: "1",
-};
-// Nothing from the shell may point a test at a real database or service, or change what is being tested.
-for (const name of Object.keys(env)) {
-  if (/^(DATABASE_URL|MEDIA_DIR|SITE_LIVE|DEMO_WALKTHROUGHS|ALLOW_SCREEN_OTP|SCREEN_OTP_NUMBERS|STAFF_DEV_EMAIL|SMS_.*|MSG91_.*|R2_.*|CF_.*|TURNSTILE_.*|NEXT_PUBLIC_.*|WHATSAPP_.*|JOB_KEY|RERA_EXTRACT_DIR|NODE_ENV)$/.test(name)) delete env[name];
-}
+  ALLOW_EMBEDDED_DB: "1",
+});
 if (kind === "live") env.SITE_LIVE = "1";
 if (kind === "dev") {
   env.STAFF_DEV_EMAIL = "asha@example.com";
   env.RERA_EXTRACT_DIR = path.join(process.cwd(), "integrations", "rera-inspector", "fixture");
 } else env.OTP_KEY = randomBytes(32).toString("hex");
+assertThrowaway(env, dataDir, { dev: kind === "dev" });
 
 const next = path.join(process.cwd(), "node_modules", "next", "dist", "bin", "next");
 let child;

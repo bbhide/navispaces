@@ -80,10 +80,13 @@ describe("positions", () => {
   test("a hand-checked position is used before the geocoded one", () => {
     expect(check({ pin_audit_verdict: "near", verified_lat: 19.1, verified_lng: 73.1 }).point).toEqual({ lat: 19.1, lon: 73.1 });
   });
-  test("a smaller area inside a town's outline wins, and its draft is not passed over", () => {
+  test("a smaller area inside a town's outline wins, unless it is only a draft", () => {
     const inner: Outline = { slug: "inner", boundary: box(73.04, 19.04, 73.06, 19.06), confirmed: false };
-    expect(outlineFor({ lat: 19.05, lon: 73.05 }, [town, inner])?.slug).toBe("inner");
-    expect(check({}, [town, inner]).code).toBe("draft-boundary");
+    const at = { lat: 19.05, lon: 73.05 };
+    expect(outlineFor(at, [town, { ...inner, confirmed: true }])?.slug).toBe("inner");
+    expect(outlineFor(at, [town, inner])?.slug).toBe("town");
+    expect(outlineFor(at, [inner])).toBeNull();
+    expect(check({}, [town, inner])).toMatchObject({ node: "town", code: null });
   });
   test("phases in different areas are not trusted", () => {
     const west: Outline = { slug: "west", boundary: box(72, 19, 72.9, 19.2), confirmed: true };

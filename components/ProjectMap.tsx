@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap } from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { addTowers, createMap, towersGeoJSON } from "@/lib/mapkit";
 import type { NearPlace } from "@/lib/types";
+import { whenNear } from "./whenNear";
 
 interface Props {
   project: { slug: string; name: string; lat: number; lon: number; towers: number; floors: number };
@@ -18,11 +18,13 @@ export function ProjectMap({ project: p, places }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const [view, setView] = useState<"area" | "towers">("towers");
+  // A button can be pressed before the map is there.
+  const wanted = useRef(view);
 
   useEffect(() => {
     let dead = false;
     let map: MlMap | null = null;
-    (async () => {
+    const cancel = whenNear(el.current!, () => void (async () => {
       const made = await createMap(el.current!, { center: [p.lon, p.lat], ...TOWERS, cooperativeGestures: true });
       if (dead) return made.map.remove();
       map = made.map;
@@ -42,10 +44,12 @@ export function ProjectMap({ project: p, places }: Props) {
           d.lastElementChild!.textContent = pl.name;
           new ml.Marker({ element: d, anchor: "left", offset: [-6, 0] }).setLngLat([pl.lon, pl.lat]).addTo(map);
         }
+        if (wanted.current === "area") show("area");
       });
-    })().catch(() => {});
+    })().catch(() => {}));
     return () => {
       dead = true;
+      cancel();
       map?.remove();
       mapRef.current = null;
     };
@@ -54,6 +58,7 @@ export function ProjectMap({ project: p, places }: Props) {
 
   function show(next: "area" | "towers") {
     setView(next);
+    wanted.current = next;
     const map = mapRef.current;
     if (!map) return;
     if (next === "towers") map.flyTo({ center: [p.lon, p.lat], ...TOWERS, speed: 1.2 });

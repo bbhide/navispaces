@@ -41,6 +41,17 @@ async function databaseAnswers(): Promise<boolean> {
   }
 }
 
+/** Invented projects or enquiries in the database in use. Null when it cannot be read. */
+async function sampleData(): Promise<boolean | null> {
+  try {
+    const [row] = await q<{ sample: boolean }>(
+      "select exists (select 1 from projects where sample) or exists (select 1 from leads where is_sample) as sample");
+    return row.sample;
+  } catch {
+    return null;
+  }
+}
+
 /** The public answer is only whether the site works. The detail is for our own scripts. */
 export async function GET(req: Request) {
   const ok = await databaseAnswers();
@@ -59,6 +70,7 @@ export async function GET(req: Request) {
       ok,
       commit: commit ?? "unknown",
       database: process.env.DATABASE_URL ? "postgres" : "pglite",
+      sampleData: ok ? await sampleData() : null,
       backup: { ageHours, stale: ageHours === null || ageHours > STALE_AFTER_HOURS },
     },
     { status, headers: NO_STORE },

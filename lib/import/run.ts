@@ -36,6 +36,8 @@ interface Options {
   today?: string;
   /** Someone has looked and the fall in registrations is real. Kept with the run and in the audit list. */
   acceptFall?: boolean;
+  /** How many registrations they were shown when they accepted. A different number now has not been looked at. */
+  fallSeen?: number;
 }
 
 /** Claims the one place for a running import. Null when another holds it. */
@@ -74,8 +76,10 @@ export async function finishRun(id: number, o: Options): Promise<RunResult> {
     counts.registrations = extract.phases.length;
     counts.bad = extract.bad.length;
     const fall = await fallSince(extract.phases.length);
-    if (fall && !o.acceptFall)
-      throw new Refused(`${fall} A fall of more than ${RULES.maxFall * 100}% looks like a broken extract. If it is real, an admin can accept it under Imports, or run the script with --accept-fall.`);
+    const refusal = fall && `${fall} A fall of more than ${RULES.maxFall * 100}% looks like a broken extract. If it is real, an admin can accept it under Imports, or run the script with --accept-fall.`;
+    if (o.fallSeen !== undefined && o.fallSeen !== extract.phases.length)
+      throw new Refused(`The extract is not the one that was accepted, which had ${o.fallSeen} registrations. ${refusal ?? `It now has ${extract.phases.length}, which is not a fall. Run the import again.`}`);
+    if (refusal && !o.acceptFall) throw new Refused(refusal);
     if (fall) {
       notes.push(`${fall} The fall was accepted by ${o.startedBy}.`);
       await q("update import_runs set fall_accepted_by = $2 where id = $1", [id, o.startedBy]);
@@ -293,7 +297,11 @@ async function importAll(
 ) {
   const today = o.today ?? todayUtc();
   const source = "import";
-  await inTx((t) => loadAreas(t));
+  // The lock first, as lockCatalogue says: in a dry run this transaction goes on to need it, holding every area's row.
+  await inTx(async (t) => {
+    await lockCatalogue(t);
+    await loadAreas(t);
+  });
 
   const { stored, samples, taken, registers, staff, prices } = await inTx(async (t) => ({
     stored: await t<StoredPhase>(

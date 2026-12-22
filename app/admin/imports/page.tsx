@@ -37,7 +37,7 @@ export default async function ImportsPage() {
         never publishes a project, and never marks a position as checked.
       </p>
       <ImportButtons ready={Boolean(process.env.RERA_EXTRACT_DIR)} running={runs.some((r) => r.status === "running")}
-        mayAcceptFall={check.staff.role === "admin" && Boolean(runs[0]?.refused_reason?.includes("--accept-fall"))} />
+        fallTo={check.staff.role === "admin" && runs[0]?.refused_reason?.includes("--accept-fall") ? runs[0].registrations : null} />
 
       {fresh.extractAt && (
         <section>

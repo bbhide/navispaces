@@ -1,14 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo } from "next/font/google";
 import { AuthProvider } from "@/components/Auth";
 import { CompareProvider } from "@/components/Compare";
 import { Header } from "@/components/Header";
 import { Analytics } from "@/components/Analytics";
 import { jsonLd, siteData } from "@/lib/seo";
+import { fontClasses } from "./fonts";
 import { ANALYTICS, SITE } from "@/lib/site";
 import "./globals.css";
-
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -25,7 +23,7 @@ export const viewport: Viewport = { themeColor: "#10261f", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={archivo.variable}>
+    <html lang="en-IN" className={fontClasses}>
       {/* Phones subtract the banner's height from the map, so without the banner it is nothing. */}
       <body style={SITE.live ? ({ "--notice-h": "0px" } as React.CSSProperties) : undefined}>
         {siteData().map((d) => <script key={d["@type"]} type="application/ld+json" dangerouslySetInnerHTML={jsonLd(d)} />)}

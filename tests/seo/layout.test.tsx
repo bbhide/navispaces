@@ -2,7 +2,7 @@ import { prerender } from "react-dom/static";
 import { afterEach, expect, test, vi } from "vitest";
 import { blocks, problems } from "./structured";
 
-vi.mock("next/font/google", () => ({ Archivo: () => ({ variable: "font" }) }));
+vi.mock("next/font/local", () => ({ default: () => ({ variable: "font", className: "font" }) }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useRouter: () => ({ push() {} }), usePathname: () => "/" }));
 
 afterEach(() => vi.unstubAllEnvs());

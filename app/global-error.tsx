@@ -1,12 +1,11 @@
 "use client";
 
-import { Archivo } from "next/font/google";
 import { useEffect } from "react";
 import { sendError } from "@/lib/report-client";
+import { fontClasses } from "./fonts";
 import "./globals.css";
 
 // Takes the place of the root layout when that is what failed, so it brings its own styles and font.
-const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
 
 export default function GlobalError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
@@ -14,7 +13,7 @@ export default function GlobalError({ error, retry }: { error: Error & { digest?
   }, [error]);
 
   return (
-    <html lang="en-IN" className={archivo.variable}>
+    <html lang="en-IN" className={fontClasses}>
       <body>
         <title>Something went wrong</title>
         <main className="page">

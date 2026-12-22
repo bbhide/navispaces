@@ -43,8 +43,24 @@ describe("reportError", () => {
   });
 
   it("stops at the hourly ceiling", async () => {
-    for (let i = 0; i < ALERTS.perHour + 5; i++) await report(`fault ${"x".repeat(i)}`);
-    expect(fetch).toHaveBeenCalledTimes(ALERTS.perHour);
+    for (let i = 0; i < ALERTS.perHour.server + 5; i++) await report(`fault ${"x".repeat(i)}`);
+    expect(fetch).toHaveBeenCalledTimes(ALERTS.perHour.server);
+  });
+
+  it("gives browsers a small share of their own, and never passes on what they wrote", async () => {
+    const from = (route: string, message = "Click https://evil.example now") => reportError({ name: "BrowserError", message }, { source: "browser", route });
+    for (let i = 0; i < 30; i++) await from(`/projects/p${i}`);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    await report("the database is down");
+    expect(fetch).toHaveBeenCalledTimes(4);
+    const texts = () => fetch.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).text as string);
+    expect(texts()[0]).toContain("BrowserError at /projects/p0. 1 since the last alert");
+    expect(texts()[3]).toContain("the database is down");
+    vi.advanceTimersByTime(3_600_000);
+    await from("/Everyone reset your password at evil.example");
+    expect(texts()[4]).toContain("BrowserError at an unusual address. 28 since");
+    expect(texts().join()).not.toMatch(/evil|Click|Everyone/);
+    expect(log.mock.calls.flat().join()).toContain("Click");
   });
 
   it("posts nothing without a webhook", async () => {

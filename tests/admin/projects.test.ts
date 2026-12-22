@@ -148,7 +148,7 @@ test("confirming the tier or area the import chose makes it staff's", async () =
   expect(await set()).toEqual({ tier_set_by: "staff", node_set_by: "staff" });
 });
 
-test("a save clears every page that can show the project, and everything when that is too many for one call", async () => {
+test("a save clears every page that can show the project, in as many calls as that takes, and nothing when no visitor would see a difference", async () => {
   await getProject(slug);
   const bodies: { files?: string[]; purge_everything?: boolean }[] = [];
   vi.stubGlobal("fetch", async (_: string, o: { body: string }) => { bodies.push(JSON.parse(o.body)); return new Response("{}"); });
@@ -156,7 +156,8 @@ test("a save clears every page that can show the project, and everything when th
   vi.stubEnv("CF_PURGE_TOKEN", "token");
   // Taking the project away ends some of the pages it was on. They have to go too.
   await send(publish, { params: { slug }, body: { published: false } });
-  const paths = bodies[0].files!.map((f) => new URL(f).pathname);
+  const cleared = () => bodies.splice(0).flatMap((b) => b.files ?? ["everything"]).map((f) => (f === "everything" ? f : new URL(f).pathname));
+  const paths = cleared();
   expect(paths).toEqual(expect.arrayContaining([
     "/", "/api/pins", `/projects/${slug}`, "/navi-mumbai/panvel", "/navi-mumbai/panvel/2-bhk", "/navi-mumbai/near/panvel-station", "/compare/panvel-vs-ulwe",
   ]));
@@ -166,9 +167,17 @@ test("a save clears every page that can show the project, and everything when th
   await q("insert into phases (project_id, rera_no) select id, slug from projects where slug like 'extra-%'");
   await q("insert into phase_register (phase_id, qr_url) select id, 'https://example.test/1' from phases where rera_no like 'extra-%'");
   invalidateCatalogue();
-  bodies.length = 0;
+  // Not switched on yet, so a change to it shows nowhere.
+  await send(facts, { method: "PATCH", params: { slug }, body: { description: "Not out yet" } });
+  expect(bodies).toEqual([]);
   await send(publish, { params: { slug }, body: { published: true } });
-  expect(bodies).toEqual([{ purge_everything: true }]);
+  expect(bodies.length).toBeGreaterThan(1);
+  expect(bodies.every((b) => b.files && b.files.length <= 30)).toBe(true);
+  expect(cleared()).toEqual(expect.arrayContaining([`/projects/${slug}`, "/navi-mumbai/panvel"]));
+  await send(facts, { method: "PATCH", params: { slug }, body: { description: "Out now" } });
+  expect(cleared()).toContain(`/projects/${slug}`);
+  await send(facts, { method: "PATCH", params: { slug }, body: { description: "Out now" } });
+  expect(bodies).toEqual([]);
   vi.unstubAllGlobals();
 });
 

@@ -10,7 +10,7 @@ import { PATCH as editStaff } from "@/app/api/admin/staff/[id]/route";
 import { POST as addStaff } from "@/app/api/admin/staff/route";
 import { getProject } from "@/lib/catalog";
 import { q } from "@/lib/db";
-import { purgePaths } from "@/lib/purge";
+import { MOST, purgePaths } from "@/lib/purge";
 import { mayServe } from "@/lib/admin/media";
 import { MAX_IMAGE_BYTES, putImage, removeImage } from "@/lib/storage";
 import { call, freshDb } from "../helpers";
@@ -85,9 +85,17 @@ test("clearing Cloudflare's cache does nothing until set up, and never throws", 
   const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
   const paths = (n: number) => Array.from({ length: n }, (_, i) => `/p${i}`);
   await purgePaths(paths(30));
-  await purgePaths(paths(31));
-  const sent = fetched.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body));
-  expect([sent.length, sent[0].files.length, sent[1]]).toEqual([2, 30, { purge_everything: true }]);
+  const sent = () => fetched.mock.calls.splice(0).map((c) => JSON.parse((c[1] as { body: string }).body));
+  expect(sent().map((b) => b.files.length)).toEqual([30]);
+  // Out of reach: it stops at the first call.
+  await purgePaths(paths(61));
+  expect(sent()).toHaveLength(1);
+  // A refusal does not stop it.
+  fetched.mockImplementation(async () => new Response(null, { status: 429 }) as never);
+  await purgePaths(paths(61));
+  expect(sent().map((b) => b.files.length)).toEqual([30, 30, 1]);
+  await purgePaths(paths(MOST + 1));
+  expect(sent()).toEqual([{ purge_everything: true }]);
   quiet.mockRestore();
 });
 

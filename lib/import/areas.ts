@@ -9,7 +9,8 @@ interface AreaFile {
 
 /**
  * Loads data/node-boundaries.json (from scripts/fetch-node-boundaries.mjs): adds nodes that are missing, unpublished,
- * and OpenStreetMap outlines as drafts. An outline that is confirmed, or that staff entered, is left alone.
+ * and OpenStreetMap outlines as drafts. An outline that is confirmed, that staff entered, or
+ * that staff removed (no outline, but their name as its source) is left alone.
  */
 export async function loadAreas(q: Query, file = path.join(process.cwd(), "data", "node-boundaries.json")): Promise<void> {
   const { nodes }: AreaFile = JSON.parse(await readFile(/* turbopackIgnore: true */ file, "utf8"));

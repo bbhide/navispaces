@@ -12,6 +12,7 @@ import { chromium } from "@playwright/test";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../lib/migrate.ts";
 import { loadSample } from "./load-sample-data.mjs";
+import { assertThrowaway, throwawayEnv } from "./throwaway-env.mjs";
 
 const PORT = "3250";
 const URL_ = `http://localhost:${PORT}`;
@@ -31,19 +32,16 @@ async function prepare() {
   writeFileSync(path.join(dataDir, "tsconfig.json"), JSON.stringify({ extends: "../../tsconfig.json", include: ["../../next-env.d.ts", "../../app/**/*", "../../components/**/*", "../../lib/**/*"] }));
 }
 
-const env = {
-  ...process.env,
+const env = throwawayEnv({
   DATA_DIR: dataDir,
   SITE_URL: URL_,
   NEXT_DIST_DIR: ".next-perf",
   NEXT_TSCONFIG: ".data/perf/tsconfig.json",
   NEXT_TELEMETRY_DISABLED: "1",
   OTP_KEY: randomBytes(32).toString("hex"),
-};
-// Nothing from the shell may point this at a real database or service.
-for (const name of Object.keys(env)) {
-  if (/^(DATABASE_URL|MEDIA_DIR|SITE_LIVE|DEMO_WALKTHROUGHS|ALERT_WEBHOOK|STAFF_DEV_EMAIL|SMS_.*|MSG91_.*|R2_.*|CF_.*|TURNSTILE_.*|NEXT_PUBLIC_.*|WHATSAPP_.*|JOB_KEY|NODE_ENV)$/.test(name)) delete env[name];
-}
+  ALLOW_EMBEDDED_DB: "1",
+});
+assertThrowaway(env, dataDir);
 // Use the browser Playwright installed, if it is there. Otherwise Lighthouse looks for Chrome.
 if (!env.CHROME_PATH && existsSync(chromium.executablePath())) env.CHROME_PATH = chromium.executablePath();
 

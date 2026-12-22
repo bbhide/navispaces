@@ -25,14 +25,14 @@ async function stampFile(ageHours: number) {
 
 describe("GET /api/health", () => {
   it("reports the release, the database and the backup age", async () => {
-    q.mockResolvedValue([{}]);
+    q.mockResolvedValue([{ sample: true }]);
     vi.stubEnv("RELEASE_COMMIT", "abc123");
     vi.stubEnv("DATABASE_URL", "");
     vi.stubEnv("BACKUP_STATUS_FILE", await stampFile(2));
     const res = await ask(LOCAL);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, commit: "abc123", database: "pglite", backup: { ageHours: 2, stale: false } });
+    expect(await res.json()).toEqual({ ok: true, commit: "abc123", database: "pglite", sampleData: true, backup: { ageHours: 2, stale: false } });
     expect(q).toHaveBeenCalledWith("select 1");
   });
 

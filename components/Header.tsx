@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { changeConsent, leave } from "./account";
 import { useAuth } from "./Auth";
@@ -11,12 +12,41 @@ import { SiteLink } from "./SiteLink";
 const AREAS = [{ slug: "panvel", name: "Panvel" }, { slug: "kharghar", name: "Kharghar" }, { slug: "ulwe", name: "Ulwe" }];
 
 export function Header({ name, areas = AREAS }: { name: string; areas?: { slug: string; name: string }[] }) {
+  // On a narrow screen the links are behind a button. Remembering the page it was opened on closes it on the next.
+  const path = usePathname();
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === path;
+  const head = useRef<HTMLElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: Event) => !head.current?.contains(e.target as Node) && setOpenOn(null);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpenOn(null);
+      button.current?.focus();
+    };
+    document.addEventListener("mousedown", away);
+    document.addEventListener("focusin", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("focusin", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
   return (
-    <header className="head">
+    <header className="head" ref={head}>
       <SiteLink href="/" className="wordmark">
         <Image src="/brand/logo-light.svg" alt={name} width={153} height={34} unoptimized />
       </SiteLink>
-      <nav aria-label="Main">
+      <button
+        ref={button} type="button" className="btn btn-small menu-btn" aria-label="Menu" aria-controls="main-menu"
+        aria-expanded={open} onClick={() => setOpenOn(open ? null : path)}
+      >
+        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 5h16M2 10h16M2 15h16" stroke="currentColor" strokeWidth="2" /></svg>
+      </button>
+      <nav id="main-menu" aria-label="Main" className={open ? "is-open" : undefined} onClick={() => setOpenOn(null)}>
         <SiteLink href="/">Map</SiteLink>
         {areas.map((a) => <SiteLink key={a.slug} href={`/navi-mumbai/${a.slug}`}>{a.name}</SiteLink>)}
         <SiteLink href="/compare">Compare</SiteLink>

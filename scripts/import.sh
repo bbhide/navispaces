@@ -10,9 +10,15 @@ SERVICE=navispaces
 
 if [ -z "${RERA_EXTRACT_DIR:-}" ]; then echo "RERA_EXTRACT_DIR is not set, so there is nothing to import."; exit 0; fi
 
-# As the app's user, like the import: neither needs root.
+# As the app's user, like the import: neither needs root. The command gets none of the app's settings (the database,
+# the keys): only what is listed here and RERA_FETCH_*, for a key of its own. env comes first so that those values
+# do not stay on a command line others can read.
 if [ -n "${RERA_EXTRACT_FETCH:-}" ]; then
-  runuser -u navispaces -- bash -c "$RERA_EXTRACT_FETCH" || { echo "Import failed: the extract could not be fetched." >&2; exit 1; }
+  fetch_env=("PATH=$PATH" "HOME=/var/lib/navispaces" "RERA_EXTRACT_DIR=$RERA_EXTRACT_DIR")
+  while IFS= read -r name; do
+    if [ -n "$name" ]; then fetch_env+=("$name=${!name}"); fi
+  done < <(compgen -A export RERA_FETCH_ || true)
+  env -i "${fetch_env[@]}" runuser -u navispaces -- bash -c "$RERA_EXTRACT_FETCH" || { echo "Import failed: the extract could not be fetched." >&2; exit 1; }
 fi
 
 # Not in the middle of a deploy or a backup. deploy/lib.sh takes the same lock.

@@ -3,12 +3,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { defaults, Pool, types } from "pg";
+import { building, requireDatabaseSetting } from "./embedded";
 import { connection, migrate, migrationFiles } from "./migrate";
 
 /**
  * Postgres. With DATABASE_URL set this is a real server through a small pool; without it, PGlite embedded in
  * this process, kept in DATA_DIR (default .data, or memory:// for one that vanishes). The SQL is the same.
- * Tables live in db/migrations, never here.
+ * Tables live in db/migrations, never here. In production the embedded one needs ALLOW_EMBEDDED_DB=1 (lib/embedded.ts).
  */
 export type Query = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>;
 
@@ -115,9 +116,9 @@ async function openPostgres(url: string): Promise<Client> {
 }
 
 async function openEmbedded(): Promise<Client> {
+  requireDatabaseSetting();
   // A build must never open the on-disk database that a running app holds.
-  const building = process.env.NEXT_PHASE === "phase-production-build";
-  const dir = building ? "memory://" : (process.env.DATA_DIR || path.join(process.cwd(), ".data"));
+  const dir = building() ? "memory://" : (process.env.DATA_DIR || path.join(process.cwd(), ".data"));
   const memory = dir.startsWith("memory://");
   if (!memory) mkdirSync(dir, { recursive: true });
   const pg = memory ? new PGlite() : new PGlite(path.join(dir, "pg"));

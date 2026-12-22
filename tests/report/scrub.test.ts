@@ -18,6 +18,14 @@ group("scrub", () => {
     "9876\n543210",
     "user9876543210x",
     "phone_9876543210",
+    "98765_43210",
+    "98765/43210",
+    "98765+43210",
+    "98765, 43210",
+    "98765\u201343210",
+    "98765 \u2014 43210",
+    "98765\u201143210",
+    "98765%2F43210",
   ])("removes the number in %j", (n) => {
     const out = scrub(`Failed for ${n} today`);
     expect(out).toContain("[number]");
@@ -38,6 +46,10 @@ group("scrub", () => {
     ["password=hunter2&x=1", "hunter2"],
     ['"token": "hunter2"', "hunter2"],
     ["postgres://app:hunter2@db:5432/navi", "hunter2"],
+    ["postgres://app:hun/ter2@db:5432/navi", "ter2"],
+    ["cannot reach postgresql://app:hun@ter2@db:5432/navi", "ter2"],
+    ["host=db password=hun ter2 user=app", "ter2"],
+    ["PGPASSWORD=hun&ter2", "ter2"],
     ["GET /saved?name=Asha failed", "Asha"],
     ["eyJhbGciOiJ.eyJzdWIiOiIx.sig-nature", "eyJzdWI"],
     [`hash ${"a1".repeat(32)}`, "a1a1a1"],

@@ -30,7 +30,7 @@ To use `/desk` and `/admin` locally, add yourself as staff with the server stopp
 | `npm test` | Runs the tests (vitest, each file on its own in-memory database) |
 | `npm run test:pg` | The same tests on a real Postgres at `TEST_DATABASE_URL` (default port 5433 on this computer, password `test`). Its user must be able to create databases |
 | `npm run typecheck`, `npm run lint` | Type check and lint |
-| `npm run build && npm start` | The production build. `npm start` needs `OTP_KEY` |
+| `npm run build && npm start` | The production build. `npm start` needs `OTP_KEY`, and `DATABASE_URL` or `ALLOW_EMBEDDED_DB=1` |
 | `npm run db:migrate` | Applies `db/migrations/` to the Postgres at `DATABASE_URL` |
 | `npm run db:reference` | Loads the real stations, schools, hospitals and areas into the Postgres at `DATABASE_URL`. Deploys run it |
 | `npm run db:sample` | Loads the invented projects into the Postgres at `DATABASE_URL`. `-- --remove` takes them out |

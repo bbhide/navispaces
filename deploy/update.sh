@@ -221,6 +221,14 @@ install_timers() {
   if [ -z "$(envget "$APP_ENV" ALERT_WEBHOOK)" ]; then warn "no ALERT_WEBHOOK in $APP_ENV, so faults are only logged."; fi
 }
 
+# On-screen codes go only to listed numbers, so without a list nobody at all can sign in.
+check_sign_in() {
+  if [ "$(envget "$APP_ENV" ALLOW_SCREEN_OTP)" = 1 ] && [ "$(envget "$APP_ENV" SMS_SENDER)" != msg91 ] &&
+    [ -z "$(envget "$APP_ENV" SCREEN_OTP_NUMBERS)" ]; then
+    warn "ALLOW_SCREEN_OTP=1 is set in $APP_ENV without SCREEN_OTP_NUMBERS, so every sign-in will be refused. List the team's numbers there and restart the app."
+  fi
+}
+
 # Keeps the most recently deployed releases, and always the live one and the one before it.
 # A folder left by a build that was killed has no .built mark and is removed.
 prune() {
@@ -279,6 +287,7 @@ main() {
   purge_cache
   install_nginx "$rel"
   install_timers "$rel"
+  check_sign_in
   prune
   # The old in-place build is the fallback for the first switch only. Remove it on a later run.
   if [ "$had_releases" = 1 ]; then sudo rm -rf "$APP/.next" "$APP/node_modules"; fi

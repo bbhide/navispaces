@@ -2,14 +2,14 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { q, tx } from "@/lib/db";
 import { inBoundary } from "@/lib/geo";
-import { assess } from "@/lib/import/assess";
+import { lockCatalogue } from "@/lib/import/assess";
 import { filedNode, type TrustCode } from "@/lib/import/rules";
 import type { Staff } from "@/lib/staff";
 import type { Boundary, NodeInfo } from "@/lib/types";
 import { number, required, slugify, text } from "./fields";
 import { overlaps, readBoundary } from "./geojson";
 import { Refusal } from "./http";
-import { refresh, type FieldChange } from "./save";
+import { reassess, refresh, type FieldChange, type Touched } from "./save";
 
 /**
  * Any part may be left out. `boundary` is GeoJSON text; empty removes the boundary. Staff see the shape on a map
@@ -81,7 +81,9 @@ export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.o
     }
   }
   const out = await tx(async (run) => {
-    const [old] = await run<Area>(`${AREA} where slug = $1 for update`, [slug]);
+    // Before the area's row: an import holds this lock while it files projects under areas. The order is lockCatalogue's.
+    if (boundary !== undefined) await lockCatalogue(run);
+    const [old] = await run<Area>(`${AREA} where slug = $1 for no key update`, [slug]);
     if (!old) throw new Refusal("There is no such area.", 404);
     const next = {
       name: b.name ?? old.name, lat: b.lat ?? old.lat, lon: b.lon ?? old.lon, published: b.published ?? old.published,
@@ -97,19 +99,24 @@ export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.o
       [
         slug, next.name, next.lat, next.lon, next.published, next.boundary && JSON.stringify(next.boundary),
         boundary === undefined ? old.boundary_status : boundary ? "confirmed" : "draft",
-        redrawn ? (boundary ? `staff:${staff.email}` : null) : old.boundary_source,
+        // Also when it was removed, so that the outline from the file does not come back (lib/import/areas.ts).
+        redrawn ? `staff:${staff.email}` : old.boundary_source,
         old.centre_approximate && !moved && !boundary,
       ],
     );
     const changes: FieldChange[] = (["name", "lat", "lon", "published"] as const)
       .filter((k) => old[k] !== next[k]).map((k) => ({ field: k, from: old[k], to: next[k] }));
+    const shows = changes.length > 0; // the outline itself is on no public page
     // The shape itself is too long for the record; that it changed, and how many points it has, is enough.
     if (boundary !== undefined) changes.push({ field: "boundary", from: size(old.boundary), to: size(next.boundary) });
 
     const saved: AreaSaved = { warnings: [], trusted: null };
     let reassessed: number[] = [];
+    const touched: Touched[] = [];
     if (boundary !== undefined) {
-      reassessed = await assess(run, `staff:${staff.email}`);
+      const again = await reassess(run, staff);
+      reassessed = again.ids;
+      touched.push(...again.touched);
       const [{ n }] = await run<{ n: number }>("select count(*)::int as n from position_reviews where state = 'trusted' and node = $1", [slug]);
       saved.trusted = n;
       if (boundary) {
@@ -118,12 +125,12 @@ export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.o
       }
     }
     await audit(staff, "area_edit", `area:${slug}`, { changes, ...(boundary !== undefined && { reassessed: reassessed.length }) }, run);
-    const pages = await run<{ slug: string; node: string | null }>(
-      "select slug, node from projects where published and ((node = $1 and tier <> 'held') or id = any($2::int[]))", [slug, reassessed]);
-    return { saved, pages };
+    // The area's name and whether it is public show on every project in it.
+    const pages = await run<{ slug: string }>("select slug from projects where published and node = $1 and tier <> 'held'", [slug]);
+    touched.push({ slugs: pages.map((p) => p.slug), nodes: [slug], open: true, visible: shows && (old.published || next.published) });
+    return { saved, touched };
   });
-  // The area's name and whether it is public show on every project in it.
-  await refresh([{ slugs: out.pages.map((p) => p.slug), nodes: [...new Set([slug, ...out.pages.flatMap((p) => p.node ?? [])])], open: true }]);
+  await refresh(out.touched);
   return out.saved;
 }
 

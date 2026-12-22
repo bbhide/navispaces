@@ -78,7 +78,9 @@ script pulls, hands over to the new one, which builds under `releases/` while th
 changes the service to run from `current`. If the new release does not pass the health check, the old service file is
 put back and the old build serves again. The old `.next` and `node_modules` are removed on the release after that.
 
-The same release changes what the app needs, so do these **before** it, in this order:
+### Before the first release of this branch
+
+The release changes what the app needs, so do these **before** it, in this order:
 
 1. Take a backup by hand and copy it off the server (the database changes are not undone by the fallback):
 
@@ -89,15 +91,27 @@ The same release changes what the app needs, so do these **before** it, in this 
 2. Add to `/etc/navispaces.env`: `OTP_KEY` (`openssl rand -hex 32`), `JOB_KEY` (`openssl rand -hex 16`), and either
    the `MSG91_*` and Turnstile settings with `SMS_SENDER=msg91`, or, only while the site is a demo, `ALLOW_SCREEN_OTP=1`
    with `SCREEN_OTP_NUMBERS`. Without one of these, nobody can sign in. See "Sign-in while the site is a demo".
-3. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
+3. While the site is a demo on the built-in database, add `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1` to the same file.
+   Without the first the app **refuses to start** unless `DATABASE_URL` is set, and `update.sh` puts the old release
+   back. Without the second an empty database stays empty instead of filling with the invented projects. Remove both
+   lines on the day `DATABASE_URL` is set: with them gone, a lost `DATABASE_URL` stops the site instead of moving it,
+   unnoticed, to an empty local database.
+4. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
    closed to everyone.
-4. Release, then add the first admin ("Staff").
+5. Release, then add the first admin ("Staff").
 
 ### Sign-in while the site is a demo
 
 A code is tied to the browser that asked for it, by a cookie that lasts 30 minutes (`__Host-otp`), and the codes are
-in `otp_codes` (migration `0070`). Knowing a number is not enough to replace its code or lock its owner out. The old
-`otps` table is left so that a rollback still works.
+in `otp_codes` (migration `0070`). Knowing a number is not enough to replace its code, and wrong codes lock only the
+browser that typed them. The old `otps` table is left so that a rollback still works.
+
+How often a code can be asked for (`lib/limits.ts`): one number from one network address, once in 30 seconds, 5 an hour
+and 10 a day; one number from everywhere together, 15 an hour and 30 a day; one address, for any numbers, 30 an hour
+and 40 a day; the whole site, `SMS_DAILY_CAP`. So one stranger cannot use up a number's codes from elsewhere. **What is
+still possible:** someone with several addresses can use up a number's 15 or 30, and someone on the owner's own network
+address (mobile networks share them) can use up its 5 or 10. Its owner then waits up to an hour, or a day, for a new
+code. Raising the overall limits would let the same person send that phone more messages, at our cost.
 
 Until real SMS works, the code is shown on the page. Whoever asks for a code can then sign in as that number, so it
 works only for the numbers you list. In `/etc/navispaces.env`:
@@ -148,7 +162,7 @@ the map on the live site while it worked in development.
 
 `/api/health` makes a real query and answers 200 with `{"ok":true}`, or 503 when the query fails. A request made on
 the server itself, or one carrying `JOB_KEY` in the `x-job-key` header, also gets the release commit, the database kind
-and the age of the last backup. A late backup is reported (`"stale":true`) but does not change the status.
+(`postgres` or `pglite`), whether invented projects or enquiries are in it (`sampleData`), and the age of the last backup. A late backup is reported (`"stale":true`) but does not change the status.
 
 ## Environment variables
 
@@ -159,7 +173,9 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 
 | Name | What it is for | When | Unset |
 |---|---|---|---|
-| `DATABASE_URL` | Postgres address | Build and run | PGlite in `DATA_DIR` |
+| `DATABASE_URL` | Postgres address | Build and run | Production refuses to start, unless `ALLOW_EMBEDDED_DB=1` |
+| `ALLOW_EMBEDDED_DB` | `1` lets production run on the built-in database (PGlite) in `DATA_DIR`. Demo only | Run | Production needs `DATABASE_URL` |
+| `ALLOW_SAMPLE` | `1` lets production fill an empty built-in database with the invented projects. Demo only | Run | It stays empty. No effect with `DATABASE_URL` |
 | `DATA_DIR` | PGlite folder (and `media/` under it). The service file sets `/var/lib/navispaces` | Run | `.data/` |
 | `MEDIA_DIR` | Folder for uploaded pictures when R2 is not set up. The app serves them at `/media/...` once permission is on file and the project is published | Run | `media/` in `DATA_DIR`, else `.data/media` |
 | `OTP_KEY` | Key for hashing sign-in codes | Run | Production refuses to start |
@@ -180,15 +196,15 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `ALERTS_DAILY_CEILING` | Most alerts sent a day, to everyone | Run | 500. A value that is not a number stops sending |
 | `JOB_KEY` | Lets the escalation and alert timers call the app, and shows the detail of `/api/health` | Run | Those routes answer 503 and the timers stay off |
 | `APP_URL` | Where the two job scripts call the app | Run | `http://127.0.0.1:3000` |
-| `CF_ZONE_ID`, `CF_PURGE_TOKEN` | The zone, and a token that may purge its cache. Changed pages are cleared from Cloudflare after a save. Both or neither | Run | Old pages are served until they expire |
+| `CF_ZONE_ID`, `CF_PURGE_TOKEN` | The zone, and a token that may purge its cache. Changed pages are cleared from Cloudflare after a save, 30 addresses a call; above 600 the whole cache is cleared. Both or neither | Run | Old pages are served until they expire |
 | `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token that signs uploads and deletes | Run | See below |
 | `R2_BUCKET` | Bucket the pictures are written to | Run | See below |
 | `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time; `update.sh` passes it to the build, so run `REBUILD=1 update.sh` after changing it | Run and build | Unless all five `R2_*` are set, pictures are kept on the server |
 | `INDEXNOW_KEY` | Tells Bing and others which pages changed. 8 to 128 letters, digits or `-` | Run | Off. Also off before launch |
 | `RERA_EXTRACT_DIR` | Folder of the RERA Inspector extract: what `npm run import:rera` reads when none is given, and what "Run import" in `/admin` reads | Run | The script needs a folder; the admin buttons are not offered; the nightly import stays off |
-| `RERA_EXTRACT_FETCH` | A shell command that puts tonight's extract in `RERA_EXTRACT_DIR`, such as a copy from object storage. Run as the `navispaces` user before each nightly import; if it fails, nothing is imported | Run | The nightly import reads whatever is in the folder |
-| `ALERT_WEBHOOK` | Where `monitor.sh` posts faults, as `{"text": "..."}`. A secret | Run | Faults are only logged |
+| `RERA_EXTRACT_FETCH` | A shell command that puts tonight's extract in `RERA_EXTRACT_DIR`, such as a copy from object storage. Run as the `navispaces` user before each nightly import; if it fails, nothing is imported. It sees only `PATH`, `HOME`, `RERA_EXTRACT_DIR` and settings whose names start with `RERA_FETCH_`, so put a key it needs in one of those | Run | The nightly import reads whatever is in the folder |
+| `ALERT_WEBHOOK` | Where `monitor.sh` posts faults, and where the app posts its own server and browser errors, as `{"text": "..."}`. A secret | Run | Faults are only logged |
 | `RELEASE_COMMIT` | Overrides the commit `/api/health` reports | Run | Read from the release's `RELEASE` file |
 | `BACKUP_STATUS_FILE` | Where the last backup time is written and read | Run | `/var/lib/navispaces-status/last-backup` |
 | `HEALTH_URL` | What `monitor.sh` checks | Run | `http://127.0.0.1:3000/api/health` |
@@ -323,7 +339,7 @@ cd /srv/navispaces/current
 DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" NODE_ENV=production npm run import:rera -- FOLDER --dry-run
 ```
 
-With PGlite, stop the app first and use `DATA_DIR=/var/lib/navispaces` as under "Staff". An import never changes what
+With PGlite, stop the app first and use `DATA_DIR=/var/lib/navispaces` as under "Staff", with `ALLOW_EMBEDDED_DB=1`. An import never changes what
 staff entered and never publishes a project.
 
 Keep `NODE_ENV=production` in these commands. With it, a script that finds neither `DATABASE_URL` nor `DATA_DIR` stops,
@@ -333,8 +349,8 @@ Every night `navispaces-import` does the same, once `RERA_EXTRACT_DIR` is set an
 extract copied in first, set `RERA_EXTRACT_FETCH`. **Nothing makes that extract yet**: see `docs/known-issues.md`.
 
 A run is refused when the registrations fell by more than 10% since the last good one, because that is usually a broken
-extract. If the fall is real, an admin presses "Accept the fall and import" under "Imports", or add `--accept-fall` to
-the command. Who accepted it is kept with the run and in the audit list. The next runs compare with the new number.
+extract. If the fall is real, an admin presses "Accept the fall" under "Imports", or add `--accept-fall` to
+the command. The button accepts only the number it shows: if the extract has changed since, the run is refused again. Who accepted it is kept with the run and in the audit list. The next runs compare with the new number.
 
 ## Load and size tests
 
@@ -437,6 +453,7 @@ A second small instance at `staging.navispaces.com`, where changes are tried and
 1. New Lightsail instance, set up as under "Set up a new server", with its own database (its own PGlite folder, or a
    separate Postgres database and user). Never copy live leads into it.
 2. Its own secrets: new `OTP_KEY`, `JOB_KEY`, and `ALLOW_SCREEN_OTP=1` with `SCREEN_OTP_NUMBERS` unless testing real SMS.
+   With its own PGlite folder, also `ALLOW_EMBEDDED_DB=1`, and `ALLOW_SAMPLE=1` for the invented projects.
 3. In `/etc/navispaces-deploy.env`: `SITE_URL=https://staging.navispaces.com` and `DOMAIN=staging.navispaces.com`.
    Leave `CLOUDFLARE_API_TOKEN` out: a purge would clear the live site's cache.
 4. Proxied A record `staging` to its address. The same origin certificate (`*.navispaces.com`) works.
@@ -509,6 +526,8 @@ The switch list, in order, is in [HANDOVER.md](HANDOVER.md). Also:
   or be removed. Removing it does not take it out of the history, which is already public: the owner decides whether
   to rewrite that too.
 - Remove `ALLOW_SCREEN_OTP` and `SCREEN_OTP_NUMBERS`, and set up MSG91 and Turnstile.
+- Remove `ALLOW_EMBEDDED_DB` and `ALLOW_SAMPLE`, and set `DATABASE_URL`. `/api/health` on the server must then say
+  `"database":"postgres"` and `"sampleData":false`.
 
 ## Recovery rehearsal
 
@@ -547,6 +566,13 @@ Postgres with point-in-time restore is in place.
 missing or older than 26 hours, and, with Postgres (`psql` installed), sign-in codes above four fifths of
 `SMS_DAILY_CAP` in 24 hours. A fault is logged, and posted to `ALERT_WEBHOOK` at most once an hour for each fault.
 Try it after setting the webhook: `sudo systemctl start navispaces-monitor && sudo journalctl -u navispaces-monitor -n 20`.
+
+The app posts its own errors to the same webhook (`lib/report.ts`): faults on the server and those a visitor's
+browser sends in. Each is also a line of JSON on stderr, so `journalctl` has them all. Personal data is removed
+first. One fault is posted at most once in ten minutes, and no more than 20 posts about the server and 3 about browsers go
+out in an hour; a restart resets the counts. Anyone can send in a browser error, so those have their own small share,
+and their post gives only a count and the path: read the log for the rest. The app and the monitor read the same
+`ALERT_WEBHOOK` from `/etc/navispaces.env`.
 
 It cannot report a server that is down, so an outside monitor must also check `https://navispaces.com/api/health`
 every minute and alert on anything but 200. That has to be set up in that service. The error rate and SMS failure

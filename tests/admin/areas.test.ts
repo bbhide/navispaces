@@ -1,10 +1,15 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PATCH as editArea } from "@/app/api/admin/areas/[slug]/route";
 import { POST as addArea } from "@/app/api/admin/areas/route";
 import { areaDots } from "@/lib/admin/areas";
 import { addPoint, areaKm2, editable, overlaps, readBoundary } from "@/lib/admin/geojson";
 import { adminProject } from "@/lib/catalog";
-import { q } from "@/lib/db";
+import { q, tx, type Query } from "@/lib/db";
+import { loadAreas } from "@/lib/import/areas";
+import { lockCatalogue } from "@/lib/import/assess";
 import { runImport } from "@/lib/import/run";
 import { clearCached, nodeForPoint } from "@/lib/nodes";
 import type { Boundary } from "@/lib/types";
@@ -89,6 +94,49 @@ describe("in admin", () => {
     await save("kharghar", null);
     expect(await state()).toEqual({ state: "waiting", code: "outside" });
     expect(await project()).toMatchObject({ tier: "held", node: null });
+  });
+
+  test("an outline staff removed does not come back from the file", async () => {
+    const file = path.join(mkdtempSync(path.join(tmpdir(), "areas-")), "areas.json");
+    writeFileSync(file, JSON.stringify({ nodes: [{ slug: "kharghar", name: "Kharghar", sort: 1, lat: 19.05, lon: 73.07, approximate: false, boundary: KHARGHAR }] }));
+    const stored = async () => (await q("select boundary, boundary_status, boundary_source from nodes where slug = 'kharghar'"))[0];
+    await tx((t) => loadAreas(t, file));
+    expect(await stored()).toEqual({ boundary: KHARGHAR, boundary_status: "draft", boundary_source: "osm" });
+    expect((await save("kharghar", null)).status).toBe(200);
+    await tx((t) => loadAreas(t, file));
+    expect(await stored()).toEqual({ boundary: null, boundary_status: "draft", boundary_source: "staff:data@example.com" });
+  });
+
+  /** Runs `other` while a transaction holds the import's lock, then does `writes` in that transaction. */
+  async function whileImporting<T>(other: () => Promise<T>, writes: (t: Query) => Promise<unknown>): Promise<T> {
+    let locked = () => {}, go = () => {};
+    const isLocked = new Promise<void>((r) => { locked = r; }), mayGo = new Promise<void>((r) => { go = r; });
+    const importing = tx(async (t) => {
+      await lockCatalogue(t);
+      locked();
+      await mayGo;
+      await writes(t);
+    });
+    await isLocked;
+    const running = other();
+    setTimeout(go, 500); // long enough for the other to be waiting
+    const [, result] = await Promise.all([importing, running]);
+    return result;
+  }
+
+  // On the embedded database these two only queue. On Postgres (`npm run test:pg`) the wrong order is a deadlock.
+  test("saving an outline and an import that files a project in that area do not lock each other out", async () => {
+    await runImport({ dir: folder(fixture()), startedBy: "test", today: "2026-12-23" });
+    const { id } = await project();
+    const r = await whileImporting(() => save("kharghar", KHARGHAR), (t) => t("update projects set node = 'kharghar' where id = $1", [id]));
+    expect(r.status).toBe(200);
+  });
+
+  test("nor do a dry run and a change to an area", async () => {
+    const r = await whileImporting(
+      () => runImport({ dir: folder(fixture()), startedBy: "test", today: "2026-12-23", dryRun: true }),
+      (t) => t("update nodes set sort = sort where slug = 'kharghar'"));
+    expect(r.status).toBe("done");
   });
 
   test("a bad outline changes nothing, and an overlap is a warning", async () => {

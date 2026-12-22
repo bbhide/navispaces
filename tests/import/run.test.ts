@@ -202,6 +202,15 @@ describe("refusing", () => {
     expect((await run({ ...many(1), phases: [] }, { acceptFall: true })).status).toBe("refused");
   });
 
+  test("but only for the number they were shown", async () => {
+    await run(many(100));
+    const other = await run(many(40), { acceptFall: true, fallSeen: 50 });
+    expect(other).toMatchObject({ status: "refused", registrations: 40, created: 0 });
+    expect(other.refused_reason).toMatch(/had 50 registrations.*has 40 registrations.*--accept-fall/);
+    expect((await run(many(95), { acceptFall: true, fallSeen: 50 })).refused_reason).toContain("not a fall");
+    expect(await run(many(40), { acceptFall: true, fallSeen: 40 })).toMatchObject({ status: "done" });
+  });
+
   test("bad rows are counted and listed up to 2%, and refused above it", async () => {
     const files = many(100);
     files.phases[4].registration_no = "nonsense";
@@ -380,7 +389,10 @@ describe("in admin", () => {
     expect(await q("select status, started_by from import_runs")).toEqual([{ status: "done", started_by: "data@example.com" }]);
     expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(403);
     await q("update staff set role = 'admin'");
-    expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(200);
+    expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(400);
+    expect((await post(startImport as never, { dryRun: false, acceptFall: true, registrations: 17 })).status).toBe(200);
+    await post(startImport as never, { dryRun: false, acceptFall: true, registrations: 16 });
+    expect((await q("select status from import_runs order by id desc limit 1"))[0]).toEqual({ status: "refused" });
     await q("update staff set role = 'sales'");
     expect((await post(startImport as never, { dryRun: true })).status).toBe(403);
   });

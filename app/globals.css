@@ -9,7 +9,7 @@
   --line: #d5ddd8;
   --wash: #e9efeb;
   --red: #c8372d;
-  --font: var(--font-archivo), "Archivo", system-ui, sans-serif;
+  --font: var(--font-rupee), var(--font-archivo), "Archivo", system-ui, sans-serif;
   --narrow: 72%;
   --head-h: 56px;
 }
@@ -78,6 +78,16 @@ button, input, select { font: inherit; color: inherit; }
 .head nav a:hover { color: #fff; background: #1f4034; }
 .head .btn { min-height: 36px; background: transparent; border-color: #5d7a6f; white-space: nowrap; }
 .head .btn:hover { background: #1f4034; }
+.head .menu-btn { display: none; }
+@media (max-width: 780px) {
+  .head { gap: 0.5rem; padding: 0 0.75rem; }
+  .head .menu-btn { display: inline-flex; min-width: 44px; min-height: 44px; padding: 0; flex: none; }
+  .head nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; padding: 0.25rem 0.75rem 0.75rem; background: var(--ink); border-top: 1px solid #1f4034; }
+  .head nav.is-open { display: flex; }
+  .head nav a { padding: 0.65rem 0.6rem; }
+  .wordmark img { width: min(153px, 36vw); height: auto; }
+  .head > :last-child { margin-left: auto; }
+}
 .notice-short { display: none; }
 .view-toggle { display: none; }
 .notice { max-width: none; margin: 0; background: var(--wash); border-bottom: 1px solid var(--line); padding: 0.4rem 1rem; font-size: 0.85rem; color: var(--slate); }
@@ -416,6 +426,15 @@ body:has(.furnished) .tray { display: none; }
 .cmp td small { display: block; font-weight: 400; color: var(--slate); }
 .better { display: inline-block; margin-left: 0.4rem; font-size: 0.75rem; font-weight: 700; background: var(--board); border: 1.5px solid var(--ink); border-radius: 3px; padding: 0 0.35rem; vertical-align: 2px; }
 .cmp-wrap { overflow-x: auto; }
+/* A table wider than its box fades at the right edge until it is scrolled to the end. The animation follows the
+   sideways scroll, so where nothing overflows it does nothing. Browsers without scroll animations show no fade. */
+@supports (animation-timeline: scroll()) {
+  .table-scroll, .cmp-wrap, .admin-scroll { animation: more-to-the-right linear both; animation-timeline: scroll(self inline); }
+  @keyframes more-to-the-right {
+    0%, 98% { mask-image: linear-gradient(to right, #000 calc(100% - 40px), rgba(0, 0, 0, 0.15)); }
+    100% { mask-image: none; }
+  }
+}
 .picker { display: grid; grid-template-columns: repeat(var(--slots, 2), minmax(0, 1fr)) auto; gap: 0.75rem; align-items: end; margin: 1rem 0 1.5rem; }
 
 /* Node page */
@@ -553,7 +572,6 @@ body:has(.furnished) .tray { display: none; }
   .desk-detail { padding: 1.25rem 1rem; }
   .rera { grid-template-columns: 96px 1fr; }
   .rera svg { width: 96px; height: 96px; }
-  .head { gap: 0.6rem; }
   .cmp th[scope="row"] { width: 28%; }
   /* On a phone the row labels stay put while three or four projects scroll sideways. */
   /* Separate borders, or the collapsed table border leaves a sliver beside the pinned labels. */

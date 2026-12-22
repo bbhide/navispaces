@@ -12,7 +12,8 @@ let lib: Promise<Ml> | null = null;
 /** Loads the map library in the browser only, once. */
 export function loadMapLibrary(): Promise<Ml> {
   if (!lib) {
-    lib = import("maplibre-gl").then((ml) => {
+    // The stylesheet comes with the library, so a page with no map on screen yet does not wait for it.
+    lib = Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([ml]) => {
       ml.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
       return ml;
     });

@@ -158,10 +158,14 @@ function size(b: Boundary): number {
   }, 0);
 }
 
-/** The outline a point falls in. Where a town's outline holds a smaller node's, the smaller one is the answer. */
-export function outlineFor(p: Point, outlines: Outline[]): Outline | null {
-  return outlines.filter((o) => o.boundary && inBoundary(p, o.boundary)).sort((a, b) => size(a.boundary!) - size(b.boundary!))[0] ?? null;
-}
+const smallestAround = (p: Point, outlines: Outline[], confirmed: boolean): Outline | null =>
+  outlines.filter((o) => o.confirmed === confirmed && o.boundary && inBoundary(p, o.boundary)).sort((a, b) => size(a.boundary!) - size(b.boundary!))[0] ?? null;
+
+/**
+ * The confirmed outline a point falls in. Where a town's outline holds a smaller node's, the smaller one is the answer.
+ * A draft counts for nothing here, not even against a confirmed one around it.
+ */
+export const outlineFor = (p: Point, outlines: Outline[]) => smallestAround(p, outlines, true);
 
 export interface PositionCheck { point: Point | null; node: string | null; code: TrustCode | null }
 
@@ -174,10 +178,11 @@ export function checkPosition(phases: PhaseFacts[], sharedBy: ReadonlyMap<string
   }
   const checked = points.map((point): PositionCheck => {
     const outline = outlineFor(point, outlines);
-    const node = outline?.slug ?? null;
+    // A draft only proposes an area, for the review queue.
+    const draft = outline ? null : smallestAround(point, outlines, false);
+    const node = (outline ?? draft)?.slug ?? null;
     if ((sharedBy.get(pointKey(point)) ?? 0) > RULES.maxProjectsPerPoint) return { point, node, code: "shared-point" };
-    if (!outline) return { point, node, code: "outside" };
-    return { point, node, code: outline.confirmed ? null : "draft-boundary" };
+    return { point, node, code: outline ? null : draft ? "draft-boundary" : "outside" };
   });
   const trusted = checked.filter((c) => c.code === null);
   if (new Set(trusted.map((c) => c.node)).size > 1) return { ...trusted[0], code: "phases-apart" };

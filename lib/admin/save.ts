@@ -1,7 +1,8 @@
 import { audit } from "@/lib/audit";
-import { allCards, invalidateCatalogue, logChanges, type Change, type RegisterFields, type StaffFields } from "@/lib/catalog";
+import { allCards, invalidateCatalogue, logChanges, publicProject, type Change, type RegisterFields, type StaffFields } from "@/lib/catalog";
 import { tx, type Query } from "@/lib/db";
 import { MIN_PROJECTS, PAGE_FILTERS, PAGE_SIZE, pageHref } from "@/lib/filters";
+import { assess, lockCatalogue } from "@/lib/import/assess";
 import { indexNow } from "@/lib/indexnow";
 import { pageIndex } from "@/lib/page-index";
 import { purgeEverything, purgePaths, purgeReady } from "@/lib/purge";
@@ -109,8 +110,17 @@ function difference(before: Record<string, unknown>, after: Record<string, unkno
     .filter((c) => c.from !== c.to);
 }
 
-/** What a finished save touched, for refreshing the pages that show it. */
-export interface Touched { slugs: string[]; nodes: string[]; open: boolean }
+/**
+ * What a finished save touched, for refreshing the pages that show it. `open`: switched on, before or after.
+ * `visible`: something a visitor sees is different, so copies of the pages are out of date.
+ */
+export interface Touched { slugs: string[]; nodes: string[]; open: boolean; visible: boolean }
+
+/** One project's public side as text, without when it was last written, which every save moves. */
+async function publicText(run: Query, id: number): Promise<string> {
+  const p = await publicProject(run, id);
+  return JSON.stringify(p && { ...p, updatedAt: null });
+}
 
 type Work<T> = (run: Query, p: Stored) => Promise<T>;
 interface Outcome<T> { value: T; slug: string; changes: FieldChange[]; touched: Touched }
@@ -121,6 +131,7 @@ export async function changeWithin<T>(
 ): Promise<Outcome<T>> {
   const before = "slug" in by ? await read(run, "slug", by.slug) : await read(run, "id", by.id);
   if (!before) throw new Refusal("That project is not in the catalogue.", 404);
+  const seen = await publicText(run, before.id);
   const value = await work(run, before);
   const after = (await read(run, "id", before.id))!;
   const [was, is] = [shown(before), shown(after)];
@@ -134,6 +145,7 @@ export async function changeWithin<T>(
       slugs: [...new Set([before.slug, after.slug])],
       nodes: [...new Set([before.node, after.node])].filter((n) => n !== null),
       open: open(before) || open(after),
+      visible: seen !== (await publicText(run, before.id)),
     },
   };
 }
@@ -144,6 +156,22 @@ export async function changeProject<T>(
   const { touched, ...out } = await tx((run) => changeWithin(run, staff, { slug }, action, work, detail));
   await refresh([touched]);
   return out;
+}
+
+/** Works positions, areas and tiers out again (see assess), and says which switched-on projects that moved. */
+export async function reassess(run: Query, staff: Pick<Staff, "email">): Promise<{ ids: number[]; touched: Touched[] }> {
+  await lockCatalogue(run);
+  const published = () => run<{ id: number; slug: string; node: string | null; open: boolean }>("select id, slug, node, tier <> 'held' as open from projects where published");
+  const before = new Map((await published()).map((p) => [p.id, p]));
+  const ids = await assess(run, `staff:${staff.email}`);
+  const changed = new Set(ids);
+  const after = before.size && ids.length ? (await published()).filter((p) => changed.has(p.id)) : [];
+  const touched = after.map((p) => {
+    const was = before.get(p.id);
+    const open = p.open || Boolean(was?.open);
+    return { slugs: [p.slug], nodes: [...new Set([was?.node, p.node])].filter((n) => typeof n === "string"), open, visible: open };
+  });
+  return { ids, touched };
 }
 
 /**
@@ -166,17 +194,19 @@ async function listed(nodes: string[]): Promise<string[] | null> {
   }
 }
 
-/** After a save commits: clears our own copy, then Cloudflare's, then tells search engines about pages that are public. */
+/** After a save commits: clears our own copy, then Cloudflare's if a visitor would see a difference, then tells search engines about pages that are public. */
 export async function refresh(touched: Touched[]): Promise<void> {
-  const nodes = [...new Set(touched.flatMap((t) => t.nodes))];
+  const visible = touched.filter((t) => t.visible);
+  const purging = purgeReady() && visible.length > 0;
+  const nodes = [...new Set(visible.flatMap((t) => t.nodes))];
   // Our copy still holds the pages as they were, some of which the save may have ended. Cloudflare can hold those too.
-  const before = purgeReady() ? await listed(nodes) : [];
+  const before = purging ? await listed(nodes) : [];
   invalidateCatalogue();
   const project = (t: Touched) => t.slugs.map((s) => `/projects/${s}`);
   const area = (t: Touched) => t.nodes.map((n) => `/navi-mumbai/${n}`);
-  if (purgeReady()) {
+  if (purging) {
     const after = await listed(nodes);
-    if (before && after) await purgePaths(["/api/pins", "/sitemap.xml", "/sitemap-index.xml", ...touched.flatMap(project), ...before, ...after]);
+    if (before && after) await purgePaths(["/api/pins", "/sitemap.xml", "/sitemap-index.xml", ...visible.flatMap(project), ...before, ...after]);
     else await purgeEverything();
   }
   // A project that is not switched on is not announced: its address would give it away.

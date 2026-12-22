@@ -300,7 +300,7 @@ export async function createProject(staff: Who, input: z.output<typeof newProjec
     await audit(staff, "project_add", `project:${slug}`, { ...input }, run);
     return { slug, node };
   });
-  await refresh([{ slugs: [out.slug], nodes: out.node ? [out.node] : [], open: false }]);
+  await refresh([{ slugs: [out.slug], nodes: out.node ? [out.node] : [], open: false, visible: false }]);
   return { slug: out.slug };
 }
 

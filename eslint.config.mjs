@@ -9,6 +9,8 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    // Builds with a folder of their own: the browser tests and the speed check.
+    ".next-*/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

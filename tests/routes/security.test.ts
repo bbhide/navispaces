@@ -137,6 +137,24 @@ describe("codes", () => {
     expect((await post(request, { phone: PHONE })).status).toBe(200);
   });
 
+  test("a stranger asking for codes for a number does not use up its owner's, and the number has a ceiling of its own", async () => {
+    const ask = (last: number) => post(request, { phone: PHONE }, browser(), { "x-forwarded-for": `198.51.100.${last}` });
+    for (let i = 0; i < LIMITS.perNumberHour; i++) {
+      expect((await ask(1)).status).toBe(200);
+      await wait("1 minute");
+    }
+    expect((await ask(1)).status).toBe(429);
+    expect((await ask(2)).status).toBe(200);
+    // Straight after, from elsewhere: the 30 seconds are each asker's own too.
+    expect((await ask(3)).status).toBe(200);
+    for (let i = LIMITS.perNumberHour + 2; i < LIMITS.perNumberHourAll; i++) expect((await ask(10 + i)).status).toBe(200);
+    expect((await ask(99)).status).toBe(429);
+    await wait("61 minutes");
+    for (let i = LIMITS.perNumberHourAll; i < LIMITS.perNumberDayAll; i++) expect((await ask(100 + i)).status).toBe(200);
+    await wait("61 minutes");
+    expect((await ask(200)).json.error).toMatch(/today/);
+  });
+
   test("limit per address", async () => {
     const from = { "x-forwarded-for": "203.0.113.7" };
     for (let i = 0; i < LIMITS.perAddressHour; i++) {
