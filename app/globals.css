@@ -102,6 +102,8 @@ button, input, select { font: inherit; color: inherit; }
 .section[id] { scroll-margin-top: 32px; }
 .foot { border-top: 1px solid var(--line); padding: 1.5rem 1rem 6rem; color: var(--slate); font-size: 0.85rem; }
 .foot p { max-width: none; margin: 0 0 0.35rem; }
+.foot .foot-tagline { margin-bottom: 0.9rem; color: var(--ink); font-size: 1.05rem; font-weight: 700; line-height: 1.35; }
+.foot-tagline span { display: block; }
 
 /* Search: list beside map */
 .search { display: grid; grid-template-columns: minmax(340px, 440px) 1fr; height: calc(100dvh - var(--head-h)); min-height: 480px; }

@@ -10,7 +10,7 @@ const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: ${SITE.tagline}`, template: `%s | ${SITE.name}` },
+  title: { default: `${SITE.name}: ${SITE.tagline.join(" ")}`, template: `%s | ${SITE.name}` },
   description: "Compare new housing projects in Panvel, Kharghar and Ulwe by all-in cost, possession date and distance to the station.",
   // The prototype carries sample data, so it stays out of search engines.
   robots: { index: false, follow: false },
