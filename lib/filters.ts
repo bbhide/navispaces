@@ -78,10 +78,10 @@ function plain(text: string): string {
   return text.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-/** Every typed word must appear somewhere in the project's or the developer's name, so "north bay" finds Northbay. */
+/** Every typed word must appear somewhere in the project's or the developer's or promoter's name, so "north bay" finds Northbay. */
 export function matchesName(c: Card, q: string): boolean {
   const words = plain(q).split(" ").filter(Boolean);
-  const hay = plain(`${c.name} ${c.developer}`);
+  const hay = plain(`${c.name} ${c.developer} ${c.promoter ?? ""}`);
   return words.every((w) => hay.includes(w));
 }
 

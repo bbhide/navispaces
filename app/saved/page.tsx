@@ -3,9 +3,10 @@ import Link from "next/link";
 import { Elevation } from "@/components/Elevation";
 import { Footer } from "@/components/Footer";
 import { SaveButton } from "@/components/SaveButton";
-import { compareHref, COUNT_WORD, MAX_COMPARE } from "@/lib/compare";
+import { compareHref, COUNT_WORD, listNames, MAX_COMPARE } from "@/lib/compare";
 import { hasCosts } from "@/lib/cost";
 import { day, possessionLabel, price, rupees, statusLabel } from "@/lib/format";
+import { credit, promotersOf } from "@/lib/publish";
 import { savedList, type Saved } from "@/lib/saved";
 import { currentLead } from "@/lib/session";
 import type { Project } from "@/lib/types";
@@ -60,7 +61,7 @@ function SavedCard({ saved: { slug, name, project: p, changes } }: { saved: Save
         <>
           <Elevation towers={p.towers} floors={p.floors} />
           <h2><Link href={`/projects/${slug}`}>{name}</Link></h2>
-          <p className="muted small">{p.developer}, {p.nodeName}{p.sample && ". Sample data"}</p>
+          <p className="muted small">{[credit({ developer: p.developer, promoter: listNames(promotersOf(p.phases)) }), p.nodeName].filter(Boolean).join(", ")}{p.sample && ". Sample data"}</p>
           <p className="card-price">{priceLine(p)}</p>
           <p>{p.status === "ready" || p.possession ? possessionLabel(p.status, p.possession) : `${statusLabel(p.status)}, possession date not known`}</p>
           {changes.length > 0 ? (

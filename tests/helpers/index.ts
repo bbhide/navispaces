@@ -5,6 +5,9 @@
  * import `q` or `tx` from "@/lib/db" and use it. Tests in one file share it; call `freshDb()` in `beforeEach` to
  * start each one empty. For the five sample leads, `await seed()` from "@/lib/db".
  *
+ * With TEST_DATABASE_URL=postgres://... the same tests run on that server instead, each file in a database of its
+ * own that is dropped afterwards. The user in the address must be allowed to create databases.
+ *
  * Routes: `call` runs a route handler as Next would, with cookies() and headers() working. Cookies the handler
  * sets are kept and sent with the next `call`, like a browser, so a sign-in carries over:
  *
@@ -38,6 +41,7 @@
  */
 import { closeDb, q } from "@/lib/db";
 import { browser } from "./next";
+import { newDatabase } from "./postgres";
 
 export { browser, type CallOptions, type CallResult } from "./next";
 
@@ -45,8 +49,9 @@ const shared = browser();
 export const call = shared.call;
 export const resetCookies = shared.resetCookies;
 
-/** Throws away the current in-memory database and starts an empty, migrated one. */
+/** Throws away the current test database and starts an empty, migrated one. */
 export async function freshDb(): Promise<void> {
   await closeDb();
+  if (process.env.TEST_DB) await newDatabase();
   await q("select 1");
 }

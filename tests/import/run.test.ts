@@ -6,7 +6,8 @@ import { POST as decideRoute } from "@/app/api/admin/review/[id]/route";
 import { POST as recheckRoute } from "@/app/api/admin/review/recheck/route";
 import { POST as trustedRoute } from "@/app/api/admin/review/trusted/route";
 import { q } from "@/lib/db";
-import { reviewPage } from "@/lib/import/review";
+import { freshness } from "@/lib/import/freshness";
+import { reviewPage, trustedBatch, trustedBatches } from "@/lib/import/review";
 import { runImport } from "@/lib/import/run";
 import { SITE } from "@/lib/site";
 import { call, freshDb, resetCookies } from "../helpers";
@@ -221,15 +222,59 @@ describe("in admin", () => {
     expect(r.status).toBe(400);
   });
 
-  test("checking again after confirming an outline, then accepting the trusted ones together", async () => {
+  test("one area's trusted positions are accepted together, as one action, without touching what staff set", async () => {
     await run(fixture());
     await outline("kharghar", 73.05, 19.03, 73.09, 19.07);
     expect((await post(recheckRoute as never, {})).json.changed).toBeGreaterThan(0);
-    const ids = (await q<{ id: number }>("select project_id as id from position_reviews where state = 'trusted'")).map((r) => r.id);
-    expect(ids.length).toBeGreaterThan(1);
-    expect((await post(trustedRoute as never, { ids })).status).toBe(200);
-    expect((await q("select id from projects where position_checked and node = 'kharghar'")).length).toBe(ids.length);
-    expect((await post(trustedRoute as never, { ids })).status).toBe(409);
+    const trusted = await q<{ id: number }>("select project_id as id from position_reviews where state = 'trusted' order by 1");
+    expect(trusted.length).toBeGreaterThan(3);
+    // Staff moved one pin without checking it, checked another, and chose the area of a third.
+    const [moved, checked, placed] = trusted.map((r) => r.id);
+    await q("update projects set lat = 19.0401, lon = 73.0601 where id = $1", [moved]);
+    await q("update projects set lat = 19.0402, lon = 73.0602, position_checked = true, position_checked_by = 'someone@example.com' where id = $1", [checked]);
+    await q("update projects set node = 'ulwe' where id = $1", [placed]);
+    const staffs = () => q("select id, lat, lon, node, position_checked, position_checked_by from projects where id = any($1::int[]) order by id", [[moved, checked, placed]]);
+    const before = await staffs();
+
+    const batch = (await trustedBatch("kharghar"))!;
+    expect(batch.total).toBe(trusted.length - 3);
+    expect(await trustedBatches()).toEqual([{ slug: "kharghar", name: "Kharghar", n: batch.total }]);
+    expect((await post(trustedRoute as never, { area: "kharghar", key: "other" })).status).toBe(409);
+    expect((await post(trustedRoute as never, { area: "ulwe", key: batch.key })).status).toBe(409);
+    expect(await q("select id from projects where position_checked and id <> $1", [checked])).toEqual([]);
+
+    const r = await post(trustedRoute as never, { area: "kharghar", key: batch.key });
+    expect([r.status, r.json]).toEqual([200, { accepted: batch.total }]);
+    const ids = trusted.map((t) => t.id).filter((id) => ![moved, checked, placed].includes(id));
+    expect(await q("select id from projects where position_checked_by = 'data@example.com' and position_checked and lat is not null and node = 'kharghar' and not published order by id")).toEqual(ids.map((id) => ({ id })));
+    expect(await staffs()).toEqual(before);
+    expect(await q("select target, detail from audit where action = 'positions_accept'")).toEqual([{ target: "area:kharghar", detail: { count: ids.length, ids } }]);
+    expect(await q("select action from audit where action = 'position_accept'")).toEqual([]);
+    expect(await trustedBatch("kharghar")).toBeNull();
+    expect((await post(trustedRoute as never, { area: "kharghar", key: batch.key })).status).toBe(409);
+  });
+
+  test("a batch is refused once its outline has changed", async () => {
+    await outline("kharghar", 73.05, 19.03, 73.09, 19.07);
+    await run(fixture());
+    const { key } = (await trustedBatch("kharghar"))!;
+    await outline("kharghar", 73.05, 19.03, 73.09, 19.07, "draft");
+    expect(await trustedBatch("kharghar")).toBeNull();
+    expect((await post(trustedRoute as never, { area: "kharghar", key })).status).toBe(409);
+    expect(await q("select id from projects where position_checked")).toEqual([]);
+  });
+
+  test("the age of the records, and the pages it hides", async () => {
+    await outline("kharghar", 73.05, 19.03, 73.09, 19.07);
+    await run(fixture());
+    await post(trustedRoute as never, { area: "kharghar", key: (await trustedBatch("kharghar"))!.key });
+    await q("update phases set qr_url = 'https://example.test/1'"); // so that age is all that is wrong
+    await q("update project_register set read_on = current_date - 60");
+    const register = await q<{ id: number }>("select id from projects where tier = 'register' and position_checked order by id");
+    await q("update projects set published = true where id = $1", [register[0].id]);
+    expect(await freshness()).toMatchObject({ hidden: 1, waiting: register.length - 1, extractAt: new Date("2026-12-23T00:00:00Z") });
+    await q("update project_register set read_on = current_date");
+    expect(await freshness()).toMatchObject({ hidden: 0, waiting: 0 });
   });
 
   test("a position checked on the project's own page leaves the queue at once, and comes back if unchecked", async () => {

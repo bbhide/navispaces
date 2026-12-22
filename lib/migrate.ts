@@ -17,7 +17,8 @@ const DIR = path.join(process.cwd(), "db", "migrations");
 const LOCK = 727_001; // any fixed number; stops two deploys migrating at once
 
 export function migrationFiles(dir = DIR): string[] {
-  const files = readdirSync(dir).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
+  // The notes stop the build from taking "any folder" to mean that the whole project belongs in the server's files.
+  const files = readdirSync(/* turbopackIgnore: true */ dir).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
   if (!files.length) throw new Error(`No migrations found in ${dir}. Start the app from the project folder.`);
   return files;
 }
@@ -37,7 +38,7 @@ export async function migrate(db: Executor, dir = DIR): Promise<string[]> {
       if (applied.has(name)) continue;
       await db.exec("begin");
       try {
-        await db.exec(readFileSync(path.join(dir, name), "utf8"));
+        await db.exec(readFileSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ dir, name), "utf8"));
         await db.query("insert into schema_migrations (name) values ($1)", [name]);
         await db.exec("commit");
       } catch (e) {

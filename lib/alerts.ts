@@ -184,7 +184,8 @@ export async function sendAlerts(now = new Date(), send: Sender | null = getSend
 
 /**
  * Marks the alert sent before it goes, so two runs cannot both send it: a crash loses a message rather than
- * repeating one. Refused when a daily limit is reached.
+ * repeating one. Refused when a daily limit is reached, or when the buyer has switched alerts off since the run
+ * began: the next run then skips it.
  */
 async function claim(a: Pending, now: Date): Promise<boolean> {
   return tx(async (run) => {
@@ -197,7 +198,13 @@ async function claim(a: Pending, now: Date): Promise<boolean> {
       [a.lead_id, a.project_id, dayStart(now)],
     );
     if (n.project > 0 || n.buyer >= PER_BUYER_A_DAY || n.everyone >= ceiling()) return false;
-    const [mine] = await run("update alerts set status = 'sent', sent_at = $2 where id = $1 and status = 'pending' returning id", [a.id, now]);
+    const [mine] = await run(
+      `update alerts set status = 'sent', sent_at = $2 from leads l
+       where alerts.id = $1 and alerts.status = 'pending' and l.id = alerts.lead_id
+         and l.consent_alerts and coalesce(l.consent_alerts_at <= alerts.created_at, true)
+       returning alerts.id`,
+      [a.id, now],
+    );
     return Boolean(mine);
   });
 }

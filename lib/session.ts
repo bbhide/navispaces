@@ -9,6 +9,10 @@ const SECURE = process.env.NODE_ENV === "production";
 const COOKIE = { httpOnly: true, sameSite: "lax" as const, path: "/", secure: SECURE };
 /** Browsers accept a __Host- cookie only over https, so plain http in development uses a bare name. */
 export const SESSION_COOKIE = SECURE ? "__Host-sid" : "sid";
+/** Marks the browser that asked for a sign-in code. */
+const CHALLENGE_COOKIE = SECURE ? "__Host-otp" : "otp";
+/** Longer than a code and the lock after it together (lib/limits.ts), so waiting does not lose the lock. */
+const CHALLENGE_MINUTES = 30;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export interface Lead {
@@ -44,6 +48,20 @@ export async function newVisitor(): Promise<string> {
 
 export async function forgetVisitor() {
   (await cookies()).delete("vid");
+}
+
+/** The random value this browser was given when it last asked for a code, if it still has it. */
+export async function knownChallenge(): Promise<string | null> {
+  return (await cookies()).get(CHALLENGE_COOKIE)?.value || null;
+}
+
+/** Kept from one request to the next, so a resend is known to come from the same browser. */
+export async function setChallenge(value: string) {
+  (await cookies()).set(CHALLENGE_COOKIE, value, { ...COOKIE, maxAge: CHALLENGE_MINUTES * 60 });
+}
+
+export async function forgetChallenge() {
+  (await cookies()).set(CHALLENGE_COOKIE, "", { ...COOKIE, maxAge: 0 });
 }
 
 export async function setSessionCookie(token: string) {
@@ -133,6 +151,11 @@ export async function rescore(leadId: string) {
   } catch (err) {
     console.error("rescoreLead failed", err);
   }
+}
+
+/** For every reply that depends on who is signed in: no cache may keep it, in the browser or on the way. */
+export function privateJson(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { "cache-control": "private, no-store" } });
 }
 
 /** Accepts 98765 43210, +91 98765 43210, 09876543210. Returns ten digits or null. */

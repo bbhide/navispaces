@@ -2,6 +2,7 @@ import { vi } from "vitest";
 import { GET as pins } from "@/app/api/pins/route";
 import { adminProjects } from "@/lib/catalog";
 import { q } from "@/lib/db";
+import { unpackPins } from "@/lib/pins";
 import { call, type CallOptions } from "../helpers";
 
 export async function signIn(role: "admin" | "sales" | "data", email = `${role}@example.com`): Promise<number> {
@@ -21,7 +22,7 @@ export async function sample(): Promise<string> {
   return "karnala-heights-panvel";
 }
 
-export const publicSlugs = async (): Promise<string[]> => (await call(pins)).json.pins.map((p: { slug: string }) => p.slug);
+export const publicSlugs = async (): Promise<string[]> => unpackPins((await call(pins)).json).map((p) => p.slug);
 
 export const projectId = async (slug: string) => (await q<{ id: number }>("select id from projects where slug = $1", [slug]))[0].id;
 

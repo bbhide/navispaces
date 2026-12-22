@@ -5,10 +5,11 @@ import { ComparePicker } from "@/components/ComparePicker";
 import { Elevation } from "@/components/Elevation";
 import { Footer } from "@/components/Footer";
 import { TrackOnce } from "@/components/Tracker";
-import { allProjects, getProject, movedTo, nearby } from "@/lib/catalog";
-import { MAX_COMPARE } from "@/lib/compare";
+import { getProject, movedTo, nearby } from "@/lib/catalog";
+import { listNames, MAX_COMPARE } from "@/lib/compare";
 import { allInCost, hasCosts } from "@/lib/cost";
 import { bhkList, distance, month, price, rupees, statusLabel } from "@/lib/format";
+import { credit, promotersOf } from "@/lib/publish";
 import { noindex } from "@/lib/seo";
 import type { Project } from "@/lib/types";
 
@@ -60,12 +61,12 @@ async function Comparison({ searchParams }: { searchParams: Search }) {
   // Every row rests on an all-in cost, so only projects that have one can be compared. An old address still finds its project.
   const found = await Promise.all(asked.slice(0, 20).map(async (slug) => (await getProject(slug)) ?? getProject((await movedTo(slug)) ?? "")));
   const list = [...new Set(found)].filter((p): p is Project => p !== undefined && hasCosts(p)).slice(0, MAX_COMPARE);
-  const options = (await allProjects()).filter(hasCosts).map((p) => ({ slug: p.slug, label: `${p.name}, ${p.nodeName}` }));
+  const picked = list.map((p) => ({ slug: p.slug, label: `${p.name}, ${p.nodeName}` }));
   if (list.length < 2) {
     return (
       <>
         <p className="muted" style={{ marginTop: "0.75rem" }}>Choose two to four. You can also tick Compare on projects in the list.</p>
-        <ComparePicker options={options} picked={list.map((p) => p.slug)} />
+        <ComparePicker picked={picked} />
       </>
     );
   }
@@ -78,7 +79,7 @@ async function Comparison({ searchParams }: { searchParams: Search }) {
   type Row = { label: string; cell: (p: Project, i: number) => React.ReactNode; note?: (p: Project, i: number) => string; best?: [keyof typeof BEST, (p: Project, i: number) => number] };
   const rows: Row[] = [
     { label: "Area", cell: (p) => p.nodeName },
-    { label: "Developer", cell: (p) => p.developer },
+    { label: "Developer", cell: (p) => credit({ developer: p.developer, promoter: listNames(promotersOf(p.phases)) }) },
     { label: "Status", cell: (p) => statusLabel(p.status) },
     { label: "Possession", cell: (p) => (p.status === "ready" ? "Now" : p.possession ? month(p.possession) : "Not known"), best: ["soonest", months] },
     { label: "Flats", cell: (p) => bhkList([...new Set(p.configs.map((c) => c.bhk))]) },
@@ -107,7 +108,7 @@ async function Comparison({ searchParams }: { searchParams: Search }) {
   return (
     <>
       <TrackOnce type="compare" meta={{ slugs: list.map((p) => p.slug) }} />
-      <ComparePicker key={list.map((p) => p.slug).join()} options={options} picked={list.map((p) => p.slug)} />
+      <ComparePicker key={list.map((p) => p.slug).join()} picked={picked} />
       <div className="cmp-wrap">
         <table className="cmp" data-count={list.length} style={{ "--count": list.length } as React.CSSProperties}>
           <thead>

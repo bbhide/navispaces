@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listAreas } from "@/lib/admin/areas";
+import { trustedBatches } from "@/lib/import/review";
 import { gate } from "../_ui/gate";
 
 export const metadata: Metadata = { title: "Areas" };
@@ -8,20 +9,26 @@ export const metadata: Metadata = { title: "Areas" };
 export default async function AreasPage() {
   const { refused } = await gate("data");
   if (refused) return refused;
-  const areas = await listAreas();
+  const [areas, batches] = await Promise.all([listAreas(), trustedBatches()]);
+  const ready = new Map(batches.map((b) => [b.slug, b.n]));
   return (
     <>
-      <h1>Areas</h1>
+      <div className="admin-head">
+        <h1>Areas</h1>
+        <Link className="btn btn-small" href="/admin/areas/new" prefetch={false}>Add an area</Link>
+      </div>
+      <p>An imported pin is trusted only inside an outline someone here has drawn or confirmed. Draw one for each area to bring its projects in.</p>
       <div className="admin-scroll desk-foot">
         <table className="admin-table">
-          <thead><tr><th scope="col">Area</th><th scope="col">Public</th><th scope="col">Boundary</th><th scope="col">Projects</th></tr></thead>
+          <thead><tr><th scope="col">Area</th><th scope="col">Public</th><th scope="col">Outline</th><th scope="col">Projects</th><th scope="col">Ready to accept</th></tr></thead>
           <tbody>
             {areas.map((a) => (
               <tr key={a.slug}>
                 <td><Link href={`/admin/areas/${a.slug}`} prefetch={false}><b>{a.name}</b></Link></td>
                 <td><span className={a.published ? "tag tag-ok" : "tag"}>{a.published ? "Public" : "Not public"}</span></td>
-                <td>{!a.boundary ? "None" : a.boundary_status === "confirmed" ? "Confirmed" : "To be confirmed"}</td>
+                <td>{!a.boundary ? "None" : a.boundary_status === "confirmed" ? "Confirmed" : "Draft, not used"}</td>
                 <td><Link href={`/admin/projects?area=${a.slug}`} prefetch={false}>{a.projects}</Link></td>
+                <td>{ready.has(a.slug) && <Link href={`/admin/review?area=${a.slug}`} prefetch={false}>{ready.get(a.slug)!.toLocaleString("en-IN")}</Link>}</td>
               </tr>
             ))}
           </tbody>

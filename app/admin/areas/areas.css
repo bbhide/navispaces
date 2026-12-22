@@ -1,0 +1,14 @@
+/* The outline editor, and the legend it shares with the batch map in position review. */
+.outline-map { height: 520px; }
+.outline-map .maplibregl-canvas-container { cursor: crosshair; }
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; margin: 0 0 0.8rem; padding: 0; font-size: 0.9rem; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px var(--line); margin-right: 0.4rem; vertical-align: -1px; }
+.legend .dot-u { background: #1c7c74; }
+.legend .dot-x { background: #c8372d; }
+.legend .dot-c { background: #10261f; }
+.legend .dot-line { width: 18px; height: 0; border: 0; border-top: 2px dashed #1c7c74; border-radius: 0; box-shadow: none; vertical-align: 4px; }
+.outline-count { margin: 0.8rem 0; }
+.outline-count b { font-size: 1.15rem; }
+.outline-warn { border-left: 4px solid #f4c430; padding: 0.3rem 0.7rem; margin: 0 0 0.8rem; background: #fdf6d8; }
+.admin-main details.outline-paste { margin: 1rem 0; }
+.outline-paste summary { cursor: pointer; font-weight: 600; margin-bottom: 0.6rem; }

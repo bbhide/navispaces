@@ -14,6 +14,7 @@
     "data": "python3 scripts/make_data.py",
     "reset": "rm -rf .data",
     "test": "vitest run",
+    "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:test@127.0.0.1:5433/postgres?sslmode=disable} vitest run",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --experimental-strip-types --no-warnings scripts/migrate.mjs",
     "retention": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/retention.mjs",

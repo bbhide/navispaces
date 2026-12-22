@@ -116,13 +116,6 @@ export function ReviewQueue({ items, state, nodes }: { items: ReviewItem[]; stat
                 <button type="button" className="btn btn-small btn-quiet" disabled={busy}
                   onClick={() => void save(url, "POST", { action: "reject" }, "Rejected.")}>Reject the pin</button>
               )}
-              {state === "trusted" && (
-                <button type="button" className="btn btn-small btn-quiet" disabled={busy}
-                  onClick={() => {
-                    if (window.confirm(`Accept all ${items.length} positions on this page as they stand?`))
-                      void save("/api/admin/review/trusted", "POST", { ids: items.map((i) => i.id) }, "Accepted.");
-                  }}>Accept all {items.length} on this page</button>
-              )}
             </div>
           </>
         )}

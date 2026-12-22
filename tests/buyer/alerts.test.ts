@@ -86,6 +86,21 @@ describe("alerts", () => {
     expect((await rows()).map((r) => r.reason)).toEqual(["alerts turned off", "alerts turned off"]);
   });
 
+  test("alerts turned off while a run is under way are not sent", async () => {
+    await buyer("1", true, 0);
+    await buyer("2", true, 0);
+    await change(0, "possession", "2027-06", "2027-12");
+    await queueAlerts();
+    // Whoever is first, the other one switches off during that send.
+    const during: typeof send = async (m) => {
+      await tx((t) => changeConsent(t, m.phone === "9000000001" ? "2" : "1", { alerts: false }));
+      return send!(m);
+    };
+    expect(await sendAlerts(noon(), during)).toMatchObject({ sent: 1, held: 1 });
+    expect(await sendAlerts(noon(), send)).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sent).toHaveLength(1);
+  });
+
   test("two a day for each buyer, and a ceiling for everyone", async () => {
     await buyer("1", true, 0, 1, 2);
     await buyer("2", true, 0);

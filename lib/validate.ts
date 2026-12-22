@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { normalisePhone } from "./session";
 import { SITE } from "./site";
@@ -52,6 +53,14 @@ export async function readBody<S extends z.ZodType>(req: Request, schema: S): Pr
   const field = result.error.issues[0]?.path[0];
   const error = field === "phone" ? PHONE_ERROR : field === "code" ? CODE_ERROR : "That request was not valid.";
   return { error: Response.json({ error }, { status: 400 }) };
+}
+
+const digest = (s: string) => createHash("sha256").update(s).digest();
+
+/** True when the request carries JOB_KEY. Never true while the key is not set. */
+export function hasJobKey(req: Request): boolean {
+  const key = process.env.JOB_KEY;
+  return Boolean(key) && timingSafeEqual(digest(req.headers.get("x-job-key") ?? ""), digest(key!));
 }
 
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;

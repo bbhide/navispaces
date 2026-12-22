@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { HUB, itemList, PageFrame } from "@/app/navi-mumbai/PageFrame";
 import { cardPrice, possessionText } from "@/lib/filters";
 import { bhkList, day, distance, month, rupees } from "@/lib/format";
+import { credit } from "@/lib/publish";
 import { allNodeRates } from "@/lib/rates";
 import { jsonLd } from "@/lib/seo";
 import { areaFacts, findComparison, type Comparison } from "./pairs";
@@ -28,7 +29,7 @@ function answer(c: Comparison): string {
       .join(" ");
   }
   return c.sides
-    .map(({ card }) => `${card.name} by ${card.developer} is in ${card.nodeName}${cardPrice(card) ? `, priced ${cardPrice(card)}` : ""}. ${possessionText(card.status, card.possession)}.`)
+    .map(({ card }) => `${card.name}${card.developer ? ` by ${card.developer}` : ""} is in ${card.nodeName}${cardPrice(card) ? `, priced ${cardPrice(card)}` : ""}. ${possessionText(card.status, card.possession)}.`)
     .join(" ");
 }
 
@@ -52,7 +53,7 @@ async function rows(c: Comparison): Promise<{ label: string; values: [React.Reac
     ];
   }
   return [
-    both(c.sides, "Developer", (s) => s.card.developer),
+    both(c.sides, "Developer", (s) => credit(s.card)),
     both(c.sides, "Area", (s) => <Link href={`/navi-mumbai/${s.card.node}`}>{s.card.nodeName}</Link>),
     both(c.sides, "Status", (s) => possessionText(s.card.status, s.card.possession)),
     both(c.sides, "Price range", (s) => cardPrice(s.card) ?? "Not listed"),

@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { q } from "@/lib/db";
+import { fromThisServer } from "@/lib/limits";
+import { hasJobKey } from "@/lib/validate";
+
+const NO_STORE = { "cache-control": "no-store" };
 
 /** Asked every minute by the outside monitor and by deploy/update.sh, so it must never be answered from a cache. */
 export const dynamic = "force-dynamic";
@@ -37,8 +41,13 @@ async function databaseAnswers(): Promise<boolean> {
   }
 }
 
-export async function GET() {
+/** The public answer is only whether the site works. The detail is for our own scripts. */
+export async function GET(req: Request) {
   const ok = await databaseAnswers();
+  // A late backup does not make the site unhealthy, so it does not change the status.
+  const status = ok ? 200 : 503;
+  if (!fromThisServer(req) && !hasJobKey(req)) return Response.json({ ok }, { status, headers: NO_STORE });
+
   // update.sh writes RELEASE into each release folder, which is the folder the app runs in.
   const commit = process.env.RELEASE_COMMIT || (await text(path.join(process.cwd(), "RELEASE")));
   const stamp = await text(process.env.BACKUP_STATUS_FILE || "/var/lib/navispaces-status/last-backup");
@@ -52,7 +61,6 @@ export async function GET() {
       database: process.env.DATABASE_URL ? "postgres" : "pglite",
       backup: { ageHours, stale: ageHours === null || ageHours > STALE_AFTER_HOURS },
     },
-    // A late backup does not make the site unhealthy, so it does not change the status.
-    { status: ok ? 200 : 503, headers: { "cache-control": "no-store" } },
+    { status, headers: NO_STORE },
   );
 }

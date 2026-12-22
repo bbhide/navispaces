@@ -1,6 +1,7 @@
 import { allProjects, localityTrend } from "./catalog";
 import { MIN_PROJECTS } from "./filters";
 import { allNodes } from "./nodes";
+import { once } from "./once";
 import type { NodeInfo, Project } from "./types";
 
 /**
@@ -46,7 +47,10 @@ function registeredByQuarter(projects: Project[]): RegisteredQuarter[] {
   const quarters = new Map<string, { value: number; weight: number }[]>();
   for (const p of projects) {
     for (const r of p.registeredPrices) {
-      if (r.sales > 0) quarters.set(r.quarter, [...(quarters.get(r.quarter) ?? []), { value: r.rate, weight: r.sales }]);
+      if (r.sales <= 0) continue;
+      const list = quarters.get(r.quarter) ?? [];
+      list.push({ value: r.rate, weight: r.sales });
+      quarters.set(r.quarter, list);
     }
   }
   return [...quarters]
@@ -57,6 +61,10 @@ function registeredByQuarter(projects: Project[]): RegisteredQuarter[] {
 /** Every area that has a rate page: three or more public projects, and at least one kind of rate to show. */
 export async function allNodeRates(): Promise<NodeRates[]> {
   const [nodes, all] = await Promise.all([allNodes(), allProjects()]);
+  return once(all, "rates", () => build(nodes, all));
+}
+
+async function build(nodes: NodeInfo[], all: Project[]): Promise<NodeRates[]> {
   const out: NodeRates[] = [];
   for (const node of nodes) {
     const projects = all.filter((p) => p.node === node.slug);

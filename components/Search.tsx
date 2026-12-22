@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { applyFilters, cardPrice, PAGE_SIZE, possessionText, priceRange, type FilterState } from "@/lib/filters";
 import { bhkList, distance } from "@/lib/format";
+import { unpackPins, type Pins } from "@/lib/pins";
+import { credit } from "@/lib/publish";
 import { track } from "@/lib/track";
 import type { Card } from "@/lib/types";
 import { CompareToggle } from "./Compare";
@@ -43,7 +45,7 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
     const gone = new AbortController();
     fetch("/api/pins", { signal: gone.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { pins: Card[] }) => setPins(d.pins))
+      .then((d: Pins) => setPins(unpackPins(d)))
       .catch(() => { if (!gone.signal.aborted) setFailed(true); });
     return () => gone.abort();
   }, []);
@@ -192,7 +194,7 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
                 <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
                 <div className="card-price">{cardPrice(c) ?? "No asking price"}{c.tour3d && <> <span className="tag">3D tour</span></>}</div>
                 <div className="card-facts">
-                  <span>{c.bhks.length > 0 ? `${bhkList(c.bhks)} in` : "In"} {c.nodeName}, by {c.developer}</span>
+                  <span>{c.bhks.length > 0 ? `${bhkList(c.bhks)} in` : "In"} {c.nodeName}{c.developer ? `, by ${c.developer}` : c.promoter ? `. ${credit(c)}` : ""}</span>
                   <span>{possessionText(c.status, c.possession)}{c.station ? `, ${distance(c.station.km)} to ${c.station.name} station` : ""}</span>
                 </div>
                 <div className="card-actions">

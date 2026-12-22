@@ -1,7 +1,8 @@
-import { randomInt } from "node:crypto";
+import { randomBytes, randomInt } from "node:crypto";
 import { tx } from "@/lib/db";
 import { LIMITS, clientAddress, reserveSend } from "@/lib/limits";
-import { getSender, hashCode, type Sender } from "@/lib/sms";
+import { knownChallenge, setChallenge } from "@/lib/session";
+import { getSender, hashCode, keyedHash, type Sender } from "@/lib/sms";
 import { passedTurnstile } from "@/lib/turnstile";
 import { otpRequestBody, readBody, refuseOtherOrigin } from "@/lib/validate";
 
@@ -23,22 +24,30 @@ export async function POST(req: Request) {
     return Response.json({ error: "We could not check that you are a person. Try again." }, { status: 403 });
   }
 
+  if (!sender.serves(phone)) return Response.json({ error: "Sign-in by SMS is not switched on yet." }, { status: 503 });
+
+  const challenge = (await knownChallenge()) ?? randomBytes(32).toString("base64url");
+  const challengeHash = keyedHash("challenge", challenge);
   const code = String(randomInt(100000, 1000000));
   const refusal = await tx(async (q) => {
-    const no = await reserveSend(q, phone, clientAddress(req));
+    const no = await reserveSend(q, phone, clientAddress(req), challengeHash);
     if (no) return no;
+    // Long past the end of any lock.
+    await q("delete from otp_codes where expires_at < now() - interval '1 hour'");
     // While the last code is still live its wrong tries carry over, so a resend does not buy more guesses.
     await q(
-      `insert into otps (phone, code_hash, expires_at, attempts) values ($1, $2, now() + make_interval(mins => $3), 0)
-       on conflict (phone) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at,
-         attempts = case when otps.expires_at > now() and otps.locked_until is null then otps.attempts else 0 end,
+      `insert into otp_codes (phone_hash, challenge_hash, code_hash, expires_at)
+       values ($1, $2, $3, now() + make_interval(mins => $4))
+       on conflict (phone_hash, challenge_hash) do update set code_hash = excluded.code_hash, expires_at = excluded.expires_at,
+         attempts = case when otp_codes.expires_at > now() and otp_codes.locked_until is null then otp_codes.attempts else 0 end,
          locked_until = null`,
-      [phone, hashCode(phone, code), LIMITS.codeMinutes],
+      [keyedHash("phone", phone), challengeHash, hashCode(phone, code), LIMITS.codeMinutes],
     );
     return null;
   });
   if (refusal) return Response.json({ error: refusal.error }, { status: refusal.status });
 
+  await setChallenge(challenge);
   try {
     // `demoCode` is in the reply only when the on-screen sender put it there.
     return Response.json({ ok: true, ...(await sender.send(phone, code)) });

@@ -12,7 +12,7 @@ interface AreaFile {
  * and OpenStreetMap outlines as drafts. An outline that is confirmed, or that staff entered, is left alone.
  */
 export async function loadAreas(q: Query, file = path.join(process.cwd(), "data", "node-boundaries.json")): Promise<void> {
-  const { nodes }: AreaFile = JSON.parse(await readFile(file, "utf8"));
+  const { nodes }: AreaFile = JSON.parse(await readFile(/* turbopackIgnore: true */ file, "utf8"));
   await q(
     `insert into nodes (slug, name, sort, lat, lon, centre_approximate, boundary, boundary_source)
      select x.slug, x.name, x.sort, x.lat, x.lon, x.approximate, x.boundary, case when x.boundary is not null then 'osm' end

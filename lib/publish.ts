@@ -6,7 +6,7 @@ export const STALE_AFTER_DAYS = 30;
 export const HIDE_AFTER_DAYS = 45;
 
 export type ReasonCode =
-  | "held" | "facts" | "node" | "position" | "rera" | "qr" | "price-source" | "last-checked" | "future-check" | "unchecked-45-days";
+  | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "last-checked" | "future-check" | "unchecked-45-days";
 
 export interface Reason {
   code: ReasonCode;
@@ -24,11 +24,22 @@ export interface PublishInput {
   lat: number | null;
   lon: number | null;
   positionChecked: boolean;
-  phases: { reraNo: string | null; qrUrl: string | null }[];
+  phases: { reraNo: string | null; qrUrl: string | null; promoter?: string | null }[];
+  /** Where the prices the page shows come from: the cost sheet on a Full page, registered agreements on a Register one. */
   priceSource: string | null;
+  /** What buyers paid, as shown on the page. Only whether there are any matters here. */
+  registeredPrices?: readonly unknown[];
   lastChecked: string | null; // YYYY-MM-DD
   sample: boolean;
 }
+
+/** The companies that filed the project's registrations, each once. Not the developer: buyers may never have heard of them. */
+export function promotersOf(phases: { promoter?: string | null }[]): string[] {
+  return [...new Set(phases.flatMap((h) => h.promoter?.trim() || []))];
+}
+
+/** Who is behind a project, for a list or a card. Only a brand goes without a label. */
+export const credit = (c: { developer: string; promoter?: string | null }): string => c.developer || (c.promoter ? `Promoter: ${c.promoter}` : "");
 
 export interface PublishCheck {
   /** Everything that stops the page being public. Empty means it may be, if staff have switched it on. */
@@ -38,18 +49,32 @@ export interface PublishCheck {
   daysUnchecked: number | null;
 }
 
-/** Why a project may not be public. Uses nothing but its arguments, so admin can run it on an unsaved form. */
+/**
+ * Why a project may not be public. Uses nothing but its arguments, so admin can run it on an unsaved form.
+ *
+ * Two rules, decided on 23 Dec 2026:
+ *
+ * Price source. It is needed only by a page that shows a price. A Full page always does. A Register page never shows
+ * an asking price; it shows registered sales when there are any, and then the source is that record, dated by
+ * `lastChecked`, the day the register was read. A Register project with no registered sales needs no price source,
+ * and having none does not keep it off the site.
+ *
+ * Developer. Most registrations name only the company that filed, not the brand buyers know. Either will do. The page
+ * must then call the company what it is, the registered promoter, and never the developer.
+ */
 export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
   const reasons: Reason[] = [];
   const no = (code: ReasonCode, text: string) => reasons.push({ code, text });
 
   if (p.tier === "held") no("held", p.heldReason ? `Held: ${p.heldReason}` : "Held. Move it to the Full or Register tier first.");
-  if (!p.name?.trim() || !p.developer?.trim() || !p.status) no("facts", "The name, developer or status is missing.");
+  if (!p.name?.trim() || !p.status) no("facts", "The name or status is missing.");
+  if (!p.developer?.trim() && !promotersOf(p.phases).length) no("developer", "There is neither a developer nor a registered promoter.");
   if (!p.node) no("node", "It is not in a published node.");
   if (p.lat === null || p.lon === null || !p.positionChecked) no("position", "Its position on the map has not been checked.");
   if (!p.phases.length || p.phases.some((x) => !x.reraNo?.trim())) no("rera", "A MahaRERA number is missing.");
   if (!p.phases.length || p.phases.some((x) => !x.qrUrl?.trim())) no("qr", "The address for a MahaRERA QR code is missing.");
-  if (!p.priceSource?.trim()) no("price-source", "The price source is missing.");
+  const showsPrice = p.tier === "full" || (p.tier === "register" && Boolean(p.registeredPrices?.length));
+  if (showsPrice && !p.priceSource?.trim()) no("price-source", "The price source is missing.");
 
   // Invented projects do not go out of date, so a demo does not empty itself after 45 days.
   const days = p.lastChecked ? daysSince(p.lastChecked, now) : null;

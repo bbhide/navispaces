@@ -59,6 +59,7 @@ export interface Project {
   id: number;
   slug: string;
   name: string;
+  /** The brand buyers know. "" when only the registered promoter is known: see credit() in lib/publish.ts. */
   developer: string;
   node: string;
   nodeName: string;
@@ -121,7 +122,9 @@ export interface NearPlace {
 export interface Card {
   slug: string;
   name: string;
-  developer: string;
+  developer: string; // "" when no brand is known
+  /** The companies that filed with MahaRERA, only when there is no developer. Show it as "Promoter: ...". */
+  promoter?: string | null;
   node: string;
   nodeName: string;
   tier: Tier;

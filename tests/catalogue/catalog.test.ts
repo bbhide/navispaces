@@ -9,6 +9,8 @@ import {
 import { hasCosts } from "@/lib/cost";
 import { q, tx } from "@/lib/db";
 import { PAGE_SIZE, pageNumber, pageOf } from "@/lib/filters";
+import { packPins, unpackPins } from "@/lib/pins";
+import type { Card } from "@/lib/types";
 import { removeSample } from "@/scripts/load-sample-data.mjs";
 import { call, freshDb } from "../helpers";
 
@@ -187,9 +189,11 @@ test("logChanges keeps only what moved", async () => {
 
 test("GET /api/pins sends every card, bounded, and answers 304 to a repeat", async () => {
   const first = await call(pinsRoute, { url: "/api/pins" });
+  // What the browser unpacks is what the server holds, but for places rounded to about a metre and ten metres.
+  const near = (c: Card) => ({ ...c, lat: expect.closeTo(c.lat, 4), lon: expect.closeTo(c.lon, 4), tour3d: Boolean(c.tour3d), station: c.station && { ...c.station, km: expect.closeTo(c.station.km, 2) } });
+  expect(unpackPins(first.json)).toEqual((await allCards()).map(near));
   expect(first.json.pins).toHaveLength(projectsJson.length);
   expect(first.headers.get("cache-control")).toContain("public");
-  expect(Object.keys(first.json.pins[0])).not.toContain("phases");
   const again = await call(pinsRoute, { url: "/api/pins", headers: { "if-none-match": first.headers.get("etag")! } });
   expect(again.status).toBe(304);
 });
@@ -202,4 +206,13 @@ test("pages of a list", () => {
   expect(pageOf([], 1)).toMatchObject({ items: [], pages: 1 });
   expect(pageNumber(undefined)).toBe(1);
   for (const bad of ["0", "-1", "1.5", "x", ["1", "2"]]) expect(pageOf(list, pageNumber(bad))).toBeNull();
+});
+
+test("pins: a project with nothing optional, and one whose address does not follow its name", () => {
+  const bare: Card = {
+    slug: "old-address", name: "Bare", developer: "D", node: "ulwe", nodeName: "Ulwe", tier: "register", lat: 18.975, lon: 73.026, status: "ready",
+    possession: "", towers: 0, floors: 0, bhks: [0, 4], priceMin: null, priceMax: null, ratePerSqft: null, station: null, lastChecked: "2026-01-01", tour3d: false,
+  };
+  const near = { ...bare, lat: expect.closeTo(bare.lat, 5), lon: expect.closeTo(bare.lon, 5) };
+  expect(unpackPins(JSON.parse(JSON.stringify(packPins([bare, { ...bare, slug: "bare-ulwe" }]))))).toEqual([near, { ...near, slug: "bare-ulwe" }]);
 });

@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { q } from "@/lib/db";
+import { day } from "@/lib/format";
+import { freshness } from "@/lib/import/freshness";
 import { tierCounts } from "@/lib/import/review";
+import { HIDE_AFTER_DAYS } from "@/lib/publish";
 import { checkStaff } from "@/lib/staff";
 import { ImportButtons } from "./ImportButtons";
 
@@ -17,11 +20,12 @@ interface Run {
 
 const when = (d: Date) => d.toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
 const n = (v: number | null) => (v === null ? "" : v.toLocaleString("en-IN"));
+const ago = (days: number | null) => (days === null ? "" : days < 1 ? "today" : days === 1 ? "1 day ago" : `${n(days)} days ago`);
 const STATUS = { running: "Running", done: "Finished", refused: "Refused", failed: "Failed" };
 
 export default async function ImportsPage() {
   if (!(await checkStaff("data")).ok) return null; // the layout says why
-  const [runs, areas] = await Promise.all([q<Run>("select * from import_runs order by id desc limit 30"), tierCounts()]);
+  const [runs, areas, fresh] = await Promise.all([q<Run>("select * from import_runs order by id desc limit 30"), tierCounts(), freshness()]);
   const total = areas.reduce((t, a) => ({ full: t.full + a.full, register: t.register + a.register, held: t.held + a.held }), { full: 0, register: 0, held: 0 });
 
   return (
@@ -32,6 +36,24 @@ export default async function ImportsPage() {
         never publishes a project, and never marks a position as checked.
       </p>
       <ImportButtons ready={Boolean(process.env.RERA_EXTRACT_DIR)} running={runs.some((r) => r.status === "running")} />
+
+      {fresh.extractAt && (
+        <section>
+          <h2>How old the records are</h2>
+          <p>
+            The newest extract was made {ago(fresh.extractDays)}, on {when(fresh.extractAt)}.{" "}
+            {fresh.newestRead && fresh.oldestRead && (
+              <>The MahaRERA records in it were read between {day(fresh.oldestRead)} and {day(fresh.newestRead)}, the newest {ago(fresh.newestReadDays)}. That is the date that counts.</>
+            )}
+          </p>
+          <p>
+            A Register page is hidden when its record was read {HIDE_AFTER_DAYS} days ago or more.{" "}
+            <b>{fresh.hidden ? `${n(fresh.hidden)} published ${fresh.hidden === 1 ? "page is" : "pages are"} hidden for this reason alone.` : "No published page is hidden for this reason alone."}</b>
+            {fresh.waiting > 0 && ` ${n(fresh.waiting)} more, not yet published, could not be shown for the same reason.`}
+            {(fresh.hidden > 0 || fresh.waiting > 0) && " Read the records again in RERA Inspector, make a new extract and import it."}
+          </p>
+        </section>
+      )}
 
       <section>
         <h2>Runs</h2>

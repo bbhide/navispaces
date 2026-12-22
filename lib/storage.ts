@@ -91,7 +91,7 @@ export async function putImage(bytes: Buffer, type: ImageType): Promise<string> 
     return `${remote.site}/${key}`;
   }
   await mkdir(mediaDir(), { recursive: true });
-  await writeFile(path.join(mediaDir(), key), bytes, { flag: "wx" });
+  await writeFile(path.join(/* turbopackIgnore: true */ mediaDir(), key), bytes, { flag: "wx" });
   return `/media/${key}`;
 }
 

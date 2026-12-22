@@ -4,39 +4,52 @@ import { LIMITS, lockedMessage } from "@/lib/limits";
 import {
   changeConsent,
   createSession,
+  forgetChallenge,
   insertEvent,
+  knownChallenge,
   knownVisitor,
   maskPhone,
   newVisitor,
+  privateJson,
   rescore,
   setSessionCookie,
   visitorId,
 } from "@/lib/session";
-import { hashCode, sameHash } from "@/lib/sms";
+import { hashCode, keyedHash, sameHash } from "@/lib/sms";
 import { otpVerifyBody, readBody, refuseOtherOrigin } from "@/lib/validate";
 
-/** Counts the try and checks it. Returns why it failed, or null. */
-async function refuseCode(q: Q, phone: string, code: string): Promise<{ status: number; error: string } | null> {
+const NO_CODE = "Ask for a code on this device first.";
+
+/**
+ * Counts the try and checks it. Returns why it failed, or null. Only the browser that asked for a code has one to
+ * try: anyone else finds no row, so a stranger's guesses count against nobody.
+ */
+async function refuseCode(q: Q, phone: string, code: string, challenge: string | null): Promise<{ status: number; error: string } | null> {
+  if (!challenge) return { status: 400, error: NO_CODE };
+  const key = [keyedHash("phone", phone), keyedHash("challenge", challenge)];
   // The try is counted by the same statement that decides it is allowed, so guesses sent together cannot
   // share one count. The fifth try starts the lock; if it is right, the row is deleted and the lock with it.
   const [row] = await q<{ code_hash: string; attempts: number }>(
-    `update otps set attempts = attempts + 1,
-       locked_until = case when attempts + 1 >= $2 then now() + make_interval(mins => $3) end
-     where phone = $1 and attempts < $2 and expires_at > now() and locked_until is null
+    `update otp_codes set attempts = attempts + 1,
+       locked_until = case when attempts + 1 >= $3 then now() + make_interval(mins => $4) end
+     where phone_hash = $1 and challenge_hash = $2 and attempts < $3 and expires_at > now() and locked_until is null
      returning code_hash, attempts`,
-    [phone, LIMITS.tries, LIMITS.lockMinutes],
+    [...key, LIMITS.tries, LIMITS.lockMinutes],
   );
   if (row) {
-    if (sameHash(row.code_hash, hashCode(phone, code))) return null;
+    if (sameHash(row.code_hash, hashCode(phone, code))) {
+      await q("delete from otp_codes where phone_hash = $1", [key[0]]);
+      return null;
+    }
     if (row.attempts >= LIMITS.tries) return { status: 429, error: lockedMessage(LIMITS.lockMinutes) };
     return { status: 400, error: "That code does not match. Check it and try again." };
   }
   const [otp] = await q<{ minutes: number | null }>(
     `select case when locked_until > now() then ceil(extract(epoch from locked_until - now()) / 60)::int end as minutes
-     from otps where phone = $1`,
-    [phone],
+     from otp_codes where phone_hash = $1 and challenge_hash = $2`,
+    key,
   );
-  if (!otp) return { status: 400, error: "Request a code first." };
+  if (!otp) return { status: 400, error: NO_CODE };
   if (otp.minutes) return { status: 429, error: lockedMessage(otp.minutes) };
   return { status: 400, error: "That code has expired. Request a new one." };
 }
@@ -47,6 +60,7 @@ export async function POST(req: Request) {
   const { data: body, error } = await readBody(req, otpVerifyBody);
   if (error) return error;
   const { phone, code } = body;
+  const challenge = await knownChallenge();
 
   // A browser already joined to someone else's number gets a new id, so two people's activity never mixes.
   const known = await knownVisitor();
@@ -56,9 +70,8 @@ export async function POST(req: Request) {
 
   const result = await tx(async (q) => {
     // A wrong code returns rather than throws, so that the counted try is kept.
-    const failed = await refuseCode(q, phone, code);
+    const failed = await refuseCode(q, phone, code, challenge);
     if (failed) return { failed };
-    await q("delete from otps where phone = $1", [phone]);
 
     const [{ id }] = await q<{ id: string }>(
       `insert into leads (id, phone) values ($1, $2)
@@ -80,8 +93,9 @@ export async function POST(req: Request) {
   if (result.failed) return Response.json({ error: result.failed.error }, { status: result.failed.status });
 
   await setSessionCookie(result.token);
+  await forgetChallenge();
   await rescore(result.id);
-  return Response.json({
+  return privateJson({
     ok: true,
     lead: { phone: maskPhone(phone), consentContact: result.consent.contact, consentAlerts: result.consent.alerts },
   });

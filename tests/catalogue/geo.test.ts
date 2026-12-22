@@ -32,7 +32,7 @@ test("several polygons", () => {
 test("nodeForPoint finds the node whose boundary holds the point, and does not guess", async () => {
   await q("update nodes set boundary = null");
   expect(await nodeForPoint(at(73.114, 18.9945))).toBeNull(); // Panvel's own centre, but no boundary on file
-  await q("update nodes set boundary = $1 where slug = 'panvel'", [JSON.stringify({ type: "Polygon", coordinates: [box(73.1, 18.9, 73.2, 19.1)] })]);
+  await q("update nodes set boundary = $1, boundary_status = 'confirmed' where slug = 'panvel'", [JSON.stringify({ type: "Polygon", coordinates: [box(73.1, 18.9, 73.2, 19.1)] })]);
   clearCached();
   expect((await nodeForPoint(at(73.114, 18.9945)))?.slug).toBe("panvel");
   expect(await nodeForPoint(at(73, 18.9945))).toBeNull();

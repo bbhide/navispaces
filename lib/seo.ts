@@ -99,7 +99,7 @@ export function projectMeta(p: Project, c: Card): Metadata {
   return {
     title: `${p.name}, ${p.nodeName}: ${parts.join(", ")}`,
     description:
-      `${p.name} by ${p.developer}${what ? `: ${what}` : ` in ${p.nodeName}, Navi Mumbai`}. ` +
+      `${p.name}${p.developer ? ` by ${p.developer}` : ""}${what ? `: ${what}` : ` in ${p.nodeName}, Navi Mumbai`}. ` +
       (from
         ? `Full cost breakdown${p.priceHistory.length ? ", price history" : ""} and MahaRERA details.`
         : `Registration details, possession and nearby stations. MahaRERA record read ${day(p.lastChecked)}.`),

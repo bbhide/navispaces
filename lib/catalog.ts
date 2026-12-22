@@ -1,8 +1,9 @@
 import { revalidatePath } from "next/cache";
+import { listNames } from "./compare";
 import { q, tx, type Query } from "./db";
 import { km } from "./geo";
 import { cached, clearCached } from "./nodes";
-import { publishCheck, type Reason } from "./publish";
+import { promotersOf, publishCheck, type Reason } from "./publish";
 import type { Card, Config, Media, NearPlace, Phase, Place, Project, Status, Tier } from "./types";
 
 /**
@@ -163,7 +164,7 @@ function merge(row: Row): AdminProject {
   const lastChecked = (full ? s?.last_checked : r?.read_on) ?? null;
   const check = publishCheck({
     tier: row.tier, heldReason: row.held_reason, name, developer, status, node: row.node_published ? row.node : null, lat, lon,
-    positionChecked: row.position_checked, phases, priceSource, lastChecked, sample: row.sample,
+    positionChecked: row.position_checked, phases, priceSource, registeredPrices: row.paid, lastChecked, sample: row.sample,
   });
   return {
     id: row.id,
@@ -425,6 +426,7 @@ function card(p: Project, places: Place[]): Card {
     slug: p.slug,
     name: p.name,
     developer: p.developer,
+    ...(!p.developer && { promoter: listNames(promotersOf(p.phases)) || null }),
     node: p.node,
     nodeName: p.nodeName,
     tier: p.tier,

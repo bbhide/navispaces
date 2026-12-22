@@ -1,5 +1,5 @@
 import { q } from "./db";
-import { inBoundary } from "./geo";
+import { outlineFor, type Outline } from "./import/rules";
 import type { NodeInfo } from "./types";
 
 /** How long a server process may keep what it read. An admin save clears it at once; an import shows within this. */
@@ -46,8 +46,15 @@ export async function getNode(slug: string): Promise<NodeInfo | undefined> {
   return (await allNodes()).find((n) => n.slug === slug);
 }
 
-/** The node whose boundary holds this point, published or not. Null when none does: never guess from the nearest. */
+/**
+ * The node whose confirmed outline holds this point, published or not. Null when none does: never guess from the
+ * nearest, and never from a draft outline. Where two hold it, the smaller one, as the import decides it.
+ */
 export async function nodeForPoint(p: { lat: number; lon: number }): Promise<NodeInfo | null> {
-  const nodes = await cached("nodes", adminNodes);
-  return nodes.find((n) => n.boundary && inBoundary(p, n.boundary)) ?? null;
+  const [nodes, outlines] = await Promise.all([
+    cached("nodes", adminNodes),
+    cached("outlines", () => q<Outline>("select slug, boundary, true as confirmed from nodes where boundary is not null and boundary_status = 'confirmed' order by sort, slug")),
+  ]);
+  const slug = outlineFor(p, outlines)?.slug;
+  return nodes.find((n) => n.slug === slug) ?? null;
 }

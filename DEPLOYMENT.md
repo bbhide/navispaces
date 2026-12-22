@@ -83,11 +83,25 @@ The same release changes what the app needs, so do these **before** it, in this 
    ```
 
 2. Add to `/etc/navispaces.env`: `OTP_KEY` (`openssl rand -hex 32`), `JOB_KEY` (`openssl rand -hex 16`), and either
-   the `MSG91_*` settings with `SMS_SENDER=msg91`, or, only while the site is a demo, `ALLOW_SCREEN_OTP=1`. Without
-   one of these, nobody can sign in.
+   the `MSG91_*` and Turnstile settings with `SMS_SENDER=msg91`, or, only while the site is a demo, `ALLOW_SCREEN_OTP=1`
+   with `SCREEN_OTP_NUMBERS`. Without one of these, nobody can sign in. See "Sign-in while the site is a demo".
 3. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
    closed to everyone.
 4. Release, then add the first admin ("Staff").
+
+### Sign-in while the site is a demo
+
+Until real SMS works, the code is shown on the page. Whoever asks for a code can then sign in as that number, so it
+works only for the numbers you list. In `/etc/navispaces.env`:
+
+```
+ALLOW_SCREEN_OTP=1
+SCREEN_OTP_NUMBERS=<number>,<number>
+```
+
+List only the team's own numbers, never a customer's: anyone who guesses a listed number can sign in as it. Every
+other number is told "Sign-in by SMS is not switched on yet." and gets no code. On the day MSG91 goes live, remove
+both lines, set `SMS_SENDER=msg91`, and restart.
 
 ### Undo a release
 
@@ -108,8 +122,11 @@ git revert --no-edit HEAD && git push
 ## Check a release
 
 ```bash
+read -rs JOB_KEY && export JOB_KEY      # paste JOB_KEY from the server's settings
 scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)"
 ```
+
+The commit is shown only to a caller with `JOB_KEY`. Without the key, leave the commit out; the rest is still checked.
 
 It checks status codes, the http redirect, headers, `robots.txt`, `/api/health` and that lead data is closed. Then by
 hand:
@@ -121,8 +138,9 @@ hand:
 Check the production build, not only `npm run dev`. The two load stylesheets in a different order, which once hid
 the map on the live site while it worked in development.
 
-`/api/health` answers 200 with the release commit, the database kind and the age of the last backup, after a real
-query. It answers 503 when the query fails. A late backup is reported (`"stale":true`) but does not change the status.
+`/api/health` makes a real query and answers 200 with `{"ok":true}`, or 503 when the query fails. A request made on
+the server itself, or one carrying `JOB_KEY` in the `x-job-key` header, also gets the release commit, the database kind
+and the age of the last backup. A late backup is reported (`"stale":true`) but does not change the status.
 
 ## Environment variables
 
@@ -138,10 +156,11 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `MEDIA_DIR` | Folder for uploaded pictures when R2 is not set up. The app serves them at `/media/...` once permission is on file and the project is published | Run | `media/` in `DATA_DIR`, else `.data/media` |
 | `OTP_KEY` | Key for hashing sign-in codes | Run | Production refuses to start |
 | `SMS_SENDER` | `msg91` for real SMS, `screen` to show the code on the page | Run | `screen` |
-| `ALLOW_SCREEN_OTP` | `1` allows `screen` in production. Demo only; anyone can sign in as any number | Run | Nobody can sign in on `screen` in production |
+| `ALLOW_SCREEN_OTP` | `1` allows `screen` in production, for the numbers in `SCREEN_OTP_NUMBERS`. Demo only | Run | Nobody can sign in on `screen` in production |
+| `SCREEN_OTP_NUMBERS` | The numbers `screen` serves in production, separated by commas. The team's own numbers only: anyone can sign in as them | Run | No number is served |
 | `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | The SMS provider's key and DLT template | Run | `msg91` fails: no codes are sent |
 | `SMS_DAILY_CAP` | Ceiling on sign-in codes in 24 hours | Run | 500 |
-| `TURNSTILE_SECRET` | Cloudflare Turnstile check before a code is sent. Set with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither | Run | No check |
+| `TURNSTILE_SECRET` | Cloudflare Turnstile check before a code is sent. Set with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither | Run | No check on `screen`. With `msg91` in production, no codes are sent |
 | `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) | Run | Staff pages are closed to everyone |
 | `CF_ACCESS_AUD` | Audience tag of the Access application | Run | Staff pages are closed to everyone |
 | `STAFF_DEV_EMAIL` | Local development only: signs this staff member in | Run | No effect. Ignored in production |
@@ -151,7 +170,7 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ALERT_TEMPLATE` | The WhatsApp provider and approved template for alerts | Run | Alerts stay queued and are dropped after 7 days |
 | `WHATSAPP_TEMPLATE_LANG` | Language code of that template | Run | `en` |
 | `ALERTS_DAILY_CEILING` | Most alerts sent a day, to everyone | Run | 500. A value that is not a number stops sending |
-| `JOB_KEY` | Lets the escalation and alert timers call the app | Run | Those routes answer 503 and the timers stay off |
+| `JOB_KEY` | Lets the escalation and alert timers call the app, and shows the detail of `/api/health` | Run | Those routes answer 503 and the timers stay off |
 | `APP_URL` | Where the two job scripts call the app | Run | `http://127.0.0.1:3000` |
 | `CF_ZONE_ID`, `CF_PURGE_TOKEN` | The zone, and a token that may purge its cache. Changed pages are cleared from Cloudflare after a save. Both or neither | Run | Old pages are served until they expire |
 | `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
@@ -181,8 +200,8 @@ systemd sets `STATE_DIRECTORY` for the monitor.
 | `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions | Deploy | Uses `gh` if signed in, else warns and skips |
 | `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | Clears the cache after a release. A token with Cache Purge only. Needs the `cf` CLI | Deploy | Warns; purge by hand |
 
-Set for one command only: `SKIP_CI_CHECK=1`, `REBUILD=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
-`CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET` (`check-release.sh`); `NAVISPACES_ROOT`, `HEALTH_TRIES` (trying the
+Set for one command only: `SKIP_CI_CHECK=1`, `REBUILD=1`, `ALLOW_NO_REALIP=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
+`CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `JOB_KEY` (`check-release.sh`); `NAVISPACES_ROOT`, `HEALTH_TRIES` (trying the
 scripts against a throwaway folder).
 
 `/etc/navispaces-backup.env` is described under "Backups". `backup.sh` also reads `BACKUP_S3_PREFIX` (default
@@ -290,7 +309,8 @@ DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" node --e
 
 Both ids are in `lib/site.ts` and loaded by `components/Analytics.tsx`. They load only in a build made with
 `SITE_URL=https://navispaces.com`, which is what `deploy/update.sh` does, so local and staging visits are not counted.
-They never load on `/desk` or `/admin`, because those pages show buyers' phone numbers.
+They never load on `/desk` or `/admin`, because those pages show buyers' phone numbers. A link between a public page
+and a staff page must load the page afresh (`components/SiteLink.tsx`), or the scripts would keep running.
 
 Never send a phone number in an event. To count call back requests as conversions, mark `generate_lead` as a key
 event in the Analytics property.
@@ -372,7 +392,7 @@ A second small instance at `staging.navispaces.com`, where changes are tried and
 
 1. New Lightsail instance, set up as under "Set up a new server", with its own database (its own PGlite folder, or a
    separate Postgres database and user). Never copy live leads into it.
-2. Its own secrets: new `OTP_KEY`, `JOB_KEY`, and `ALLOW_SCREEN_OTP=1` unless testing real SMS.
+2. Its own secrets: new `OTP_KEY`, `JOB_KEY`, and `ALLOW_SCREEN_OTP=1` with `SCREEN_OTP_NUMBERS` unless testing real SMS.
 3. In `/etc/navispaces-deploy.env`: `SITE_URL=https://staging.navispaces.com` and `DOMAIN=staging.navispaces.com`.
    Leave `CLOUDFLARE_API_TOKEN` out: a purge would clear the live site's cache.
 4. Proxied A record `staging` to its address. The same origin certificate (`*.navispaces.com`) works.
@@ -413,7 +433,8 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    ```
 
 4. Tell nginx which addresses belong to Cloudflare, so rate limits apply per visitor. Repeat this if Cloudflare
-   changes its ranges.
+   changes its ranges. `update.sh` stops when this file is missing, because all visitors would then share one set of
+   limits. `ALLOW_NO_REALIP=1` overrides it for one run, for a server that is not behind Cloudflare.
 
    ```bash
    { for r in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do echo "set_real_ip_from $r;"; done; echo "real_ip_header CF-Connecting-IP;"; } | sudo tee /etc/nginx/conf.d/cloudflare-realip.conf
@@ -434,6 +455,14 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    server.
 
 To move existing leads, restore a backup (above).
+
+## Before go-live
+
+- `public/tours/kalpataru-grande-a.html` is a real developer's walkthrough, shown nowhere until permission is in
+  writing. The file itself is in this public repository, so anyone can read it there. It must move to private storage
+  or be removed. Removing it does not take it out of the history, which is already public: the owner decides whether
+  to rewrite that too.
+- Remove `ALLOW_SCREEN_OTP` and `SCREEN_OTP_NUMBERS`, and set up MSG91 and Turnstile.
 
 ## Recovery rehearsal
 
@@ -482,7 +511,7 @@ alerts below still need a tool to raise them.
 | Health check failing | Open the site. `sudo systemctl status navispaces nginx`, then `sudo journalctl -u navispaces -n 100`. 503 means the database: check the provider, disk space and `DATABASE_URL`. If it began with a release, `rollback.sh` |
 | Error rate high | Read the logs for the first error. If it began with a release, `rollback.sh` |
 | SMS failures | Check the MSG91 balance, template status and service page. The log shows the HTTP status |
-| SMS spend near or above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, turn on Turnstile, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
+| SMS spend near or above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, check that Turnstile is on, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
 | Disk above 80% | `df -h`, then `sudo du -sh /srv/navispaces/releases/* /var/lib/navispaces /var/log`. Remove releases that are not live; `sudo journalctl --vacuum-time=14d` |
 | Last backup older than 26 hours | `systemctl list-timers navispaces-backup.timer`, `sudo journalctl -u navispaces-backup -n 50`, fix, then `sudo systemctl start navispaces-backup`. Confirm the app is running |
 

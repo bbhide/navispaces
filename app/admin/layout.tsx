@@ -11,13 +11,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const check = await checkStaff("data");
   if (!check.ok)
     return (
-      <main className="page">
+      <main className="page" data-clarity-mask="true">
         <h1>Admin</h1>
         <p className="error desk-foot" role="alert">{check.error}</p>
       </main>
     );
   return (
-    <div className="admin">
+    <div className="admin" data-clarity-mask="true">
       <AdminNav admin={check.staff.role === "admin"} name={check.staff.name} />
       <main className="admin-main">{children}</main>
     </div>

@@ -7,8 +7,9 @@ import { POST as erase } from "@/app/api/me/delete/route";
 import { GET as me } from "@/app/api/me/route";
 import { POST as request } from "@/app/api/otp/request/route";
 import { POST as verify } from "@/app/api/otp/verify/route";
+import { GET as saved } from "@/app/api/saved/route";
 import { q } from "@/lib/db";
-import { LIMITS, clientAddress } from "@/lib/limits";
+import { LIMITS, allowEvent, clientAddress, fromThisServer } from "@/lib/limits";
 import { getSender } from "@/lib/sms";
 import { browser, freshDb } from "../helpers";
 
@@ -47,7 +48,7 @@ describe("codes", () => {
   test("a requested code signs in, once", async () => {
     const sent = await post(request, { phone: "+91 90000 00001" });
     const code = sent.json.demoCode;
-    const [row] = await q<{ code_hash: string }>("select code_hash from otps");
+    const [row] = await q<{ code_hash: string }>("select code_hash from otp_codes");
     expect(row.code_hash).not.toContain(code);
     const done = await post(verify, { phone: PHONE, code });
     expect(done.json.lead.phone).toBe("90xxxxxx01");
@@ -67,17 +68,17 @@ describe("codes", () => {
     expect(again.json.demoCode).toBeUndefined();
     expect((await post(verify, { phone: PHONE, code: json.demoCode })).status).toBe(429);
 
-    await q("update otps set locked_until = now() - interval '1 second', expires_at = now() - interval '5 minutes'");
+    await q("update otp_codes set locked_until = now() - interval '1 second', expires_at = now() - interval '5 minutes'");
     expect((await signIn()).status).toBe(200);
   });
 
   test("guesses sent together cannot share a try", async () => {
     const { json } = await post(request, { phone: PHONE });
     const all = await Promise.all(
-      Array.from({ length: 12 }, () => post(verify, { phone: PHONE, code: wrong(json.demoCode) }, browser())),
+      Array.from({ length: 12 }, () => post(verify, { phone: PHONE, code: wrong(json.demoCode) })),
     );
     expect(all.filter((r) => r.status === 400)).toHaveLength(4);
-    expect(await one("select attempts as n from otps")).toBe(5);
+    expect(await one("select attempts as n from otp_codes")).toBe(5);
   });
 
   test("a resend keeps the count of wrong tries", async () => {
@@ -89,9 +90,31 @@ describe("codes", () => {
     expect((await post(verify, { phone: PHONE, code: wrong(next.json.demoCode) })).status).toBe(429);
   });
 
+  test("a stranger who knows the number cannot use up its tries, replace its code or lock it", async () => {
+    const mine = await post(request, { phone: PHONE });
+    expect(mine.setCookies.find((c) => c.name === "otp")?.options).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/" });
+    // Without a code of their own, their guesses are refused and count against nobody.
+    const stranger = browser();
+    for (let i = 0; i < 6; i++) expect((await post(verify, { phone: PHONE, code: wrong(mine.json.demoCode) }, stranger)).status).toBe(400);
+    expect((await post(verify, { phone: PHONE, code: mine.json.demoCode }, stranger)).status).toBe(400);
+    const forged = browser();
+    await forged.call(async () => new Response(null), { cookies: { otp: "made-up" } });
+    expect((await post(verify, { phone: PHONE, code: mine.json.demoCode }, forged)).status).toBe(400);
+    expect(await one("select attempts as n from otp_codes")).toBe(0);
+    // With one, they lock only themselves out.
+    await wait("1 minute");
+    const theirs = await post(request, { phone: PHONE }, stranger);
+    for (let i = 0; i < 5; i++) await post(verify, { phone: PHONE, code: wrong(theirs.json.demoCode) }, stranger);
+    expect((await post(verify, { phone: PHONE, code: theirs.json.demoCode }, stranger)).status).toBe(429);
+    const done = await post(verify, { phone: PHONE, code: mine.json.demoCode });
+    expect(done.status).toBe(200);
+    expect(done.cookies.otp).toBeUndefined();
+    expect(await one("select count(*)::int as n from otp_codes")).toBe(0);
+  });
+
   test("an expired code is refused", async () => {
     const { json } = await post(request, { phone: PHONE });
-    await q("update otps set expires_at = now() - interval '1 second'");
+    await q("update otp_codes set expires_at = now() - interval '1 second'");
     expect((await post(verify, { phone: PHONE, code: json.demoCode })).json.error).toMatch(/expired/);
   });
 
@@ -123,6 +146,20 @@ describe("codes", () => {
     expect((await post(request, { phone: PHONE }, me1, { "x-forwarded-for": "203.0.113.8" })).status).toBe(200);
   });
 
+  test("daily limit per address, whole IPv6 network included", async () => {
+    const send = (i: number, last: string) =>
+      post(request, { phone: `92000000${String(i).padStart(2, "0")}` }, me1, { "x-forwarded-for": `2001:db8:1:2::${last}` });
+    for (let i = 0; i < LIMITS.perAddressDay; i++) {
+      if (i % 20 === 0) await wait("61 minutes");
+      expect((await send(i, i.toString(16))).status).toBe(200);
+    }
+    await wait("61 minutes");
+    expect((await send(98, "ffff")).status).toBe(429);
+    expect((await post(request, { phone: PHONE }, me1, { "x-forwarded-for": "2001:db8:1:3::1" })).status).toBe(200);
+    await wait("24 hours");
+    expect((await send(99, "1")).status).toBe(200);
+  });
+
   test("daily ceiling refuses and logs", async () => {
     vi.stubEnv("SMS_DAILY_CAP", "1");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -150,12 +187,42 @@ describe("codes", () => {
     vi.stubEnv("ALLOW_SCREEN_OTP", "");
     expect(() => getSender()).toThrow(/not allowed in production/);
     vi.stubEnv("ALLOW_SCREEN_OTP", "1");
+    expect(getSender().serves(PHONE)).toBe(false);
+    vi.stubEnv("SCREEN_OTP_NUMBERS", " +91 90000 00001, 09000000003,,nonsense");
+    expect(["9000000001", "9000000003", "9000000002"].map((p) => getSender().serves(p))).toEqual([true, true, false]);
     expect(await getSender().send(PHONE, "123456")).toEqual({ demoCode: "123456" });
     const { hashCode } = await import("@/lib/sms");
     expect(() => hashCode(PHONE, "123456")).toThrow(/OTP_KEY/);
     const { default: config } = await import("@/next.config");
     expect(() => config("phase-production-server")).toThrow(/OTP_KEY/);
     expect(config("phase-production-build").poweredByHeader).toBe(false);
+  });
+
+  test("in production a number that is not listed gets no code from the screen sender", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("OTP_KEY", "test");
+    vi.stubEnv("ALLOW_SCREEN_OTP", "1");
+    vi.stubEnv("SCREEN_OTP_NUMBERS", "9000000003");
+    const { SITE } = await import("@/lib/site");
+    const from = { origin: new URL(SITE.url).origin };
+    const no = await post(request, { phone: PHONE }, me1, from);
+    expect(no.status).toBe(503);
+    expect(no.json).toEqual({ error: "Sign-in by SMS is not switched on yet." });
+    expect(await one("select count(*)::int as n from otp_codes")).toBe(0);
+    expect(await one("select count(*)::int as n from otp_sends")).toBe(0);
+    expect((await post(request, { phone: "9000000003" }, me1, from)).json.demoCode).toMatch(/^\d{6}$/);
+  });
+
+  test("production does not send real SMS without Turnstile", () => {
+    vi.stubEnv("SMS_SENDER", "msg91");
+    vi.stubEnv("MSG91_AUTH_KEY", "test");
+    vi.stubEnv("MSG91_TEMPLATE_ID", "test");
+    vi.stubEnv("TURNSTILE_SECRET", "");
+    expect(() => getSender()).not.toThrow();
+    vi.stubEnv("NODE_ENV", "production");
+    expect(() => getSender()).toThrow(/TURNSTILE_SECRET is not set/);
+    vi.stubEnv("TURNSTILE_SECRET", "test");
+    expect(() => getSender()).not.toThrow();
   });
 
   test("Turnstile is checked when its secret is set", async () => {
@@ -173,6 +240,9 @@ describe("codes", () => {
     expect(of("::ffff:203.0.113.7")).toBe("203.0.113.7");
     expect(of("2001:db8:1:2:3:4:5:6")).toBe(of("2001:0db8:1:2::9"));
     expect(of("2001:db8::1")).toBe("2001:db8:0:0");
+    const local = (v: string) => fromThisServer(new Request("http://x", { headers: { "x-forwarded-for": v } }));
+    expect(["127.0.0.1", "::1", "::ffff:127.0.0.1"].map(local)).toEqual([true, true, true]);
+    expect(["203.0.113.7", "127.0.0.1, 203.0.113.7", "127.0.0.1.evil", "::2", ""].map(local)).toEqual(Array(5).fill(false));
   });
 });
 
@@ -240,6 +310,23 @@ test("delete my data removes everything about the person and nobody else", async
   expect((await other.call(me)).json.lead).not.toBeNull();
 });
 
+test("after signing out, the next person's activity is not added to the first one's lead", async () => {
+  await signIn();
+  const vid = (await post(events, { type: "search" })).cookies.vid;
+  expect((await post(logout)).cookies.vid).toBeUndefined();
+  const next = await post(events, { type: "project_view" });
+  expect(next.cookies.vid).not.toBe(vid);
+  expect(await one("select count(*)::int as n from events e join visitors v on v.id = e.visitor_id where v.lead_id is null")).toBe(1);
+});
+
+test("no cache may keep a reply that depends on who is signed in", async () => {
+  const get = async (h: Handler) => (await me1.call(h)).headers.get("cache-control");
+  expect([await get(me), await get(saved)]).toEqual(["private, no-store", "private, no-store"]);
+  expect((await signIn()).headers.get("cache-control")).toBe("private, no-store");
+  expect([await get(me), await get(saved)]).toEqual(["private, no-store", "private, no-store"]);
+  for (const h of [consent, logout]) expect((await post(h)).headers.get("cache-control")).toBe("private, no-store");
+});
+
 test("a second person on the same browser does not inherit the first one's activity", async () => {
   await signIn();
   await post(logout);
@@ -284,5 +371,31 @@ describe("events", () => {
     ]);
     expect((await post(events, { type: "search" })).status).toBe(429);
     expect((await post(events, { type: "search" }, browser())).status).toBe(200);
+  });
+
+  test("new visitors are capped per address, with or without a made-up cookie", async () => {
+    const from = { "x-forwarded-for": "203.0.113.7" };
+    expect((await post(events, { type: "search" }, me1, from)).status).toBe(200);
+    await q("update address_use set n = $1 where kind = 'visitor'", [LIMITS.visitorsPerAddressDay]);
+    const fresh = await post(events, { type: "search" }, browser(), from);
+    expect(fresh.status).toBe(429);
+    expect(fresh.setCookies).toHaveLength(0);
+    const forged = browser();
+    await forged.call(async () => new Response(null), { cookies: { vid: crypto.randomUUID() } });
+    expect((await post(events, { type: "search" }, forged, from)).status).toBe(429);
+    expect(await one("select count(*)::int as n from visitors")).toBe(1);
+    // Someone already here carries on, and other addresses are not affected.
+    expect((await post(events, { type: "search" }, me1, from)).status).toBe(200);
+    expect((await post(events, { type: "search" }, browser(), { "x-forwarded-for": "203.0.113.8" })).status).toBe(200);
+  });
+
+  test("events are capped per address, and old counts are cleared", async () => {
+    const vid = (await post(events, { type: "search" })).cookies.vid;
+    await q("insert into address_use (day, ip_hash, kind, n) values (current_date - 5, 'old', 'event', 9)");
+    await q("update address_use set n = $1 where kind = 'event' and ip_hash <> 'old'", [LIMITS.eventsPerAddressDay - 1]);
+    expect(await allowEvent(vid, "unknown")).toBe(true);
+    expect(await allowEvent(vid, "unknown")).toBe(false);
+    expect(await allowEvent(vid, "203.0.113.9")).toBe(true);
+    expect(await one("select count(*)::int as n from address_use where ip_hash = 'old'")).toBe(0);
   });
 });

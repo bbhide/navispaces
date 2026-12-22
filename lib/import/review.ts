@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { Refusal } from "@/lib/admin/http";
 import { changeWithin, refresh, type Touched } from "@/lib/admin/save";
@@ -122,25 +123,82 @@ export async function decide(staff: Who, id: number, d: z.output<typeof decision
   await refresh(touched);
 }
 
-export const trustedBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(PER_PAGE) });
+// Accepting an area's trusted positions together.
 
-/** Accepts trusted positions as they stand. Any that is no longer trusted stops the lot, so staff look again. */
-export async function acceptTrusted(staff: Who, ids: number[]): Promise<void> {
-  const touched = await tx(async (run) => {
-    const rows = await run<Pin & { id: number }>(
-      
-      `select p.id, v.lat, v.lon, v.node from position_reviews v join projects p on p.id = v.project_id
-       where p.id = any($1::int[]) and ${STATE} = 'trusted' order by p.id for update of p, v`, [ids]);
-    if (rows.length !== new Set(ids).size) throw new Refusal("Some of these have changed. Reload the page and look again.", 409);
-    const out: Touched[] = [];
-    for (const r of rows) out.push(await accept(run, staff, r.id, r));
-    await assess(run, `staff:${staff.email}`);
-    return out;
-  });
-  await refresh(touched);
+/**
+ * What a batch may hold: trusted by every rule, inside the confirmed outline of the area it goes to, and with nothing
+ * of staff's in its way. A pin staff moved, or an area they chose, stays in the queue to be looked at singly.
+ */
+const BATCH = `from position_reviews v join projects p on p.id = v.project_id join nodes n on n.slug = v.node
+  where v.state = 'trusted' and v.code is null and v.lat is not null and n.boundary_status = 'confirmed' and n.boundary is not null
+    and not p.position_checked and p.lat is null and (p.node_set_by is null or p.node = v.node)`;
+const SAMPLE = 20;
+
+interface BatchRow { id: number; slug: string; lat: number; lon: number; published: boolean }
+const batchRows = (run: Query, node: string, lock = "") =>
+  run<BatchRow>(`select p.id, p.slug, v.lat, v.lon, p.published ${BATCH} and v.node = $1 order by p.id ${lock}`, [node]);
+/** Stands for exactly these projects at exactly these pins, so what is accepted is what was on the screen. */
+const keyOf = (rows: BatchRow[]) => createHash("sha256").update(rows.map((r) => `${r.id} ${r.lat} ${r.lon}`).join("\n")).digest("hex").slice(0, 32);
+
+export const trustedBatches = () =>
+  q<{ slug: string; name: string; n: number }>(`select n.slug, n.name, count(*)::int as n ${BATCH} group by n.slug, n.name, n.sort order by n.sort, n.name`);
+
+export interface Batch {
+  slug: string;
+  name: string;
+  boundary: Boundary;
+  total: number;
+  key: string;
+  /** Up to 20 of them, picked without a pattern but the same ones each time. */
+  sample: { id: number; slug: string; name: string; filed: string; lat: number; lon: number }[];
 }
 
-/** Works positions, areas and tiers out again, for after an area's outline is confirmed. No import is needed. */
+export async function trustedBatch(slug: string): Promise<Batch | null> {
+  const [[area], rows] = await Promise.all([
+    q<{ name: string; boundary: Boundary }>("select name, boundary from nodes where slug = $1 and boundary is not null and boundary_status = 'confirmed'", [slug]),
+    batchRows(q, slug),
+  ]);
+  if (!area || !rows.length) return null;
+  const sample = await q<Batch["sample"][number]>(
+    `select p.id, p.slug, coalesce(s.name, r.name, p.slug) as name, v.lat, v.lon,
+       concat_ws(', ', f.facts ->> 'locality', f.facts ->> 'taluka', f.facts ->> 'pincode') as filed
+     from position_reviews v join projects p on p.id = v.project_id
+     left join project_register r on r.project_id = p.id left join project_staff s on s.project_id = p.id
+     left join lateral (select id from phases where project_id = p.id order by sort, id limit 1) h on true
+     left join register_filings f on f.phase_id = h.id
+     where p.id = any($1::int[]) order by md5(p.id::text), p.id limit ${SAMPLE}`,
+    [rows.map((r) => r.id)],
+  );
+  return { slug, ...area, total: rows.length, key: keyOf(rows), sample };
+}
+
+export const trustedBody = z.object({
+  area: z.string({ error: "Choose an area." }).min(1).max(100),
+  key: z.string({ error: "Look at the sample first." }).min(1).max(64),
+});
+
+/** Accepts one area's trusted positions as they stand, as one action. If any has changed since `key` was made, none is. */
+export async function acceptTrusted(staff: Who, { area, key }: z.output<typeof trustedBody>): Promise<{ accepted: number }> {
+  const rows = await tx(async (run) => {
+    // Worked out again first, so that nothing rests on an answer from before some other change.
+    await assess(run, `staff:${staff.email}`);
+    await run("select set_config('navispaces.writer', '', true)"); // what follows is staff's doing, not the import's
+    const found = await batchRows(run, area, "for update of p, v");
+    if (!found.length || keyOf(found) !== key) throw new Refusal("These positions have changed. Reload the page and look again.", 409);
+    const ids = found.map((r) => r.id);
+    await run(
+      `update projects p set lat = v.lat, lon = v.lon, node = v.node, position_checked = true, position_checked_by = $2, position_checked_at = now()
+       from position_reviews v where v.project_id = p.id and p.id = any($1::int[])`, [ids, staff.email]);
+    await run("update position_reviews set state = 'accepted', decided_by = $2, decided_at = now() where project_id = any($1::int[])", [ids, staff.email]);
+    await audit(staff, "positions_accept", `area:${area}`, { count: ids.length, ids }, run);
+    return found;
+  });
+  const open = rows.filter((r) => r.published);
+  await refresh(open.length ? [{ slugs: open.map((r) => r.slug), nodes: [area], open: true }] : []);
+  return { accepted: rows.length };
+}
+
+/** Works positions, areas and tiers out again. Saving an outline does this by itself; this is for any other doubt. */
 export async function recheck(staff: Who): Promise<{ changed: number }> {
   const changed = await tx(async (run) => {
     const ids = await assess(run, `staff:${staff.email}`);

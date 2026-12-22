@@ -66,9 +66,10 @@ export function parseGuide(slug: string, raw: string): Guide {
 
 /** Every guide, drafts included, newest first. */
 export function allGuides(dir = DIR): Guide[] {
-  return readdirSync(dir)
+  // Read from the project folder at run time. Without the notes, the build takes "any folder" to mean the whole project.
+  return readdirSync(/* turbopackIgnore: true */ dir)
     .filter((f) => f.endsWith(".md"))
-    .map((f) => parseGuide(f.slice(0, -3), readFileSync(join(dir, f), "utf8")))
+    .map((f) => parseGuide(f.slice(0, -3), readFileSync(/* turbopackIgnore: true */ join(/* turbopackIgnore: true */ dir, f), "utf8")))
     .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 }
 

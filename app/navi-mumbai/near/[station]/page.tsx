@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { HUB, itemList, PageFrame } from "@/app/navi-mumbai/PageFrame";
 import { cardPrice, possessionText, priceRange } from "@/lib/filters";
 import { distance } from "@/lib/format";
+import { credit } from "@/lib/publish";
 import { jsonLd } from "@/lib/seo";
 import { STATION_KM, stationPage, type StationPage } from "@/lib/stations";
 
@@ -50,7 +51,7 @@ export default async function NearStationPage({ params }: Params) {
               <tr key={c.slug}>
                 <th scope="row"><Link href={`/projects/${c.slug}`}>{c.name}</Link></th>
                 <td>{distance(c.km)}</td>
-                <td>{c.developer}</td>
+                <td>{credit(c)}</td>
                 <td>{possessionText(c.status, c.possession)}</td>
                 <td>{cardPrice(c) ?? "Not listed"}</td>
               </tr>

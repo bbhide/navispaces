@@ -89,7 +89,7 @@ test("clearing Cloudflare's cache does nothing until set up, and never throws", 
 });
 
 test("an area's boundary is checked, confirmed on saving, and the area can be unpublished", async () => {
-  const square = { type: "Polygon", coordinates: [[[73.1, 18.9], [73.2, 18.9], [73.2, 19], [73.1, 19], [73.1, 18.9]]] };
+  const square = { type: "Polygon", coordinates: [[[73.1, 18.95], [73.15, 18.95], [73.15, 19.02], [73.1, 19.02], [73.1, 18.95]]] };
   const save = (boundary: unknown) => send(area, { method: "PATCH", params: { slug: "panvel" }, body: { boundary: typeof boundary === "string" ? boundary : JSON.stringify(boundary) } });
   for (const bad of ["{", { type: "Point", coordinates: [73, 19] }, { ...square, coordinates: [square.coordinates[0].slice(0, 4)] }, { ...square, coordinates: [square.coordinates[0].map(([x, y]) => [y, x])] }])
     expect((await save(bad)).status).toBe(400);

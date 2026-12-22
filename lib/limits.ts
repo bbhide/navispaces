@@ -10,7 +10,12 @@ export const LIMITS = {
   perNumberDay: 10,
   /** Mobile networks put many people behind one address, so this is looser than the limits per number. */
   perAddressHour: 30,
+  /** Well under the ceiling for everyone, so one address cannot use up the whole site's codes. */
+  perAddressDay: 40,
   eventsPerDay: 500,
+  /** These two only stop a flood: many people can share one address. */
+  eventsPerAddressDay: 5000,
+  visitorsPerAddressDay: 500,
 };
 
 /** The most codes sent in any 24 hours, across everyone. Every SMS costs money. */
@@ -35,6 +40,15 @@ export function clientAddress(req: Request): string {
   return [...left, ...gap, ...right].slice(0, 4).map((h) => parseInt(h, 16).toString(16)).join(":");
 }
 
+/**
+ * True when the request was made on the server itself. Next fills in the address of a direct caller, and nginx
+ * writes over whatever a visitor sent, so nobody outside can claim this one.
+ */
+export function fromThisServer(req: Request): boolean {
+  const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() ?? "";
+  return /^(::ffff:)?127\.\d+\.\d+\.\d+$/i.test(ip) || ip === "::1";
+}
+
 export interface Refusal {
   status: 429 | 503;
   error: string;
@@ -43,24 +57,26 @@ export interface Refusal {
 /**
  * Decides whether a code may be sent now, and if so counts it. Must run inside `tx()`.
  * One lock covers all senders, so requests arriving together cannot each see room for one more.
+ * `challenge` is this browser's, hashed: a lock belongs to the browser that typed the wrong codes.
  */
-export async function reserveSend(q: Q, phone: string, address: string): Promise<Refusal | null> {
+export async function reserveSend(q: Q, phone: string, address: string, challenge: string): Promise<Refusal | null> {
   await q("select pg_advisory_xact_lock(20260101)");
+  const phoneHash = keyedHash("phone", phone);
   const [lock] = await q<{ minutes: number }>(
     `select ceil(extract(epoch from locked_until - now()) / 60)::int as minutes
-     from otps where phone = $1 and locked_until > now()`,
-    [phone],
+     from otp_codes where phone_hash = $1 and challenge_hash = $2 and locked_until > now()`,
+    [phoneHash, challenge],
   );
   if (lock) return { status: 429, error: lockedMessage(lock.minutes) };
 
-  const phoneHash = keyedHash("phone", phone);
   const ipHash = keyedHash("address", address);
-  const [n] = await q<{ just_now: number; hour: number; day: number; address: number; total: number }>(
+  const [n] = await q<{ just_now: number; hour: number; day: number; address: number; address_day: number; total: number }>(
     `select
        (count(*) filter (where phone_hash = $1 and created_at > now() - interval '30 seconds'))::int as just_now,
        (count(*) filter (where phone_hash = $1 and created_at > now() - interval '1 hour'))::int as hour,
        (count(*) filter (where phone_hash = $1))::int as day,
        (count(*) filter (where ip_hash = $2 and created_at > now() - interval '1 hour'))::int as address,
+       (count(*) filter (where ip_hash = $2))::int as address_day,
        count(*)::int as total
      from otp_sends where created_at > now() - interval '24 hours'`,
     [phoneHash, ipHash],
@@ -70,6 +86,9 @@ export async function reserveSend(q: Q, phone: string, address: string): Promise
   if (n.day >= LIMITS.perNumberDay) return { status: 429, error: "Too many codes for this number today. Try again tomorrow." };
   if (n.address >= LIMITS.perAddressHour) {
     return { status: 429, error: "Too many codes asked for from your connection. Try again in an hour." };
+  }
+  if (n.address_day >= LIMITS.perAddressDay) {
+    return { status: 429, error: "Too many codes asked for from your connection today. Try again tomorrow." };
   }
   if (n.total >= dailyCap()) {
     console.error(`ALERT sign-in codes: daily ceiling of ${dailyCap()} reached, no more are being sent`);
@@ -83,13 +102,34 @@ export function lockedMessage(minutes: number): string {
   return `Too many wrong tries. Wait ${minutes} ${minutes === 1 ? "minute" : "minutes"}, then ask for a new code.`;
 }
 
-/** True once a visitor has recorded a full day's worth of activity. No person gets near it. */
-export async function overEventCap(visitor: string): Promise<boolean> {
-  const [{ n }] = await q<{ n: number }>(
-    "select count(*)::int as n from events where visitor_id = $1 and created_at > now() - interval '24 hours'",
-    [visitor],
+/** Counts one more of `kind` for this address today. False, and nothing written, once it has had `max`. */
+async function countUse(ipHash: string, kind: "event" | "visitor", max: number): Promise<boolean> {
+  const [row] = await q<{ n: number }>(
+    `insert into address_use as u (day, ip_hash, kind, n) values ((now() at time zone 'utc')::date, $1, $2, 1)
+     on conflict (day, ip_hash, kind) do update set n = u.n + 1 where u.n < $3 returning n`,
+    [ipHash, kind, max],
   );
-  return n >= LIMITS.eventsPerDay;
+  // The first use by an address each day also clears out old days, so nothing else has to.
+  if (row?.n === 1) await q("delete from address_use where day < (now() at time zone 'utc')::date - 1");
+  return Boolean(row);
+}
+
+/**
+ * Whether one more event may be written, and if so counts it. Limited per visitor, and per address because a
+ * program can drop its cookie, or make one up, and be a new visitor each time. No person gets near either.
+ */
+export async function allowEvent(visitor: string | null, address: string): Promise<boolean> {
+  const [seen] = visitor
+    ? await q<{ n: number }>(
+        `select (select count(*)::int from events where visitor_id = $1 and created_at > now() - interval '24 hours') as n
+         from visitors where id = $1`,
+        [visitor],
+      )
+    : [];
+  if (seen && seen.n >= LIMITS.eventsPerDay) return false;
+  const ipHash = keyedHash("address", address);
+  if (!seen && !(await countUse(ipHash, "visitor", LIMITS.visitorsPerAddressDay))) return false;
+  return countUse(ipHash, "event", LIMITS.eventsPerAddressDay);
 }
 
 const BOTS =

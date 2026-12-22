@@ -5,6 +5,7 @@
 # for each fault. The messages carry no personal data.
 set -uo pipefail
 
+# Only the status code is read, so this needs no JOB_KEY.
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/api/health}"
 BACKUP_STATUS_FILE="${BACKUP_STATUS_FILE:-/var/lib/navispaces-status/last-backup}"
 STATE_DIR="${STATE_DIRECTORY:-/var/lib/navispaces-monitor}"

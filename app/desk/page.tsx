@@ -10,11 +10,15 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
   const check = await checkStaff("sales");
   if (!check.ok)
     return (
-      <main className="page">
+      <main className="page" data-clarity-mask="true">
         <h1>Sales desk</h1>
         <p className="error desk-foot" role="alert">{check.error}</p>
       </main>
     );
   const { lead } = await searchParams;
-  return <Desk initialLead={typeof lead === "string" ? lead : undefined} />;
+  return (
+    <div data-clarity-mask="true">
+      <Desk initialLead={typeof lead === "string" ? lead : undefined} />
+    </div>
+  );
 }

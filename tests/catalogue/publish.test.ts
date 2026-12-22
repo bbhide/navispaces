@@ -28,6 +28,22 @@ describe("publishCheck", () => {
     expect(codes({ name: null })).toEqual(["facts"]);
   });
 
+  test("a price needs its source only where the page shows a price", () => {
+    expect(codes({ tier: "full", priceSource: null, registeredPrices: [] })).toEqual(["price-source"]);
+    expect(codes({ tier: "register", priceSource: null, registeredPrices: [] })).toEqual([]);
+    expect(codes({ tier: "register", priceSource: null, registeredPrices: [{ rate: 9000 }] })).toEqual(["price-source"]);
+    expect(codes({ tier: "register", priceSource: "Registered agreements", registeredPrices: [{ rate: 9000 }] })).toEqual([]);
+    // The read date is the other half of that source.
+    expect(codes({ tier: "register", priceSource: "Registered agreements", registeredPrices: [{ rate: 9000 }], lastChecked: null })).toEqual(["last-checked"]);
+  });
+
+  test("a registered promoter will do where there is no developer, and nothing else will", () => {
+    const [phase] = good.phases;
+    expect(codes({ tier: "register", developer: null, phases: [{ ...phase, promoter: "Filing Co LLP" }] })).toEqual([]);
+    expect(codes({ tier: "register", developer: null })).toEqual(["developer"]);
+    expect(codes({ tier: "register", developer: " ", phases: [{ ...phase, promoter: " " }] })).toEqual(["developer"]);
+  });
+
   test("a held project is never public, and says why", () => {
     const { reasons } = publishCheck({ ...good, tier: "held", heldReason: "registration lapsed" }, now);
     expect(reasons).toEqual([{ code: "held", text: "Held: registration lapsed" }]);

@@ -1,12 +1,16 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { normalisePhone } from "./session";
 
 /**
  * Sign-in codes: how they are hashed and how they reach the buyer.
  *
- * SMS_SENDER=msg91   real SMS. Needs MSG91_AUTH_KEY and MSG91_TEMPLATE_ID.
- * SMS_SENDER=screen  the code is shown on the page (the default, for development).
+ * SMS_SENDER=msg91   real SMS. Needs MSG91_AUTH_KEY and MSG91_TEMPLATE_ID, and in production TURNSTILE_SECRET.
+ * SMS_SENDER=screen  the code is shown on the page (the default, for development). In production it needs
+ *                    ALLOW_SCREEN_OTP=1 and works only for the numbers in SCREEN_OTP_NUMBERS.
  */
 export interface Sender {
+  /** False when this sender may not be used for this number. Asked before a code is made. */
+  serves(phone: string): boolean;
   /** Delivers the code. `demoCode` is present only when the page itself must show it. */
   send(phone: string, code: string): Promise<{ demoCode?: string }>;
 }
@@ -38,12 +42,17 @@ export function sameHash(a: string, b: string): boolean {
 }
 
 function screenSender(): Sender {
-  // Anyone could sign in as anyone. ALLOW_SCREEN_OTP exists only for the demo site, until the SMS template
-  // is approved; remove it there on the day MSG91 goes live.
+  // Whoever asks gets the code, so anyone can sign in as a number this serves. It exists in production only for
+  // the demo, until the SMS template is approved, and only for the team's own numbers. Remove both settings on
+  // the day MSG91 goes live.
   if (production() && process.env.ALLOW_SCREEN_OTP !== "1") {
     throw new Error("The on-screen code sender is not allowed in production. Set SMS_SENDER=msg91.");
   }
-  return { send: async (_phone, code) => ({ demoCode: code }) };
+  const listed = new Set((process.env.SCREEN_OTP_NUMBERS ?? "").split(",").map(normalisePhone));
+  return {
+    serves: (phone) => !production() || listed.has(phone),
+    send: async (_phone, code) => ({ demoCode: code }),
+  };
 }
 
 /**
@@ -55,7 +64,12 @@ function msg91Sender(): Sender {
   const authkey = process.env.MSG91_AUTH_KEY;
   const template = process.env.MSG91_TEMPLATE_ID;
   if (!authkey || !template) throw new Error("MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must both be set");
+  // Every message costs money and reaches a stranger's phone, so the check for people is not optional here.
+  if (production() && !process.env.TURNSTILE_SECRET) {
+    throw new Error("TURNSTILE_SECRET is not set. SMS_SENDER=msg91 does not send without it in production.");
+  }
   return {
+    serves: () => true,
     async send(phone, code) {
       const res = await fetch("https://control.msg91.com/api/v5/flow", {
         method: "POST",

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SITE } from "@/lib/site";
+import { SiteLink } from "./SiteLink";
 
 export function Footer() {
   return (
@@ -15,7 +16,7 @@ export function Footer() {
         <Link href="/privacy">Privacy and grievances</Link> · <Link href="/terms">Terms</Link>
       </p>
       <p>Map data from OpenStreetMap contributors, tiles by OpenFreeMap. Stamp duty, registration and GST figures are estimates at standard rates.</p>
-      <p><Link href="/desk">Sales desk</Link> (staff only in the build)</p>
+      <p><SiteLink href="/desk">Sales desk</SiteLink> (staff only in the build)</p>
     </footer>
   );
 }

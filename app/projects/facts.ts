@@ -2,6 +2,7 @@ import type { nearby } from "@/lib/catalog";
 import { listNames } from "@/lib/compare";
 import { cardPrice } from "@/lib/filters";
 import { day, distance, month, price } from "@/lib/format";
+import { promotersOf } from "@/lib/publish";
 import { flatsText } from "@/lib/seo";
 import type { Card, Project } from "@/lib/types";
 
@@ -18,8 +19,10 @@ export function openingFacts(p: Project, c: Card): string {
   const range = cardPrice(c);
   const size = [p.towers > 0 && plural(p.towers, "tower"), p.units > 0 && plural(p.units, "home")].filter((x): x is string => Boolean(x));
   const numbers = numbersOf(p);
+  const promoters = promotersOf(p.phases);
   return [
-    `${p.name} is ${KIND[p.status]} by ${p.developer} in ${p.nodeName}, Navi Mumbai${size.length ? `, with ${listNames(size)}` : ""}.`,
+    `${p.name} is ${KIND[p.status]}${p.developer ? ` by ${p.developer}` : ""} in ${p.nodeName}, Navi Mumbai${size.length ? `, with ${listNames(size)}` : ""}.`,
+    !p.developer && promoters.length > 0 && `Its promoter, as registered with MahaRERA, is ${listNames(promoters)}.`,
     c.bhks.length > 0 && `The flats are ${flatsText(c.bhks)}${range ? `, at base prices from ${range}` : ""}.`,
     p.status !== "ready" && p.possession && `The possession date given is ${month(p.possession)}.`,
     numbers.length === 1 && `Its MahaRERA registration number is ${numbers[0]}.`,
@@ -51,7 +54,7 @@ export function buyerQuestions(p: Project, near: Awaited<ReturnType<typeof nearb
   const filed = p.phases.length === 1 ? p.phases[0].possessionHistory : [];
   const sold = p.phases.length > 0 && p.phases.every((h) => h.sold !== null && h.units !== null)
     ? { n: p.phases.reduce((n, h) => n + h.sold!, 0), of: p.phases.reduce((n, h) => n + h.units!, 0) } : null;
-  const promoters = [...new Set(p.phases.flatMap((h) => (h.promoter ? [h.promoter] : [])))];
+  const promoters = promotersOf(p.phases);
   const area = sizes(p);
   const list: [question: string, answer: string | false | undefined][] = [
     [`What does a flat in ${p.name} cost?`, p.tier === "full" && p.configs.length > 0 &&

@@ -17,11 +17,13 @@ import { ProjectMap } from "@/components/ProjectMap";
 import { SaveButton } from "@/components/SaveButton";
 import { Tracker } from "@/components/Tracker";
 import { allCards, getProject, localityTrend, movedTo, nearby, toCard } from "@/lib/catalog";
+import { listNames } from "@/lib/compare";
 import { hasCosts } from "@/lib/cost";
 import { developerPage, slugify } from "@/lib/developers";
 import { cardPrice } from "@/lib/filters";
 import { bhkList, day, distance, month, price, statusLabel } from "@/lib/format";
 import { km } from "@/lib/geo";
+import { promotersOf } from "@/lib/publish";
 import { jsonLd, projectData, projectMeta } from "@/lib/seo";
 import { SITE } from "@/lib/site";
 import { stationPages } from "@/lib/stations";
@@ -69,7 +71,9 @@ export default async function ProjectPage({ params }: Params) {
   ]);
   const range = cardPrice(c);
   const costs = hasCosts(p);
-  const paid = p.registeredPrices.map((r) => ({ date: r.quarter.slice(0, 7), rate: r.rate }));
+  const promoters = promotersOf(p.phases);
+  // Never a price without its source. On a Register page the source is the registered sales record.
+  const paid = (p.tier === "register" && !p.priceSource ? [] : p.registeredPrices).map((r) => ({ date: r.quarter.slice(0, 7), rate: r.rate }));
   const history = p.priceHistory.length ? p.priceHistory : paid;
   const sales = p.registeredPrices.reduce((n, r) => n + r.sales, 0);
   const registrations = await Promise.all(p.phases.map(async (h) => ({ ...h, qr: h.qrUrl && (await qrCode(h.qrUrl)), facts: phaseFacts(h) })));
@@ -100,7 +104,11 @@ export default async function ProjectPage({ params }: Params) {
           <div>
             {p.sample && <span className="tag">Sample project</span>}{p.tour3d && <> <span className="tag tag-ok">3D tour</span></>}
             <h1>{p.name}</h1>
-            <p className="muted" style={{ margin: 0 }}>By {developer ? <Link href={`/developers/${developer.slug}`}>{p.developer}</Link> : p.developer}, {c.nodeName}, Navi Mumbai</p>
+            <p className="muted" style={{ margin: 0 }}>
+              {p.developer && <>By {developer ? <Link href={`/developers/${developer.slug}`}>{p.developer}</Link> : p.developer}, </>}{c.nodeName}, Navi Mumbai
+            </p>
+            {/* The company that filed is not the brand buyers know, so it is never called the developer. */}
+            {!p.developer && promoters.length > 0 && <p className="muted" style={{ margin: 0 }}>Promoter (as registered with MahaRERA): {listNames(promoters)}</p>}
             {range && <div className="board">{range}</div>}
             <p className="small muted" style={{ margin: 0 }}>
               {range
@@ -185,7 +193,7 @@ export default async function ProjectPage({ params }: Params) {
             <p className="small muted" style={{ marginTop: "0.6rem" }}>
               {p.sample
                 ? "Sample figures, not real prices."
-                : `${p.priceHistory.length ? "The project line is asking prices on the dates we checked them." : `The project line is the middle rate in ${sales} registered agreements.`}${trend.label && ` Locality line: ${trend.label.replace(/\.$/, "")}.`}`}
+                : `${p.priceHistory.length ? "The project line is asking prices on the dates we checked them." : `The project line is the middle rate in ${sales} registered agreements.${p.tier === "register" ? ` Source: ${p.priceSource.replace(/\.$/, "")}, read ${day(p.lastChecked)}.` : ""}`}${trend.label && ` Locality line: ${trend.label.replace(/\.$/, "")}.`}`}
             </p>
           </section>
         )}

@@ -2,14 +2,24 @@
 
 import Script from "next/script";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
+import { isStaffPath } from "./SiteLink";
 
 /**
  * Google tag (Google Analytics) and Microsoft Clarity.
  * Left out on staff pages: they show buyers' phone numbers, and Clarity records the screen.
+ * A script cannot be unloaded, so arriving on a staff page with them running loads that page afresh. Links there
+ * already do that (SiteLink); this catches the browser's back button and any link that was missed.
  */
 export function Analytics({ googleTag, clarity }: { googleTag: string; clarity: string }) {
   const path = usePathname();
-  if (path.startsWith("/desk") || path.startsWith("/admin")) return null;
+  const staff = isStaffPath(path);
+  const loaded = useRef(false);
+  useLayoutEffect(() => {
+    if (!staff) loaded.current = true;
+    else if (loaded.current) window.location.reload();
+  }, [staff]);
+  if (staff) return null;
   return (
     <>
       <Script id="gtag-init">

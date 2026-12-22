@@ -2,7 +2,7 @@ import path from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { mkdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
-import { Pool, types } from "pg";
+import { defaults, Pool, types } from "pg";
 import { connection, migrate, migrationFiles } from "./migrate";
 
 /**
@@ -20,6 +20,49 @@ interface Client {
 
 const g = globalThis as unknown as { __db?: Promise<Client> };
 
+/**
+ * What a failed query throws. The drivers' own errors carry the values: PGlite in `params`, Postgres in `detail`
+ * ("Key (phone)=(...) already exists"), `where` and sometimes the message. Whoever logs one would log a phone number.
+ */
+export class QueryError extends Error {
+  name = "QueryError";
+  code?: string;
+  constraint?: string;
+  table?: string;
+  /** Where in `sql` the fault is, counted from 1. */
+  position?: string;
+  sql?: string;
+}
+
+function withoutValues(e: unknown, sql?: string, params: unknown[] = []): unknown {
+  // Anything the driver did not raise, such as an error thrown by the function given to tx(), goes through as it is.
+  if (!(e instanceof Error) || e instanceof QueryError || !("severity" in e || "params" in e || "detail" in e)) return e;
+  const from = e as Error & { code?: string; constraint?: string; table?: string; position?: string };
+  let message = from.message;
+  for (const p of params.flat()) {
+    const text = String(p ?? "");
+    if (text.length > 3) message = message.replaceAll(text, "[value]");
+  }
+  const { code, constraint, table, position } = from;
+  return Object.assign(new QueryError(message), { code, constraint, table, position, sql });
+}
+
+const guarded = (run: Query): Query => async <T>(sql: string, params: unknown[] = []) => {
+  try {
+    return await run<T>(sql, params);
+  } catch (e) {
+    throw withoutValues(e, sql, params);
+  }
+};
+
+const INT8_LIST = 1016;
+const DATE_LIST = 1182;
+const textList = types.getTypeParser(1009 as Parameters<typeof types.getTypeParser>[0], "text") as unknown as (v: string) => (string | null)[];
+const utcDay = (v: string) => new Date(`${v}T00:00:00Z`);
+
+// A Date sent as a parameter goes in UTC, not in the server machine's own zone, so its day cannot shift.
+defaults.parseInputDatesAsUTC = true;
+
 async function openPostgres(url: string): Promise<Client> {
   const pool = new Pool({
     ...connection(url),
@@ -28,7 +71,9 @@ async function openPostgres(url: string): Promise<Client> {
     types: {
       getTypeParser: ((oid: number, format?: "text" | "binary") => {
         if (oid === types.builtins.INT8) return Number;
-        if (oid === types.builtins.DATE) return (v: string) => new Date(`${v}T00:00:00Z`);
+        if (oid === types.builtins.DATE) return utcDay;
+        if (oid === INT8_LIST) return (v: string) => textList(v).map((x) => (x === null ? null : Number(x)));
+        if (oid === DATE_LIST) return (v: string) => textList(v).map((x) => (x === null ? null : utcDay(x)));
         return types.getTypeParser(oid, format as "text");
       }) as typeof types.getTypeParser,
     },
@@ -91,7 +136,9 @@ async function openEmbedded(): Promise<Client> {
 
 function client(): Promise<Client> {
   if (!g.__db) {
-    const url = process.env.DATABASE_URL;
+    // TEST_DB is a throwaway database made by tests/setup.ts. It has its own name so that everything which asks
+    // "is this a real database?" by looking at DATABASE_URL behaves as it does on the embedded one.
+    const url = process.env.DATABASE_URL || (process.env.VITEST ? process.env.TEST_DB : undefined);
     const opening = url ? openPostgres(url) : openEmbedded();
     g.__db = opening;
     // Forget a failed start, so the next request tries again once the cause is fixed.
@@ -113,7 +160,7 @@ function refuseInsideTx() {
 
 export async function q<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
   refuseInsideTx();
-  return (await client()).q<T>(text, params);
+  return guarded((await client()).q)<T>(text, params);
 }
 
 /** Runs `fn` in one transaction: all of it is kept, or none of it if `fn` throws. Use only the `q` passed in. */
@@ -122,7 +169,9 @@ export async function tx<T>(fn: (q: Query) => Promise<T>): Promise<T> {
   const c = await client();
   const state = { open: true };
   try {
-    return await inTx.run(state, () => c.tx(fn));
+    return await inTx.run(state, () => c.tx((run) => fn(guarded(run))));
+  } catch (e) {
+    throw withoutValues(e); // a constraint checked only at the commit
   } finally {
     state.open = false;
   }

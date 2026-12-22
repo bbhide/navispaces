@@ -2,10 +2,12 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { q, tx } from "@/lib/db";
 import { inBoundary } from "@/lib/geo";
+import { assess } from "@/lib/import/assess";
+import { filedNode, type TrustCode } from "@/lib/import/rules";
 import type { Staff } from "@/lib/staff";
 import type { Boundary, NodeInfo } from "@/lib/types";
-import { number, required } from "./fields";
-import { readBoundary } from "./geojson";
+import { number, required, slugify, text } from "./fields";
+import { overlaps, readBoundary } from "./geojson";
 import { Refusal } from "./http";
 import { refresh, type FieldChange } from "./save";
 
@@ -19,6 +21,13 @@ export const areaBody = z.object({
   lon: number("Longitude", 72, 74, false).refine((v) => v !== null, "Longitude is needed.").optional(),
   boundary: z.string().optional(),
   published: z.boolean().optional(),
+});
+
+export const newAreaBody = z.object({
+  name: required("The name", 60),
+  slug: text("The address", 60).optional(),
+  lat: number("Latitude", 18.75, 19.35, false).refine((v) => v !== null, "Click the map to set the centre."),
+  lon: number("Longitude", 72.8, 73.35, false).refine((v) => v !== null, "Click the map to set the centre."),
 });
 
 export interface Area extends NodeInfo {
@@ -35,7 +44,34 @@ export async function getArea(slug: string): Promise<Area | undefined> {
   return (await q<Area>(`${AREA} where slug = $1`, [slug]))[0];
 }
 
-export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.output<typeof areaBody>): Promise<void> {
+/** Adds an area: not public, and with no outline yet. Its address cannot be changed later, so it is refused if it is odd. */
+export async function createArea(staff: Pick<Staff, "email">, b: z.output<typeof newAreaBody>): Promise<{ slug: string }> {
+  const slug = b.slug ?? slugify(b.name);
+  if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) throw new Refusal("The address can hold small letters, digits and single hyphens.");
+  // /navi-mumbai/near/... is the station pages.
+  if (slug === "near") throw new Refusal("That address is used by another part of the site.");
+  await tx(async (run) => {
+    const [taken] = await run<{ slug: string }>("select slug from nodes where slug = $1 or lower(name) = lower($2)", [slug, b.name]);
+    if (taken) throw new Refusal(`There is already an area with that name or address: ${taken.slug}.`, 409);
+    await run("insert into nodes (slug, name, lat, lon) values ($1, $2, $3, $4)", [slug, b.name, b.lat, b.lon]);
+    await audit(staff, "area_add", `area:${slug}`, { name: b.name, lat: b.lat, lon: b.lon }, run);
+  });
+  await refresh([]);
+  return { slug };
+}
+
+export interface AreaSaved {
+  /** Things worth a second look. They did not stop the save. */
+  warnings: string[];
+  /** Positions in this area now ready to accept together. Null when the outline was not part of the save. */
+  trusted: number | null;
+}
+
+/**
+ * Saves the parts given. Saving an outline confirms it, and in the same transaction works out again which positions
+ * are trusted, so the review queue never shows an answer from an older outline.
+ */
+export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.output<typeof areaBody>): Promise<AreaSaved> {
   let boundary: Boundary | null | undefined;
   if (b.boundary !== undefined) {
     try {
@@ -44,7 +80,7 @@ export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.o
       throw new Refusal((e as Error).message);
     }
   }
-  const projects = await tx(async (run) => {
+  const out = await tx(async (run) => {
     const [old] = await run<Area>(`${AREA} where slug = $1 for update`, [slug]);
     if (!old) throw new Refusal("There is no such area.", 404);
     const next = {
@@ -69,11 +105,59 @@ export async function saveArea(staff: Pick<Staff, "email">, slug: string, b: z.o
       .filter((k) => old[k] !== next[k]).map((k) => ({ field: k, from: old[k], to: next[k] }));
     // The shape itself is too long for the record; that it changed, and how many points it has, is enough.
     if (boundary !== undefined) changes.push({ field: "boundary", from: size(old.boundary), to: size(next.boundary) });
-    await audit(staff, "area_edit", `area:${slug}`, { changes }, run);
-    return run<{ slug: string }>("select slug from projects where node = $1 and published and tier <> 'held'", [slug]);
+
+    const saved: AreaSaved = { warnings: [], trusted: null };
+    let reassessed: number[] = [];
+    if (boundary !== undefined) {
+      reassessed = await assess(run, `staff:${staff.email}`);
+      const [{ n }] = await run<{ n: number }>("select count(*)::int as n from position_reviews where state = 'trusted' and node = $1", [slug]);
+      saved.trusted = n;
+      if (boundary) {
+        const others = await run<{ name: string; boundary: Boundary }>("select name, boundary from nodes where slug <> $1 and boundary is not null and boundary_status = 'confirmed'", [slug]);
+        saved.warnings = others.filter((o) => overlaps(boundary, o.boundary)).map((o) => `It overlaps the outline of ${o.name}. A pin in both goes to the smaller area.`);
+      }
+    }
+    await audit(staff, "area_edit", `area:${slug}`, { changes, ...(boundary !== undefined && { reassessed: reassessed.length }) }, run);
+    const pages = await run<{ slug: string; node: string | null }>(
+      "select slug, node from projects where published and ((node = $1 and tier <> 'held') or id = any($2::int[]))", [slug, reassessed]);
+    return { saved, pages };
   });
   // The area's name and whether it is public show on every project in it.
-  await refresh([{ slugs: projects.map((p) => p.slug), nodes: [slug], open: true }]);
+  await refresh([{ slugs: out.pages.map((p) => p.slug), nodes: [...new Set([slug, ...out.pages.flatMap((p) => p.node ?? [])])], open: true }]);
+  return out.saved;
+}
+
+/** One project's imported position, for the area map. `u`: could be trusted inside an outline; `x`: could not; `c`: staff checked it. */
+export interface Dot { lat: number; lon: number; kind: "u" | "x" | "c"; here: boolean }
+/** Everything about a position except where the outlines are. */
+const BY_OUTLINE: ReadonlySet<TrustCode | null> = new Set([null, "outside", "draft-boundary"]);
+
+/**
+ * Every imported position, with `here` true for those whose filing names this area. All are sent, not only this
+ * area's, because an outline can take in places filed under other names. `unplaced` counts this area's with no point at all.
+ */
+export async function areaDots(slug: string): Promise<{ dots: Dot[]; unplaced: number }> {
+  const [nodes, rows] = await Promise.all([
+    q<{ slug: string }>("select slug from nodes"),
+    q<{ lat: number | null; lon: number | null; checked: boolean; code: TrustCode | null; state: string; locality: string | null }>(
+      // Where the rules refuse to give a point, as for a pincode's centre, the filing may still hold one to show.
+      `select case when p.position_checked then p.lat else coalesce(v.lat, (f.facts ->> 'lat')::float8) end as lat,
+         case when p.position_checked then p.lon else coalesce(v.lon, (f.facts ->> 'lng')::float8) end as lon,
+         p.position_checked as checked, v.code, v.state, f.facts ->> 'locality' as locality
+       from position_reviews v join projects p on p.id = v.project_id
+       left join lateral (select id from phases where project_id = p.id order by sort, id limit 1) h on true
+       left join register_filings f on f.phase_id = h.id`,
+    ),
+  ]);
+  const known = new Set(nodes.map((n) => n.slug));
+  const dots: Dot[] = [];
+  let unplaced = 0;
+  for (const r of rows) {
+    const here = filedNode(r.locality, known) === slug;
+    if (r.lat === null || r.lon === null) unplaced += Number(here);
+    else dots.push({ lat: r.lat, lon: r.lon, here, kind: r.checked ? "c" : BY_OUTLINE.has(r.code) && r.state !== "rejected" ? "u" : "x" });
+  }
+  return { dots, unplaced };
 }
 
 function middle(b: Boundary): { lat: number; lon: number } {

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The "Check a release" list from DEPLOYMENT.md, as far as curl can check it.
 #   scripts/check-release.sh https://navispaces.com [expected-commit]
+# The commit and the backup age are shown only to a caller with the server's JOB_KEY, so set JOB_KEY to check them.
 # For staging behind Cloudflare Access, set CF_ACCESS_CLIENT_ID and CF_ACCESS_CLIENT_SECRET (a service token).
 set -uo pipefail
 
@@ -19,16 +20,24 @@ if [ -n "${CF_ACCESS_CLIENT_ID:-}" ]; then
 else
   : >"$tmp/access"
 fi
+# Sent with the health request only, and never in the clear.
+: >"$tmp/job"
+if [ -n "${JOB_KEY:-}" ]; then
+  case "$BASE" in
+    https://* | http://localhost* | http://127.*) printf 'x-job-key: %s\n' "$JOB_KEY" >"$tmp/job" ;;
+    *) echo "JOB_KEY is not sent over plain http" >&2 ;;
+  esac
+fi
 
 pass() { echo "ok    $1"; }
 fail() { echo "FAIL  $1"; fails=$((fails + 1)); }
 skip() { echo "skip  $1"; }
 
-# get <path>: body to $tmp/body, headers to $tmp/head, prints the status.
+# get <path> [header file]: body to $tmp/body, headers to $tmp/head, prints the status.
 get() {
   : >"$tmp/body"
   : >"$tmp/head"
-  curl -sS -m 30 -H "@$tmp/access" -D "$tmp/head" -o "$tmp/body" -w '%{http_code}' "$BASE$1" 2>/dev/null || true
+  curl -sS -m 30 -H "@$tmp/access" -H "@${2:-/dev/null}" -D "$tmp/head" -o "$tmp/body" -w '%{http_code}' "$BASE$1" 2>/dev/null || true
 }
 status() {
   local code
@@ -58,10 +67,12 @@ status /compare 200
 status /robots.txt 200
 if grep -qi '^user-agent:' "$tmp/body"; then pass "robots.txt has rules"; else fail "robots.txt has no rules"; fi
 
-code=$(get /api/health)
+code=$(get /api/health "$tmp/job")
 if [ "$code" = 200 ] && grep -q '"ok":true' "$tmp/body"; then pass "health: $(cat "$tmp/body")"; else fail "health is $code"; fi
 if [ -n "$EXPECT" ]; then
-  if grep -qF "\"commit\":\"${EXPECT:0:12}" "$tmp/body"; then pass "release is $EXPECT"; else fail "release is not $EXPECT"; fi
+  if ! grep -q '"commit"' "$tmp/body"; then
+    fail "the release was not checked: set JOB_KEY to the server's own"
+  elif grep -qF "\"commit\":\"${EXPECT:0:12}" "$tmp/body"; then pass "release is $EXPECT"; else fail "release is not $EXPECT"; fi
 fi
 if grep -q '"stale":true' "$tmp/body"; then echo "warn  the last backup is missing or older than 26 hours"; fi
 

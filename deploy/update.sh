@@ -8,12 +8,15 @@
 #
 # Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, SITE_LIVE, DEMO_WALKTHROUGHS, DOMAIN,
 # HTTPS_ONLY, GITHUB_REPO, GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*.
-# For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again).
+# For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again), ALLOW_NO_REALIP=1 (a server
+# without Cloudflare in front of it).
 set -euo pipefail
 
 # shellcheck source=deploy/lib.sh
 . "${NAVISPACES_ROOT:-}/srv/navispaces/deploy/lib.sh"
 KEEP=5
+# nginx on Ubuntu reads every conf.d/*.conf by itself. Made by hand: DEPLOYMENT.md, "Set up a new server", step 4.
+REALIP="$ROOT/etc/nginx/conf.d/cloudflare-realip.conf"
 
 # The releases live inside the clone. Without this, git would report them as files edited on the server.
 exclude_releases() {
@@ -22,6 +25,17 @@ exclude_releases() {
   for line in /releases/ /current; do
     grep -qxF "$line" "$file" 2>/dev/null || echo "$line" >>"$file"
   done
+}
+
+# Without this file nginx sees Cloudflare's addresses instead of the visitors', so everyone shares one set of
+# limits: a few people signing in would lock out the rest.
+check_realip() {
+  if sudo grep -Eqs '^[[:space:]]*real_ip_header[[:space:]]+CF-Connecting-IP;' "$REALIP" &&
+    sudo grep -Eqs '^[[:space:]]*set_real_ip_from[[:space:]]+[0-9a-fA-F]' "$REALIP"; then
+    return 0
+  fi
+  if [ "${ALLOW_NO_REALIP:-}" = 1 ]; then warn "$REALIP is missing or incomplete. Carrying on, on request."; return 0; fi
+  die "$REALIP is missing or incomplete, so all visitors would share the same limits. Make it as DEPLOYMENT.md says under \"Set up a new server\", step 4, or set ALLOW_NO_REALIP=1 if this server is not behind Cloudflare."
 }
 
 # Refuses a commit whose GitHub Actions run is not green. It can only refuse when it can ask.
@@ -233,6 +247,7 @@ main() {
     exec "$APP/deploy/update.sh" --pulled
   fi
 
+  check_realip
   lock
   full=$(git rev-parse HEAD)
   sha=$(git rev-parse --short=12 HEAD)

@@ -1,5 +1,6 @@
 import { allCards, allProjects } from "./catalog";
 import { MIN_PROJECTS } from "./filters";
+import { once } from "./once";
 import type { Card, Status } from "./types";
 
 /** "CBD Belapur" -> "cbd-belapur". For the addresses of developer and station pages. */
@@ -8,9 +9,9 @@ export const slugify = (text: string) =>
 
 /** When anything shown about these public projects last changed. */
 export async function lastChange(slugs: string[]): Promise<Date> {
-  const wanted = new Set(slugs);
-  const times = (await allProjects()).filter((p) => wanted.has(p.slug)).map((p) => Date.parse(p.updatedAt));
-  return new Date(times.length ? Math.max(...times) : 0);
+  const projects = await allProjects();
+  const times = once(projects, "changed", () => new Map(projects.map((p) => [p.slug, Date.parse(p.updatedAt)])));
+  return new Date(slugs.reduce((newest, slug) => Math.max(newest, times.get(slug) ?? 0), 0));
 }
 
 export interface DeveloperPage {
@@ -23,10 +24,18 @@ export interface DeveloperPage {
 
 /** Developers with enough public projects to have a page, by name. */
 export async function developerPages(): Promise<DeveloperPage[]> {
+  const cards = await allCards();
+  return once(cards, "developers", () => build(cards));
+}
+
+function build(cards: Card[]): DeveloperPage[] {
   const bySlug = new Map<string, Card[]>();
-  for (const c of await allCards()) {
+  for (const c of cards) {
     const slug = slugify(c.developer);
-    if (slug) bySlug.set(slug, [...(bySlug.get(slug) ?? []), c]);
+    if (!slug) continue;
+    const list = bySlug.get(slug);
+    if (list) list.push(c);
+    else bySlug.set(slug, [c]);
   }
   return [...bySlug]
     .filter(([, list]) => list.length >= MIN_PROJECTS)
