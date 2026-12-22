@@ -312,7 +312,39 @@ body:has(.notice-own) .notice:not(.notice-own) { display: none; }
 .furnished-bar a { display: inline-flex; align-items: center; min-height: 40px; font-size: 0.9rem; }
 /* The compare bar would sit on top of the walkthrough's own buttons. */
 body:has(.furnished) .tray { display: none; }
-.furnished iframe { flex: 1; min-height: 0; width: 100%; border: 0; display: block; background: #cfc3b3; }
+.furnished-stage { position: relative; flex: 1; min-height: 0; background: var(--ink); }
+.furnished-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+/* The loader: the flat's plan fills in room by room as the walkthrough downloads, with something to read beside it. */
+.tour-load { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 1.25rem; overflow: auto; background: var(--ink); color: #fff; transition: opacity 0.4s; }
+.tour-load.is-done { opacity: 0; pointer-events: none; }
+.tour-load-in { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 380px); gap: 2rem 3.5rem; align-items: center; width: min(100%, 760px); }
+.tour-load-plan { width: 100%; height: auto; max-height: 46vh; overflow: visible; }
+.tour-load-plan rect { fill: transparent; stroke: #5d7a6f; stroke-width: 1.5; vector-effect: non-scaling-stroke; transition: fill 0.5s, stroke 0.5s; }
+.tour-load-plan .is-lit rect { fill: #dfe9e3; stroke: var(--ink); }
+.tour-load-plan .is-next rect { fill: var(--board); stroke: var(--ink); animation: tour-load-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes tour-load-pulse { from { fill-opacity: 1; } to { fill-opacity: 0.45; } }
+.tour-load h2 { margin: 0; font-size: 1.6rem; line-height: 1.15; color: #fff; }
+.tour-load-status { display: flex; justify-content: space-between; gap: 1rem; margin: 0.9rem 0 0.4rem; font-size: 0.9rem; color: #b9c9c1; font-variant-numeric: tabular-nums; }
+.tour-load-bar { height: 4px; border-radius: 2px; background: #2c463c; overflow: hidden; }
+.tour-load-bar i { display: block; height: 100%; background: var(--board); transition: width 0.3s; }
+.tour-load-fact { margin-top: 1.6rem; padding-top: 1.1rem; border-top: 1px solid #2c463c; }
+.tour-load-fact p { margin: 0; min-height: 5.8em; font-size: 1.1rem; line-height: 1.45; max-width: 34ch; animation: tour-load-in 0.45s ease-out; }
+@keyframes tour-load-in { from { opacity: 0; transform: translateY(4px); } }
+.tour-load-fact button { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 40px; margin-top: 0.2rem; padding: 0; border: 0; background: none; color: #fff; font: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tour-load-fact button span { color: #b9c9c1; font-weight: 400; text-decoration: none; display: inline-block; }
+.tour-load-fact button:focus-visible { outline: 2px solid var(--board); outline-offset: 3px; }
+@media (max-width: 700px) {
+  .tour-load { place-items: start center; }
+  .tour-load-in { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: 380px; }
+  .tour-load-plan { max-width: 250px; max-height: 28vh; margin: 0 auto; }
+  .tour-load h2 { font-size: 1.35rem; }
+  .tour-load-fact { margin-top: 1.1rem; }
+  .tour-load-fact p { font-size: 1.02rem; min-height: 7.3em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-load, .tour-load-bar i, .tour-load-plan rect { transition: none; }
+  .tour-load-plan .is-next rect, .tour-load-fact p { animation: none; }
+}
 .wk .tour-stage { scroll-margin-top: calc(var(--head-h) + 8px); }
 .wk .tour-canvas { height: 560px; }
 .wk .tour-bar .seg { flex: 0 1 auto; }

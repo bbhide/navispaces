@@ -1,6 +1,9 @@
+import { statSync } from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FurnishedTour, type PlanRoom } from "@/components/FurnishedTour";
 import { walkthroughs } from "@/data/walkthroughs";
 
 type Params = { params: Promise<{ slug: string; tour: string }> };
@@ -35,6 +38,13 @@ export default async function FurnishedTourPage(props: Params) {
   const found = await find(props);
   if (!found) notFound();
   const { w, flat, tour } = found;
+  // Read once at build time: the page is static.
+  const bytes = statSync(path.join(process.cwd(), "public", tour.file)).size;
+  const plan: PlanRoom[] = (flat.unit?.rooms ?? []).map((r) => ({ id: r.id, boxes: r.rects.map(([x0, z0, x1, z1]) => [x0, z0, x1 - x0, z1 - z0]) }));
+  const all = plan.flatMap((r) => r.boxes);
+  const left = Math.min(...all.map((b) => b[0])) - 0.3, top = Math.min(...all.map((b) => b[1])) - 0.3;
+  const right = Math.max(...all.map((b) => b[0] + b[2])) + 0.3, bottom = Math.max(...all.map((b) => b[1] + b[3])) + 0.3;
+  const round = (v: number) => Math.round(v * 100) / 100;
   return (
     <main className="furnished">
       <p className="notice notice-own">
@@ -48,7 +58,7 @@ export default async function FurnishedTourPage(props: Params) {
         <h1>{flat.type}, apartment {flat.no}</h1>
         <Link href={`/walkthrough/${w.slug}`}>Back<span> to {w.name}</span></Link>
       </div>
-      <iframe src={tour.file} title={`${flat.type} furnished walkthrough`} allow="fullscreen" />
+      <FurnishedTour file={tour.file} bytes={bytes} name={flat.type} facts={tour.facts} plan={plan} view={[left, top, right - left, bottom - top].map(round).join(" ")} />
     </main>
   );
 }

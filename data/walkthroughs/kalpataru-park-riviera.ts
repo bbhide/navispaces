@@ -290,7 +290,24 @@ const placeFive = (r: Rect) => shift(mirrorRect(r), [-8.36, -7.9]);
 
 const flats: FloorFlat[] = [
   fromUnit(1, "2 BHK Premia A", premiaA, [8.31, -7.9]),
-  { ...fromUnit(2, "3 BHK Grande A", grandeA, [8.31, 0.47]), tour: { slug: "grande-a", file: "/tours/kalpataru-grande-a.html" } },
+  {
+    ...fromUnit(2, "3 BHK Grande A", grandeA, [8.31, 0.47]),
+    tour: {
+      slug: "grande-a",
+      file: "/tours/kalpataru-grande-a.html",
+      // Shown while the walkthrough loads. Each one is from the floor plan brochure, or describes this model.
+      facts: [
+        "This is the only 3 BHK of the six flats on a typical Wing A floor. The other five are 2 BHKs.",
+        "The living and dining room runs 6.25 m from end to end, which is 20 feet 6 inches.",
+        "The brochure counts four towers in 2.3 acres of landscaping. Wing A is named Indigo and Wing B is named Bleu.",
+        "The brochure puts Panvel Junction station 6 minutes away and the upcoming Navi Mumbai airport 10 minutes away.",
+        "The second floor is an eco-deck with a landscaped garden, one level above the podium.",
+        "The pool area is called the Ripples zone: a swimming pool, a kids\u2019 pool, a pool deck and a water feature.",
+        "Piped gas, a granite kitchen platform and a video door phone are on the brochure\u2019s specification list.",
+        "The daylight in this walkthrough follows the real sun over Panvel. Use the Light button to change the hour.",
+      ],
+    },
+  },
   {
     no: 3, type: "2 BHK Optima A", origin: [0, 0],
     solid: [
