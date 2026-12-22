@@ -1,0 +1,167 @@
+# Deployment
+
+Live site: https://navispaces.reraready.site
+
+This repo is public, so the server address and the sales desk key are left out on purpose. Commands below use
+`SERVER` for the server's IP address, which is on the instance page in the Lightsail console.
+
+## How it fits together
+
+    Visitor --https--> Cloudflare --http, port 80--> nginx --> Next.js on 127.0.0.1:3000 --> database files on disk
+
+| Part | Where | Notes |
+|---|---|---|
+| DNS and HTTPS | Cloudflare, domain `reraready.site` | `navispaces` A record, proxied |
+| Server | AWS Lightsail, Ubuntu 24.04, 2 GB memory plus 2 GB swap | Only ports 22 and 80 need to be open |
+| Web server | nginx, `/etc/nginx/sites-available/navispaces` | Copy of `deploy/nginx.conf`. Also limits request rates |
+| App | `/srv/navispaces`, systemd service `navispaces` | Copy of `deploy/navispaces.service`. Starts on boot, restarts on failure |
+| Settings | `/etc/navispaces.env` | Holds `DESK_KEY`. Readable by root only, never committed |
+| Leads database | `/var/lib/navispaces` | The only copy. See Backups |
+
+The map uses OpenStreetMap data served by OpenFreeMap. It needs no API key and no Google Maps account.
+
+## Release a change
+
+Push to `main`, then run the update script on the server:
+
+```bash
+ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
+```
+
+It pulls, installs packages, builds, restarts the app and prints `app answers 200`. The build replaces files the
+running app uses, so expect the site to be unreliable until it finishes, usually under a minute.
+
+If the build fails, the script stops before the restart. Fix the problem and run it again promptly, because the
+running app may be missing files.
+
+The script does not touch nginx or systemd. If `deploy/nginx.conf` changed, also run this on the server:
+
+```bash
+sudo install -m 644 /srv/navispaces/deploy/nginx.conf /etc/nginx/sites-available/navispaces && sudo nginx -t && sudo systemctl reload nginx
+```
+
+If `deploy/navispaces.service` changed:
+
+```bash
+sudo install -m 644 /srv/navispaces/deploy/navispaces.service /etc/systemd/system/navispaces.service && sudo systemctl daemon-reload && sudo systemctl restart navispaces
+```
+
+### Undo a release
+
+Revert the commit, push, and run the update script again:
+
+```bash
+git revert HEAD && git push
+```
+
+## Check a release
+
+1. Open the site and confirm the map shows price pins.
+2. Open a project page and confirm its small map loads.
+3. Sign in, request a call back, and confirm the lead appears on `/desk`. Then use "Delete my data" in the account menu.
+
+Check the production build, not only `npm run dev`. The two load stylesheets in a different order, which once hid
+the map on the live site while it worked in development.
+
+## Cloudflare settings
+
+| Setting | Value | Why |
+|---|---|---|
+| DNS, `navispaces` A record | Server IP, proxied | |
+| SSL/TLS mode | Flexible | The server listens on port 80 only. Full or Full (strict) gives error 522 |
+| Always Use HTTPS | On | Sign-in cookies are only sent over https, so sign-in fails on the http address |
+
+With Flexible, traffic between Cloudflare and the server is not encrypted, and that includes phone numbers and the
+desk key. Before collecting real leads, add a Cloudflare origin certificate to nginx, open port 443 and switch to
+Full (strict).
+
+## Sales desk key
+
+`/desk` asks for this key. To see it, on the server:
+
+```bash
+sudo cat /etc/navispaces.env
+```
+
+To change it, edit that file and run `sudo systemctl restart navispaces`.
+
+## Backups
+
+Nothing is backed up automatically. The database must be stopped while it is copied, which takes the site down for a
+few seconds. On the server:
+
+```bash
+sudo systemctl stop navispaces; sudo tar -czf ~/navispaces-$(date +%F).tar.gz -C /var/lib navispaces; sudo systemctl start navispaces
+```
+
+Then copy the file off the server. It contains phone numbers, so store it somewhere private.
+
+## Set up a new server
+
+For a clean Ubuntu 24.04 server, as `ubuntu`.
+
+1. Add swap. The build can run out of memory on a small server without it.
+
+   ```bash
+   sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile && echo "/swapfile none swap sw 0 0" | sudo tee -a /etc/fstab
+   ```
+
+2. Install Node 22 and nginx.
+
+   ```bash
+   sudo install -d -m 755 /etc/apt/keyrings
+   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
+   echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
+   sudo apt-get update && sudo apt-get install -y nodejs nginx
+   ```
+
+3. Get the code, create the app's user and generate a desk key.
+
+   ```bash
+   sudo install -d -o ubuntu -g ubuntu /srv/navispaces
+   git clone https://github.com/bbhide/navispaces.git /srv/navispaces
+   sudo useradd --system --home /var/lib/navispaces --shell /usr/sbin/nologin navispaces
+   printf "DESK_KEY=%s\n" "$(openssl rand -hex 16)" | sudo tee /etc/navispaces.env >/dev/null
+   sudo chmod 600 /etc/navispaces.env
+   ```
+
+4. Tell nginx which addresses belong to Cloudflare, so rate limits apply per visitor. Repeat this if Cloudflare
+   changes its ranges.
+
+   ```bash
+   { for r in $(curl -fsS https://www.cloudflare.com/ips-v4) $(curl -fsS https://www.cloudflare.com/ips-v6); do echo "set_real_ip_from $r;"; done; echo "real_ip_header CF-Connecting-IP;"; } | sudo tee /etc/nginx/conf.d/cloudflare-realip.conf
+   ```
+
+5. Install the service and the site, then build and start.
+
+   ```bash
+   sudo install -m 644 /srv/navispaces/deploy/navispaces.service /etc/systemd/system/navispaces.service
+   sudo install -m 644 /srv/navispaces/deploy/nginx.conf /etc/nginx/sites-available/navispaces
+   sudo ln -sf ../sites-available/navispaces /etc/nginx/sites-enabled/navispaces
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo systemctl daemon-reload && sudo systemctl enable navispaces
+   /srv/navispaces/deploy/update.sh
+   ```
+
+6. Open port 80 in the Lightsail firewall, then point the Cloudflare A record at the server.
+
+To move existing leads, stop the app on both servers and unpack a backup into `/var/lib` on the new one, then run
+`sudo chown -R navispaces:navispaces /var/lib/navispaces`.
+
+## Troubleshooting
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| Error 522 on https only | Cloudflare is not in Flexible mode, so it is trying port 443 | Set SSL/TLS mode to Flexible |
+| Error 522 on http too | Port 80 closed, or nginx or the server is down | Check the Lightsail firewall, then `systemctl status nginx` |
+| Error 502 | The app is not running | `sudo systemctl status navispaces`, then the logs below |
+| Sign-in does not stick | The page was opened over http | Turn on Always Use HTTPS |
+| 429 on sign-in | More than about 10 code requests a minute from one address | Wait a minute |
+| Site not found on one computer only | That network cached an old DNS answer | Wait, restart the router, or try mobile data |
+| "Failed with result 'exit-code'" at each restart | Normal. Next.js exits with code 143 when systemd stops it | Nothing |
+
+App logs, on the server:
+
+```bash
+sudo journalctl -u navispaces -n 100 --no-pager
+```

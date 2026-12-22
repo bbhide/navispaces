@@ -26,7 +26,7 @@ database, so the sales desk goes back to the five sample leads.
 
 | Part | In the prototype | In the build |
 |---|---|---|
-| Map, filters, clusters, 3D towers | Working. Towers are blocks sized from tower and floor counts | Real footprints where available |
+| Map, filters, clusters, 3D towers | Working. MapLibre with OpenFreeMap tiles, so no API key is needed. Towers are blocks sized from tower and floor counts | Real footprints where available |
 | All-in cost | Working, standard Navi Mumbai rates in `lib/cost.ts` | Rates confirmed by an accountant, per-project charges from cost sheets |
 | Comparison | Working for any two projects | Same |
 | Phone sign-in | Working, but the code is shown on screen | SMS through a registered sender and template |
@@ -59,5 +59,5 @@ number in `lib/site.ts`, and get written permission for any developer images or 
 
 ## Deployment
 
-`deploy/` holds the systemd unit and nginx site used on the server, and `deploy/update.sh`, which pulls, builds and
-restarts. Run it on the server as `ubuntu`.
+The live site is https://navispaces.reraready.site. [DEPLOYMENT.md](DEPLOYMENT.md) covers how it is set up, how to
+release a change, backups and troubleshooting. The server files are in `deploy/`.

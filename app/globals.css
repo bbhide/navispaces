@@ -107,7 +107,9 @@ button, input, select { font: inherit; color: inherit; }
 .search-top h1 { font-size: 1.6rem; margin-bottom: 0.75rem; }
 .search-scroll { overflow-y: auto; flex: 1; }
 .search-map { position: relative; min-height: 0; }
-.map { position: absolute; inset: 0; background: #e6ebe7; }
+/* Two classes on purpose: the map library sets position: relative on its container, and in the production build its
+   stylesheet loads after this one. With a single class it wins and the map collapses to zero height. */
+.map, .map.maplibregl-map { position: absolute; inset: 0; background: #e6ebe7; }
 .map-tools { position: absolute; left: 12px; top: 12px; z-index: 5; display: flex; gap: 8px; }
 .map-note { position: absolute; left: 12px; bottom: 12px; z-index: 5; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0.3rem 0.55rem; font-size: 0.8rem; color: var(--slate); max-width: 70%; }
 
