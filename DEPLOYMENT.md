@@ -2,7 +2,8 @@
 
 Live site: https://navispaces.com
 
-The address it was first tested on, https://navispaces.reraready.site, still answers and shows the same site.
+https://www.navispaces.com and the address it was first tested on, https://navispaces.reraready.site, forward to it
+page for page. That is set in `deploy/nginx.conf`.
 
 This repo is public, so the server address and the sales desk key are left out on purpose. Commands below use
 `SERVER` for the server's IP address, which is on the instance page in the Lightsail console.
