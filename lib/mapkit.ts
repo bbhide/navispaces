@@ -51,7 +51,8 @@ export function addTowers(map: MlMap, data: GeoJSON.FeatureCollection, selected:
     source: "towers",
     minzoom: 12.5,
     paint: {
-      "fill-extrusion-height": ["get", "height"],
+      // Drawn taller when zoomed out, so towers stand clear of the price pins. True to scale from zoom 15.5.
+      "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 13.5, ["*", 5, ["get", "height"]], 15.5, ["get", "height"]],
       "fill-extrusion-base": 0,
       "fill-extrusion-opacity": 0.92,
       "fill-extrusion-color": towerColor(selected),

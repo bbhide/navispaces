@@ -11,16 +11,19 @@ interface Props {
   places: NearPlace[];
 }
 
+/** The opening view: close in and tilted, so the towers show. */
+const TOWERS = { zoom: 16.2, pitch: 62, bearing: -28 };
+
 export function ProjectMap({ project: p, places }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
-  const [view, setView] = useState<"area" | "towers">("area");
+  const [view, setView] = useState<"area" | "towers">("towers");
 
   useEffect(() => {
     let dead = false;
     let map: MlMap | null = null;
     (async () => {
-      const made = await createMap(el.current!, { center: [p.lon, p.lat], zoom: 13.2, cooperativeGestures: true });
+      const made = await createMap(el.current!, { center: [p.lon, p.lat], ...TOWERS, cooperativeGestures: true });
       if (dead) return made.map.remove();
       map = made.map;
       mapRef.current = map;
@@ -32,16 +35,13 @@ export function ProjectMap({ project: p, places }: Props) {
         pin.className = "pin";
         pin.textContent = p.name;
         new ml.Marker({ element: pin, anchor: "bottom", offset: [0, -8] }).setLngLat([p.lon, p.lat]).addTo(map);
-        const bounds = new ml.LngLatBounds([p.lon, p.lat], [p.lon, p.lat]);
         for (const pl of places) {
           const d = document.createElement("div");
           d.className = `dot dot-${pl.kind}`;
           d.innerHTML = "<i></i><span></span>";
           d.lastElementChild!.textContent = pl.name;
           new ml.Marker({ element: d, anchor: "left", offset: [-6, 0] }).setLngLat([pl.lon, pl.lat]).addTo(map);
-          bounds.extend([pl.lon, pl.lat]);
         }
-        map.fitBounds(bounds, { padding: { top: 50, bottom: 40, left: 40, right: 110 }, maxZoom: 14.5, animate: false });
       });
     })().catch(() => {});
     return () => {
@@ -56,16 +56,22 @@ export function ProjectMap({ project: p, places }: Props) {
     setView(next);
     const map = mapRef.current;
     if (!map) return;
-    if (next === "towers") map.flyTo({ center: [p.lon, p.lat], zoom: 16.2, pitch: 62, bearing: -28, speed: 1.2 });
-    else map.flyTo({ center: [p.lon, p.lat], zoom: 13.2, pitch: 0, bearing: 0, speed: 1.2 });
+    if (next === "towers") map.flyTo({ center: [p.lon, p.lat], ...TOWERS, speed: 1.2 });
+    else {
+      const lons = [p.lon, ...places.map((x) => x.lon)];
+      const lats = [p.lat, ...places.map((x) => x.lat)];
+      map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], {
+        padding: { top: 50, bottom: 40, left: 40, right: 110 }, maxZoom: 14.5, pitch: 0, bearing: 0,
+      });
+    }
   }
 
   return (
     <div className="where-map">
       <div ref={el} className="map" role="application" aria-label={`Map around ${p.name}`} />
       <div className="map-tools">
-        <button className="btn btn-quiet btn-small" aria-pressed={view === "area"} onClick={() => show("area")}>Neighbourhood</button>
         <button className="btn btn-quiet btn-small" aria-pressed={view === "towers"} onClick={() => show("towers")}>Towers in 3D</button>
+        <button className="btn btn-quiet btn-small" aria-pressed={view === "area"} onClick={() => show("area")}>Neighbourhood</button>
       </div>
     </div>
   );

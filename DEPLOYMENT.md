@@ -159,7 +159,7 @@ To move existing leads, stop the app on both servers and unpack a backup into `/
 | Error 502 | The app is not running | `sudo systemctl status navispaces`, then the logs below |
 | Sign-in does not stick | The page was opened over http | Turn on Always Use HTTPS |
 | 429 on sign-in | More than about 10 code requests a minute from one address | Wait a minute |
-| Site not found on one computer only | That network cached an old DNS answer | Wait, restart the router, or try mobile data |
+| `DNS_PROBE_FINISHED_NXDOMAIN` on some networks | The domain recently moved nameservers and that internet provider still holds the old answer | It clears by itself, usually within hours. Until then, set the device's DNS to `1.1.1.1` or `8.8.8.8`. Restarting the router may not help, because the old answer can be held by the provider |
 | "Failed with result 'exit-code'" at each restart | Normal. Next.js exits with code 143 when systemd stops it | Nothing |
 
 App logs, on the server:

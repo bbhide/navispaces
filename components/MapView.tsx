@@ -26,12 +26,12 @@ export function MapView({ cards, selected, onSelect }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
-  const state = useRef({ cards, selected, onSelect });
+  const [tilted, setTilted] = useState(true); // opens in 3D
+  const state = useRef({ cards, selected, onSelect, tilted });
   const [ready, setReady] = useState(false);
-  const [tilted, setTilted] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    state.current = { cards, selected, onSelect };
+    state.current = { cards, selected, onSelect, tilted };
   });
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
           };
           map.on("render", sync);
           map.on("pitchend", () => setTilted(map!.getPitch() > 20));
-          fit(map, ml, state.current.cards, false);
+          frame(map, ml, state.current.cards, state.current.tilted, false);
           setReady(true);
         });
       } catch {
@@ -115,7 +115,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
     if (!ready || !map) return;
     (map.getSource("projects") as GeoJSONSource).setData(pins(cards));
     (map.getSource("towers") as GeoJSONSource).setData(towersGeoJSON(cards));
-    import("maplibre-gl").then((ml) => fit(map, ml, cards, true));
+    import("maplibre-gl").then((ml) => frame(map, ml, cards, state.current.tilted, true));
   }, [cards, ready]);
 
   // Selection from the list: go there.
@@ -132,11 +132,12 @@ export function MapView({ cards, selected, onSelect }: Props) {
   function toggle3d() {
     const map = mapRef.current;
     if (!map) return;
-    if (tilted) return void map.easeTo({ pitch: 0, bearing: 0 });
-    const c = cards.find((x) => x.slug === selected) ?? cards[0];
-    if (!c) return;
-    if (!selected) onSelect(c.slug);
-    map.flyTo({ center: [c.lon, c.lat], zoom: 15.6, pitch: 60, bearing: -24, speed: 1.2 });
+    const next = !tilted;
+    setTilted(next);
+    const c = cards.find((x) => x.slug === selected);
+    if (!c) return void import("maplibre-gl").then((ml) => frame(map, ml, cards, next, true));
+    if (next) map.flyTo({ center: [c.lon, c.lat], zoom: 15.6, ...TILT, speed: 1.2 });
+    else map.easeTo({ pitch: 0, bearing: 0 });
   }
 
   return (
@@ -148,14 +149,26 @@ export function MapView({ cards, selected, onSelect }: Props) {
         </button>
       </div>
       {failed && <p className="map-note">The map could not load. The list still works.</p>}
-      {tilted && <p className="map-note">Tower heights follow each project&rsquo;s floor count. Shapes are indicative.</p>}
+      {ready && tilted && <p className="map-note">Towers are indicative, drawn taller when zoomed out.</p>}
     </>
   );
 }
 
-function fit(map: MlMap, ml: typeof import("maplibre-gl"), cards: Card[], animate: boolean) {
+const TILT = { pitch: 60, bearing: -24 };
+/** Towers are too small to see when zoomed out further than this. */
+const TOWER_ZOOM = 13.6;
+
+/**
+ * Frames the projects. Flat shows all of them. In 3D, projects spread across several areas would leave the towers too
+ * small to see, so it frames the first project's area and the rest are a drag or an area button away.
+ */
+function frame(map: MlMap, ml: typeof import("maplibre-gl"), cards: Card[], tilted: boolean, animate: boolean) {
   if (!cards.length) return;
+  const near = tilted ? cards.filter((c) => c.node === cards[0].node) : cards;
   const b = new ml.LngLatBounds();
-  cards.forEach((c) => b.extend([c.lon, c.lat]));
-  map.fitBounds(b, { padding: { top: 90, bottom: 60, left: 60, right: 60 }, maxZoom: 14, pitch: 0, bearing: 0, animate, duration: 700 });
+  near.forEach((c) => b.extend([c.lon, c.lat]));
+  const padding = { top: 90, bottom: 60, left: 60, right: 60 };
+  if (!tilted) return void map.fitBounds(b, { padding, maxZoom: 14, pitch: 0, bearing: 0, animate, duration: 700 });
+  const camera = map.cameraForBounds(b, { padding, maxZoom: 15.6, bearing: TILT.bearing });
+  map.easeTo({ center: b.getCenter(), zoom: Math.max(camera?.zoom ?? TOWER_ZOOM, TOWER_ZOOM), ...TILT, animate, duration: 700 });
 }
