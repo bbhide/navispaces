@@ -15,7 +15,7 @@ import {
   setSessionCookie,
   visitorId,
 } from "@/lib/session";
-import { hashCode, keyedHash, sameHash } from "@/lib/sms";
+import { NOT_SENT, hashCode, keyedHash, sameHash } from "@/lib/sms";
 import { otpVerifyBody, readBody, refuseOtherOrigin } from "@/lib/validate";
 
 const NO_CODE = "Ask for a code on this device first.";
@@ -73,11 +73,14 @@ export async function POST(req: Request) {
     const failed = await refuseCode(q, phone, code, challenge);
     if (failed) return { failed };
 
-    const [{ id }] = await q<{ id: string }>(
+    // In production nobody joins an invented lead, which is deleted with the sample. /api/otp/request refuses first.
+    const [lead] = await q<{ id: string }>(
       `insert into leads (id, phone) values ($1, $2)
-       on conflict (phone) do update set phone = excluded.phone returning id`,
-      [randomUUID(), phone],
+       on conflict (phone) do update set phone = excluded.phone where not ($3::boolean and leads.is_sample) returning id`,
+      [randomUUID(), phone, process.env.NODE_ENV === "production"],
     );
+    if (!lead) return { failed: { status: 502, error: NOT_SENT } };
+    const { id } = lead;
     // Someone signing in again sees empty boxes, because we cannot show their choices before the code is
     // checked. So a ticked box is a yes, and an empty one says nothing about what they agreed to before.
     const consent = await changeConsent(q, id, {

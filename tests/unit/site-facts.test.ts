@@ -48,3 +48,20 @@ test("the release check asks as each assistant the live robots.txt lets in", () 
   const engines = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot"];
   expect(agents).toEqual(SEARCH_CRAWLERS.filter((a) => !engines.includes(a)));
 });
+
+test("an open site is not built without the facts the law wants, and a closed one is", async () => {
+  const { default: config } = await import("@/next.config");
+  const required = names(between("next.config.ts", "const REQUIRED_WHEN_LIVE = [", "]"));
+  expect(required).toEqual(["AGENT_RERA_NUMBER", "GRIEVANCE_EMAIL", "GRIEVANCE_OFFICER", "LEGAL_ENTITY_NAME"]);
+  expect(names(between("deploy/update.sh", '\nREQUIRED_WHEN_LIVE="', '"'))).toEqual(required);
+  for (const name of required) vi.stubEnv(name, "");
+  vi.stubEnv("SITE_LIVE", "");
+  expect(() => config("phase-production-build")).not.toThrow();
+  vi.stubEnv("SITE_LIVE", "1");
+  vi.stubEnv("GRIEVANCE_OFFICER", " ");
+  vi.stubEnv("LEGAL_ENTITY_NAME", "Test Company (not real)");
+  expect(() => config("phase-production-build")).toThrow(/not set: AGENT_RERA_NUMBER, GRIEVANCE_OFFICER, GRIEVANCE_EMAIL$/);
+  expect(() => config("phase-development-server")).not.toThrow();
+  for (const name of required) vi.stubEnv(name, "dummy");
+  expect(() => config("phase-production-build")).not.toThrow();
+});

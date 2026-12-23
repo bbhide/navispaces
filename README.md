@@ -33,7 +33,7 @@ To use `/desk` and `/admin` locally, add yourself as staff with the server stopp
 | `npm run build && npm start` | The production build. `npm start` needs `OTP_KEY`, and `DATABASE_URL` or `ALLOW_EMBEDDED_DB=1` |
 | `npm run db:migrate` | Applies `db/migrations/` to the Postgres at `DATABASE_URL` |
 | `npm run db:reference` | Loads the real stations, schools, hospitals and areas into the Postgres at `DATABASE_URL`. Deploys run it |
-| `npm run db:sample` | Loads the invented projects into the Postgres at `DATABASE_URL`. `-- --remove` takes them out |
+| `npm run db:sample` | Loads the invented projects into the Postgres at `DATABASE_URL`. `-- --remove` takes them out, and in production also needs `--yes` |
 | `npm run import:rera -- <folder> [--dry-run] [--accept-fall]` | Imports a RERA Inspector extract. With PGlite, stop the app first |
 | `npm run staff -- add\|off\|list` | Manages staff |
 | `npm run retention` | Deletes what we no longer keep. With PGlite, stop the app first |

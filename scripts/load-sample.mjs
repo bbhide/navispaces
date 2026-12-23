@@ -1,12 +1,13 @@
 // Loads the invented projects into the Postgres at DATABASE_URL, for a demo or staging. `npm run db:sample`.
 // It loads the real places too (load-reference.mjs), so that a fresh database needs only this.
 // `npm run db:sample -- --remove` takes the projects out again, and the invented leads with everything
-// they did, and leaves the places. Real projects and leads are not touched either way.
+// they did, and leaves the places. Real projects and leads are not touched either way. It says first how much it
+// will delete, and with NODE_ENV=production it stops there unless --yes is given as well.
 import { readFileSync } from "node:fs";
 import pg from "pg";
 import { connection } from "../lib/migrate.ts";
 import { loadPlaces } from "./load-reference-data.mjs";
-import { loadSample, removeSample } from "./load-sample-data.mjs";
+import { countSample, loadSample, removeSample } from "./load-sample-data.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -19,8 +20,13 @@ const client = new pg.Client(connection(url));
 const q = async (text, params) => (await client.query(text, params)).rows;
 try {
   await client.connect();
-  await q("begin");
   const remove = process.argv.includes("--remove");
+  await q("begin");
+  if (remove) {
+    const n = await countSample(q);
+    console.log(`To delete: ${n.projects} sample projects, ${n.leads} sample leads with everything they did, ${n.rates} sample locality rates.`);
+    if (process.env.NODE_ENV === "production" && !process.argv.includes("--yes")) throw new Error("Nothing was deleted. Add --yes to delete them.");
+  }
   if (!remove) await loadPlaces(q, read("places"));
   const { projects, leads } = remove
     ? await removeSample(q)

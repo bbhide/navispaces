@@ -202,7 +202,7 @@ test.describe("keyboard", () => {
 
     const sheet = page.getByRole("dialog");
     await expect(sheet.getByLabel("Mobile number")).toBeFocused();
-    const inside = () => page.evaluate(() => Boolean(document.activeElement?.closest("[role=dialog]")));
+    const inside = () => page.evaluate(() => Boolean(document.activeElement?.closest("dialog")));
     for (const key of ["Tab", "Shift+Tab"]) {
       for (let i = 0; i < 9; i++) {
         await page.keyboard.press(key);

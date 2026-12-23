@@ -91,7 +91,7 @@ function Account() {
   }, [open]);
 
   if (!ready) return <span style={{ width: 84 }} />;
-  if (!me) return <button className="btn btn-small" onClick={openLogin}>Sign in</button>;
+  if (!me) return <button className="btn btn-small" data-account-button="" onClick={openLogin}>Sign in</button>;
 
   /** One request at a time, so a reply cannot undo a later choice. */
   async function run(work: () => Promise<string>): Promise<boolean> {
@@ -109,7 +109,7 @@ function Account() {
 
   return (
     <div className="account" ref={box}>
-      <button className="btn btn-small" aria-expanded={open} onClick={() => { setOpen(!open); setConfirm(false); setError(""); }}>{me.phone}</button>
+      <button className="btn btn-small" data-account-button="" aria-expanded={open} onClick={() => { setOpen(!open); setConfirm(false); setError(""); }}>{me.phone}</button>
       {open && (
         <div className="account-menu">
           <p><b>How we may contact you</b></p>

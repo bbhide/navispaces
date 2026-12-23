@@ -18,6 +18,8 @@ set -euo pipefail
 KEEP=5
 # Compiled into the pages. lib/site.ts says what each is, and next.config.ts passes them on.
 FACTS="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME REGISTERED_ADDRESS GRIEVANCE_OFFICER GRIEVANCE_EMAIL COMMISSION_DISCLOSURE SMS_PROVIDER_NAME WHATSAPP_PROVIDER_NAME WHATSAPP_SALES_NUMBER LEGAL_APPROVED RATES_CONFIRMED_ON"
+# Those the law wants on an open site. next.config.ts refuses to build without them too.
+REQUIRED_WHEN_LIVE="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME GRIEVANCE_OFFICER GRIEVANCE_EMAIL"
 # nginx on Ubuntu reads every conf.d/*.conf by itself. Made by hand: DEPLOYMENT.md, "Set up a new server", step 4.
 REALIP="$ROOT/etc/nginx/conf.d/cloudflare-realip.conf"
 
@@ -122,6 +124,23 @@ build() {
   touch "$rel/.built"
 }
 
+# A site with nothing on it is still healthy. On the built-in database that means a setting was forgotten, so the
+# release is refused. A new Postgres is rightly empty until staff publish, so there it is only said.
+has_projects() {
+  local n=""
+  # The first answer fills an empty built-in database, which can take a while.
+  for _ in $(seq "$HEALTH_TRIES"); do
+    n=$(curl -fsS -m 10 "$LOCAL/api/health" 2>/dev/null | sed -n 's/.*"publicProjects":\([0-9][0-9]*\).*/\1/p' || true)
+    [ -z "$n" ] || break
+    sleep 1
+  done
+  if [ -z "$n" ]; then warn "the new release did not say how many projects are public. Look at the site."; return 0; fi
+  [ "$n" = 0 ] || return 0
+  if [ -n "$(envget "$APP_ENV" DATABASE_URL)" ]; then warn "no project is public yet. Publish some in /admin."; return 0; fi
+  echo "The new release has no public projects. On the built-in database a demo needs ALLOW_SAMPLE=1 in $APP_ENV to load the invented ones." >&2
+  return 1
+}
+
 # Switches to a release and restarts. If it does not come up healthy, puts back the link and the
 # service file as they were. On the first run after the move to releases, "as they were" is the old
 # service file, which runs the old build still sitting in /srv/navispaces, so the site comes back.
@@ -139,12 +158,12 @@ activate() {
   fi
   sudo systemctl restart navispaces || true
 
-  if healthy "$sha"; then
+  if healthy "$sha" && has_projects; then
     if [ -n "$was" ] && [ "$was" != "$rel" ]; then echo "$was" >"$RELEASES/.previous"; fi
     return 0
   fi
 
-  echo "The new release did not pass /api/health. Putting the previous one back." >&2
+  echo "The new release did not pass its checks. Putting the previous one back." >&2
   if [ -n "$was" ]; then point_at "$was"; else rm -f "$CURRENT"; fi
   # Not a release anyone should roll back to. A later run builds it afresh.
   if [ "$was" != "$rel" ]; then rm -f "$rel/.built"; fi
@@ -232,7 +251,18 @@ check_sign_in() {
   fi
 }
 
-# A live site with a fact missing says "to be confirmed" to buyers.
+# Asked before anything is built, so an open site can never be without them.
+check_required_facts() {
+  local name value missing=""
+  [ "$(envget "$DEPLOY_ENV" SITE_LIVE)" = 1 ] || return 0
+  for name in $REQUIRED_WHEN_LIVE; do
+    value=$(envget "$DEPLOY_ENV" "$name")
+    if [ -z "${value//[[:space:]]/}" ]; then missing="$missing $name"; fi
+  done
+  if [ -n "$missing" ]; then die "SITE_LIVE=1 opens the site to the public, and the law requires facts that are not set in $DEPLOY_ENV:$missing"; fi
+}
+
+# A live site with any other fact missing says "to be confirmed" to buyers.
 check_facts() {
   local name missing=""
   [ "$(envget "$DEPLOY_ENV" SITE_LIVE)" = 1 ] || return 0
@@ -276,6 +306,7 @@ main() {
   fi
 
   check_realip
+  check_required_facts
   lock
   full=$(git rev-parse HEAD)
   sha=$(git rev-parse --short=12 HEAD)

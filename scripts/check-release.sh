@@ -24,6 +24,10 @@ done
 # Assistants that look pages up to answer a question. The same names as SEARCH_CRAWLERS in lib/seo.ts, without the search engines.
 ASSISTANTS="OAI-SearchBot ChatGPT-User PerplexityBot Perplexity-User Claude-SearchBot Claude-User DuckAssistBot MistralAI-User"
 BASE="${BASE%/}"
+# A missing tool would make a check look as if it found nothing wrong.
+for tool in curl awk grep sed sort paste cut; do
+  command -v "$tool" >/dev/null || { echo "this check needs $tool, which is not installed here" >&2; exit 2; }
+done
 fails=0
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -55,6 +59,21 @@ status() {
   local code
   code=$(get "$1")
   if [ "$code" = "$2" ]; then pass "$1 is $2"; else fail "$1 is $code, expected $2"; fi
+}
+# The page as a person reads it: the scripts hold other text. Fails when nothing is left, which is no page at all.
+prose() {
+  LC_ALL=C awk '
+    { page = page $0 "\n" }
+    END {
+      while ((from = index(page, "<script")) > 0) {
+        out = out substr(page, 1, from - 1)
+        page = substr(page, from)
+        to = index(page, "</script>")
+        if (to == 0) exit 1
+        page = substr(page, to + 9)
+      }
+      printf "%s", out page
+    }' "$tmp/body" >"$tmp/prose" && grep -q '</html>' "$tmp/prose"
 }
 header() { grep -i "^$1:" "$tmp/head" | tail -n 1 | tr -d '\r'; }
 has() { if [ -n "$(header "$1")" ]; then pass "header $1"; else fail "header $1 is missing"; fi; }
@@ -135,8 +154,8 @@ case "$STATE" in
       code=$(get "$page")
       if [ "$code" != 200 ]; then fail "$page is $code, expected 200"; continue; fi
       if noindex; then fail "$page is noindex"; fi
-      # Only what a person reads: the scripts hold other text.
-      words=$(perl -0pe 's/<script\b.*?<\/script>//gs' "$tmp/body" | grep -oiE 'prototype|sample (data|project)|invented|awaiting legal review|to be (confirmed|added)' | sort -u | paste -sd, -)
+      if ! prose; then fail "$page could not be read for prototype wording"; continue; fi
+      words=$(grep -oiE 'prototype|sample (data|project)|invented|awaiting legal review|to be (confirmed|added)' "$tmp/prose" | sort -u | paste -sd, -)
       if [ -z "$words" ]; then pass "$page has no prototype wording or placeholder"; else fail "$page still says: $words"; fi
     done
     ;;
@@ -149,7 +168,13 @@ if [ -n "$EXPECT" ]; then
     fail "the release was not checked: set JOB_KEY to the server's own"
   elif grep -qF "\"commit\":\"${EXPECT:0:12}" "$tmp/body"; then pass "release is $EXPECT"; else fail "release is not $EXPECT"; fi
 fi
-if [ "$STATE" = live ] && grep -q '"commit"' "$tmp/body"; then
+# The detail is shown only with the right JOB_KEY.
+if ! grep -q '"commit"' "$tmp/body"; then
+  unseen="sample data, the kind of database, the number of public projects and the age of the backup"
+  if [ "$STATE" = live ]; then fail "not checked: $unseen. Set JOB_KEY to the server's own"; else skip "$unseen (set JOB_KEY)"; fi
+elif [ "$STATE" != live ]; then
+  skip "sample data and the kind of database (checked with --expect live)"
+else
   if grep -q '"sampleData":false' "$tmp/body"; then pass "no sample projects or leads"; else fail "there are sample projects or leads in the database"; fi
   if grep -q '"database":"postgres"' "$tmp/body"; then pass "the database is Postgres"; else fail "the database is not Postgres"; fi
 fi

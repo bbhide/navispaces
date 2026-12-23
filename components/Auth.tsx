@@ -22,6 +22,9 @@ interface AuthValue {
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
+/** An open sheet, and what to do once its owner has signed in. */
+interface Ask { reason: string; then?: () => void }
+
 const Ctx = createContext<AuthValue | null>(null);
 
 async function fetchMe(): Promise<Me | null> {
@@ -42,15 +45,27 @@ export function useAuth(): AuthValue {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [me, setMe] = useState<Me | null>(null);
   const [ready, setReady] = useState(false);
-  const [sheet, setSheet] = useState<{ reason: string } | null>(null);
-  const pending = useRef<(() => void) | null>(null);
+  const [sheet, setSheet] = useState<Ask | null>(null);
+  /** The sheet that is still wanted. A reply that arrives after its sheet was closed finds something else here. */
+  const wanted = useRef<Ask | null>(null);
   /** What had the keyboard when the sheet was asked for, to give it back to. */
   const opener = useRef<HTMLElement | null>(null);
-  /** The header's "Sign in" becomes the account button, so that will do when it has gone. */
-  const giveBack = () => requestAnimationFrame(() => {
-    const el = opener.current;
-    (el?.isConnected ? el : document.querySelector<HTMLElement>(".account > button"))?.focus();
-  });
+  const open = useCallback((ask: Ask) => {
+    const el = document.activeElement as HTMLElement | null;
+    // Safari does not focus a button that is clicked: the page itself, or #main around the button, has the focus then.
+    opener.current = el === document.body || el?.id === "main" ? null : el;
+    wanted.current = ask;
+    setSheet(ask);
+  }, []);
+  const close = useCallback(() => {
+    wanted.current = null;
+    setSheet(null);
+    // Without an opener the header's button will do: "Sign in", or the account button it has become.
+    requestAnimationFrame(() => {
+      const el = opener.current;
+      (el?.isConnected ? el : document.querySelector<HTMLElement>("[data-account-button]"))?.focus({ preventScroll: true });
+    });
+  }, []);
   /** The first answer to "who is this?", which a button can be pressed ahead of. */
   const asked = useRef<Promise<Me | null> | null>(null);
 
@@ -76,22 +91,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const requireLogin = useCallback(
     (reason: string, then: () => void) => {
       if (me) return then();
-      const ask = () => {
-        pending.current = then;
-        opener.current = document.activeElement as HTMLElement | null;
-        setSheet({ reason });
-      };
+      const ask = () => open({ reason, then });
       // Asking someone already signed in for their number would be wrong, so an early press waits for the answer.
       if (ready || !asked.current) return ask();
       void asked.current.then((lead) => (lead ? then() : ask()));
     },
-    [me, ready],
+    [me, ready, open],
   );
-  const openLogin = useCallback(() => {
-    pending.current = null;
-    opener.current = document.activeElement as HTMLElement | null;
-    setSheet({ reason: "Sign in" });
-  }, []);
+  const openLogin = useCallback(() => open({ reason: "Sign in" }), [open]);
 
   return (
     <Ctx value={{ me, ready, requireLogin, openLogin, refresh, setMe }}>
@@ -99,19 +106,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       {sheet && (
         <LoginSheet
           reason={sheet.reason}
-          onClose={() => { setSheet(null); giveBack(); }}
+          onClose={close}
           onDone={(lead) => {
+            // The server has signed them in either way, so the header says so. But closing the sheet was a "no" to the rest.
             setMe(lead);
-            setSheet(null);
-            const run = pending.current;
-            pending.current = null;
-            run?.();
-            giveBack();
+            if (wanted.current !== sheet) return;
+            sheet.then?.();
+            close();
           }}
         />
       )}
     </Ctx>
   );
+}
+
+/** Whether Tab can stop here: in use, and on the screen. */
+function takesTab(el: HTMLElement): boolean {
+  const { width, height } = el.getBoundingClientRect();
+  return el.tabIndex >= 0 && !el.matches(":disabled, [type=hidden], [data-turnstile] *") && width > 0 && height > 0 && getComputedStyle(el).visibility === "visible";
 }
 
 function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () => void; onDone: (me: Me) => void }) {
@@ -126,24 +138,29 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
   const [human, setHuman] = useState(""); // the Turnstile token; each one works once
   const [round, setRound] = useState(0);
   const first = useRef<HTMLInputElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
 
+  // Opened as a modal, so the browser itself keeps the page behind out of reach and closes on Escape.
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
   useEffect(() => { first.current?.focus(); }, [step]);
 
-  // Escape closes, and Tab goes round inside the sheet: the page behind it is not in use.
+  // The browser moves Tab from one control to the next. Only the ends are joined here, so that it goes round inside
+  // the sheet and not out to the address bar. Turnstile's box is left alone: its controls are in a frame inside a
+  // closed shadow root, which only the browser can step into, and it adds a hidden input that cannot take focus.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClose();
-      if (e.key !== "Tab" || !sheet.current) return;
-      const all = [...sheet.current.querySelectorAll<HTMLElement>("a[href], button, input, iframe")].filter((el) => !el.matches(":disabled"));
-      const at = all.indexOf(document.activeElement as HTMLElement);
-      const next = e.shiftKey ? (at <= 0 ? all.length - 1 : at - 1) : at === all.length - 1 ? 0 : at + 1;
+      const at = document.activeElement;
+      if (e.key !== "Tab" || !sheet.current || at?.closest("[data-turnstile]")) return;
+      const all = [...sheet.current.querySelectorAll<HTMLElement>("a[href], button, input")].filter(takesTab);
+      const from = e.shiftKey ? all[0] : all.at(-1);
+      if (at !== from && sheet.current.contains(at)) return;
       e.preventDefault();
-      all[next]?.focus();
+      (e.shiftKey ? all.at(-1) : all[0])?.focus();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
 
   async function post(url: string, body: unknown) {
     setBusy(true);
@@ -183,8 +200,13 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
   }
 
   return (
-    <div className="veil" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={sheet} className="login" role="dialog" aria-modal="true" aria-labelledby="login-title" aria-describedby="login-why" data-clarity-mask="true">
+    <dialog
+      ref={dialog} className="veil" aria-labelledby="login-title" aria-describedby="login-why"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      onCancel={(e) => { e.preventDefault(); onClose(); }}
+      onClose={onClose} // the browser may close it without asking first
+    >
+      <div ref={sheet} className="login" data-clarity-mask="true">
         <h2 id="login-title">{step === "phone" ? "Sign in with your mobile number" : "Enter the 6-digit code"}</h2>
         <p className="muted small" id="login-why">
           {reason === "Sign in" ? "Sign in to get cost sheets and ask for a call back." : `${reason} needs a verified number.`} Prices,
@@ -238,7 +260,7 @@ function LoginSheet({ reason, onClose, onDone }: { reason: string; onClose: () =
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -292,7 +314,7 @@ function Turnstile({ siteKey, onToken }: { siteKey: string; onToken: (token: str
   }, [siteKey, onToken]);
   return (
     <div>
-      <div ref={box} />
+      <div ref={box} data-turnstile="" />
       {failed && <p className="error" role="alert">The check that you are a person did not load. Reload the page and try again.</p>}
     </div>
   );

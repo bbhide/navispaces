@@ -20,6 +20,9 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 
 ## Needs the client's facts
 
+The agent registration number, the legal entity name, and the grievance officer's name and email are required by law: a
+build with `SITE_LIVE=1` fails without them.
+
 Those with a setting name are filled in `/etc/navispaces-deploy.env` and shown after a rebuild, with no change to the
 code. `lib/site.ts` is the one place that reads them.
 
@@ -64,12 +67,18 @@ code. `lib/site.ts` is the one place that reads them.
   remove them there. Go live on Postgres, without either setting and without loading the sample.
 - Someone with several network addresses can use up the sign-in codes one number may be sent (15 an hour, 30 a day),
   so its owner waits for a new one.
-- `npm run db:sample -- --remove` removes the sample projects and leads from Postgres. Leads made by the load test, or
+- `npm run db:sample -- --remove` removes the sample projects and leads from Postgres. In production it prints how many
+  and deletes nothing until `--yes` is added. While the sample leads are there, their invented numbers cannot be used
+  to sign in on a production server ("The code could not be sent"), so nobody real is deleted with them. Leads made by the load test, or
   by trying the site by hand, are not marked as samples, so it leaves them.
 - The Content-Security-Policy is report-only until the build has `CSP_ENFORCE=1`. The enforced policy was tried locally
   on the pages, the maps and the 3D building with no violation. The Google and Microsoft Clarity addresses in it come
   from their own guides and were **not tried**: those scripts load only on the real address. A tag added later in
   Google Tag Manager may need another address.
+- **Google tag, Clarity and Turnstile have not been tried under the enforced policy on the real domain.** Turnstile
+  was tried on a local production build with `CSP_ENFORCE=1` and Cloudflare's public test keys, in Chromium only: the
+  widget loaded with no violation, the keyboard could reach and answer it, and a code was sent. Repeat it with
+  `E2E_TURNSTILE=1 npm run test:e2e -- --project=turnstile` (needs the internet). The real keys are untested.
 - The releases layout, rollback, TLS, backups, Cloudflare script, staging and recovery steps have **not yet been run
   on a server**. Some commands in `deploy/cloudflare.sh` are unconfirmed.
 - Traffic between Cloudflare and the server is plain http until the steps in `DEPLOYMENT.md` are done. That includes

@@ -22,3 +22,32 @@ export async function signIn(page: Page, phone: string, consents: { contact?: bo
   await dialog.getByRole("button", { name: "Verify and continue" }).click();
   await expect(dialog).toBeHidden();
 }
+
+/**
+ * Presses `key` in the open sign-in sheet until the keyboard is back where it started, and returns the stops made.
+ * Throws if it leaves the sheet or stays where it is. The inside of another site's frame is one stop, named by the
+ * element that holds it, however many presses are spent in there.
+ */
+export async function lap(page: Page, key: string): Promise<string[]> {
+  const at = () => page.evaluate(() => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el?.closest("dialog")) return `outside: ${el?.tagName}`;
+    return el.id || (el as HTMLInputElement).labels?.[0]?.textContent?.trim() || el.textContent?.trim() || el.tagName;
+  });
+  const inFrame = () => page.evaluate(() => Boolean(document.activeElement?.closest("[data-turnstile]")));
+  const start = await at();
+  const stops = [start];
+  for (let presses = 0; presses < 20; presses++) {
+    const framed = await inFrame();
+    await page.keyboard.press(key);
+    const now = await at();
+    if (now.startsWith("outside")) throw new Error(`${key} left the sheet after ${stops.join(" > ")}, to ${now}`);
+    if (now === start && stops.length > 1) return stops;
+    if (now === stops.at(-1)) {
+      if (framed) continue;
+      throw new Error(`${key} is stuck at ${now}`);
+    }
+    stops.push(now);
+  }
+  throw new Error(`${key} never came round: ${stops.join(" > ")}`);
+}

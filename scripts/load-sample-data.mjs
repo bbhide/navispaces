@@ -69,6 +69,18 @@ export async function loadSample(q, { projects, connectivity, trend }) {
 }
 
 /**
+ * What removeSample would delete.
+ * @param {Query} q
+ * @returns {Promise<{ projects: number, leads: number, rates: number }>}
+ */
+export async function countSample(q) {
+  const [row] = await q(
+    `select (select count(*)::int from projects where sample) as projects, (select count(*)::int from leads where is_sample) as leads,
+            (select count(*)::int from node_rates where sample) as rates`);
+  return row;
+}
+
+/**
  * Takes the invented projects, locality rates and leads out again. A lead's browsers, events, saved list, alerts,
  * notes, callbacks and sign-ins go with it. Its consent record would stay without a name on it, so that goes first.
  * A real person's rows are not touched, except where they saved an invented project, which is then gone.

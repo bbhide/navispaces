@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
 
 /** Where uploaded pictures are served from when R2 is used, or nothing if unset or not a web address. */
 function mediaOrigin(): string {
@@ -16,6 +16,9 @@ const BUILD_FACTS = [
   "AGENT_RERA_NUMBER", "LEGAL_ENTITY_NAME", "REGISTERED_ADDRESS", "GRIEVANCE_OFFICER", "GRIEVANCE_EMAIL", "COMMISSION_DISCLOSURE",
   "SMS_PROVIDER_NAME", "WHATSAPP_PROVIDER_NAME", "WHATSAPP_SALES_NUMBER", "LEGAL_APPROVED", "RATES_CONFIRMED_ON",
 ];
+
+/** What the law wants on an open site. deploy/update.sh asks for the same ones before it builds. */
+const REQUIRED_WHEN_LIVE = ["AGENT_RERA_NUMBER", "LEGAL_ENTITY_NAME", "GRIEVANCE_OFFICER", "GRIEVANCE_EMAIL"];
 
 /**
  * Sent report-only unless the build has CSP_ENFORCE=1: browsers then log what it would block and block nothing.
@@ -54,6 +57,10 @@ export default function config(phase: string): NextConfig {
   // Stop here rather than at the first sign-in. The build does not need the key, so it is not asked for there.
   if (phase === PHASE_PRODUCTION_SERVER && !process.env.OTP_KEY) {
     throw new Error("OTP_KEY is not set. Sign-in codes are hashed with it. Make one with: openssl rand -hex 32");
+  }
+  if (phase === PHASE_PRODUCTION_BUILD && process.env.SITE_LIVE === "1") {
+    const missing = REQUIRED_WHEN_LIVE.filter((name) => !process.env[name]?.trim());
+    if (missing.length) throw new Error(`SITE_LIVE=1 opens the site to the public, and the law requires facts that are not set: ${missing.join(", ")}`);
   }
   return {
     // A build folder of its own, so the browser tests never touch the build in .next. Keep it inside the project.

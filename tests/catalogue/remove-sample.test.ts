@@ -1,7 +1,8 @@
+import { spawnSync } from "node:child_process";
 import { beforeEach, expect, test } from "vitest";
 import { invalidateCatalogue, allProjects } from "@/lib/catalog";
 import { q, seed, tx } from "@/lib/db";
-import { removeSample } from "../../scripts/load-sample-data.mjs";
+import { countSample, removeSample } from "../../scripts/load-sample-data.mjs";
 import { freshDb } from "../helpers";
 
 beforeEach(async () => {
@@ -36,9 +37,12 @@ test("removing the sample takes the invented leads and all they did, and nothing
   await trail("real", [real, invented]);
   await trail("sample-1", [real, invented]);
 
+  const [{ n: rates }] = await q<{ n: number }>("select count(*)::int as n from node_rates where sample");
+  const said = await countSample(q);
   const gone = await tx((t) => removeSample(t));
   expect(gone.leads).toBe(5);
   expect(gone.projects).toBeGreaterThan(5);
+  expect(said).toEqual({ ...gone, rates });
 
   expect(await q("select id from leads")).toEqual([{ id: "real" }]);
   expect(await q("select slug from projects")).toEqual([{ slug: "real-towers" }]);
@@ -47,4 +51,17 @@ test("removing the sample takes the invented leads and all they did, and nothing
   expect(await counts()).toEqual({ visitors: 2, events: 2, sessions: 1, consent_log: 1, lead_notes: 1, callback_requests: 1, saved_projects: 1, alerts: 1 });
   expect(await q("select lead_id from consent_log")).toEqual([{ lead_id: "real" }]);
   expect(await tx((t) => removeSample(t))).toEqual({ projects: 0, leads: 0 });
+});
+
+// The command itself needs a real server: `npm run test:pg`.
+test.skipIf(!process.env.TEST_DB)("in production the command only counts until it is told --yes", async () => {
+  await seed();
+  const run = (...args: string[]) => spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", "scripts/load-sample.mjs", "--remove", ...args],
+    { env: { ...process.env, DATABASE_URL: process.env.TEST_DB, NODE_ENV: "production" }, encoding: "utf8" });
+  const leads = async () => (await q("select id from leads")).length;
+  const asked = run();
+  expect([asked.status, asked.stdout, asked.stderr]).toEqual([1, expect.stringContaining("5 sample leads"), expect.stringContaining("--yes")]);
+  expect(await leads()).toBe(5);
+  expect(run("--yes")).toMatchObject({ status: 0, stdout: expect.stringContaining("Removed 0 sample projects and 5 sample leads.") });
+  expect(await leads()).toBe(0);
 });

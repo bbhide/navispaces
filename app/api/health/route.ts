@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { allProjects } from "@/lib/catalog";
 import { q } from "@/lib/db";
 import { fromThisServer } from "@/lib/limits";
 import { hasJobKey } from "@/lib/validate";
@@ -22,22 +23,28 @@ async function text(file: string): Promise<string | null> {
 }
 
 /** A database that hangs is as broken as one that refuses, and the monitor needs an answer either way. */
-async function databaseAnswers(): Promise<boolean> {
+async function inTime<T>(work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   try {
-    await Promise.race([
-      q("select 1"),
-      new Promise((_, reject) => {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error("timed out")), QUERY_TIMEOUT_MS);
       }),
     ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function databaseAnswers(): Promise<boolean> {
+  try {
+    await inTime(q("select 1"));
     return true;
   } catch (err) {
     // The reason stays in the server log: a connection error can name the database host.
     console.error("health: database query failed", err);
     return false;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -48,6 +55,16 @@ async function sampleData(): Promise<boolean | null> {
       "select exists (select 1 from projects where sample) or exists (select 1 from leads where is_sample) as sample");
     return row.sample;
   } catch {
+    return null;
+  }
+}
+
+/** How many projects visitors can see. A site with none is up, and still wrong on a demo: deploy/update.sh looks. */
+async function publicProjects(): Promise<number | null> {
+  try {
+    return (await inTime(allProjects())).length;
+  } catch (err) {
+    console.error("health: the catalogue could not be read", err);
     return null;
   }
 }
@@ -71,6 +88,7 @@ export async function GET(req: Request) {
       commit: commit ?? "unknown",
       database: process.env.DATABASE_URL ? "postgres" : "pglite",
       sampleData: ok ? await sampleData() : null,
+      publicProjects: ok ? await publicProjects() : null,
       backup: { ageHours, stale: ageHours === null || ageHours > STALE_AFTER_HOURS },
     },
     { status, headers: NO_STORE },

@@ -3,6 +3,8 @@
 //   node --experimental-strip-types tests/e2e/serve.mjs plain 3240   the production build, as it is before launch
 //   node --experimental-strip-types tests/e2e/serve.mjs live 3241    the production build with SITE_LIVE=1
 //   node --experimental-strip-types tests/e2e/serve.mjs dev 3242     next dev, where the sign-in code is on screen
+//   node --experimental-strip-types tests/e2e/serve.mjs turnstile 3243   production with Cloudflare's test keys and the
+//                                                        Content-Security-Policy enforced. Needs the internet
 //
 // Data goes in .data/e2e-<kind> and is made again each time. Builds go in .next/e2e-<kind>.
 import { spawn } from "node:child_process";
@@ -16,8 +18,8 @@ import { loadSample } from "../../scripts/load-sample-data.mjs";
 import { assertThrowaway, throwawayEnv } from "../../scripts/throwaway-env.mjs";
 
 const [kind, port] = process.argv.slice(2);
-if (!["plain", "live", "dev"].includes(kind) || !/^\d+$/.test(port ?? "")) {
-  console.error("Usage: serve.mjs <plain|live|dev> <port>");
+if (!["plain", "live", "dev", "turnstile"].includes(kind) || !/^\d+$/.test(port ?? "")) {
+  console.error("Usage: serve.mjs <plain|live|dev|turnstile> <port>");
   process.exit(1);
 }
 const dataDir = path.join(process.cwd(), ".data", `e2e-${kind}`);
@@ -54,7 +56,16 @@ const env = throwawayEnv({
   NEXT_TELEMETRY_DISABLED: "1",
   ALLOW_EMBEDDED_DB: "1",
 });
-if (kind === "live") env.SITE_LIVE = "1";
+// A live build needs the facts the law wants. These are plainly nobody's.
+if (kind === "live") Object.assign(env, {
+  SITE_LIVE: "1", AGENT_RERA_NUMBER: "TEST-NOT-A-REAL-NUMBER", LEGAL_ENTITY_NAME: "Test Company (not real)",
+  GRIEVANCE_OFFICER: "Test Officer (not real)", GRIEVANCE_EMAIL: "grievance@example.com",
+});
+// Published by Cloudflare for testing: developers.cloudflare.com/turnstile/troubleshooting/testing.
+if (kind === "turnstile") Object.assign(env, {
+  CSP_ENFORCE: "1", NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA", TURNSTILE_SECRET: "1x0000000000000000000000000000000AA",
+  ALLOW_SCREEN_OTP: "1", SCREEN_OTP_NUMBERS: "9000077701,9000077702",
+});
 if (kind === "dev") {
   env.STAFF_DEV_EMAIL = "asha@example.com";
   env.DEMO_WALKTHROUGHS = "1"; // so the accessibility check can open them

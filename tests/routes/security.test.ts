@@ -8,7 +8,7 @@ import { GET as me } from "@/app/api/me/route";
 import { POST as request } from "@/app/api/otp/request/route";
 import { POST as verify } from "@/app/api/otp/verify/route";
 import { GET as saved } from "@/app/api/saved/route";
-import { q } from "@/lib/db";
+import { q, seed } from "@/lib/db";
 import { LIMITS, allowEvent, clientAddress, fromThisServer } from "@/lib/limits";
 import { getSender } from "@/lib/sms";
 import { browser, freshDb } from "../helpers";
@@ -229,6 +229,27 @@ describe("codes", () => {
     expect(await one("select count(*)::int as n from otp_codes")).toBe(0);
     expect(await one("select count(*)::int as n from otp_sends")).toBe(0);
     expect((await post(request, { phone: "9000000003" }, me1, from)).json.demoCode).toMatch(/^\d{6}$/);
+  });
+
+  test("in production nobody is signed in to an invented lead", async () => {
+    const invented = "9000000101";
+    await seed();
+    vi.stubEnv("OTP_KEY", "test");
+    const { SITE } = await import("@/lib/site");
+    const from = { origin: new URL(SITE.url).origin };
+    // A code asked for before the server knew better, to reach the check behind the first one.
+    const early = await post(request, { phone: invented }, me1, from);
+    expect(early.json.demoCode).toMatch(/^\d{6}$/);
+    await wait("1 minute");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("ALLOW_SCREEN_OTP", "1");
+    vi.stubEnv("SCREEN_OTP_NUMBERS", `${invented},${PHONE}`);
+    const refusal = "The code could not be sent. Try again in a minute.";
+    expect(await post(request, { phone: invented }, me1, from)).toMatchObject({ status: 502, json: { error: refusal } });
+    expect(await one("select count(*)::int as n from otp_sends")).toBe(1);
+    expect(await post(verify, { phone: invented, code: early.json.demoCode }, me1, from)).toMatchObject({ status: 502, json: { error: refusal } });
+    expect(await one("select count(*)::int as n from sessions")).toBe(0);
+    expect((await post(request, { phone: PHONE }, browser(), from)).status).toBe(200);
   });
 
   test("production does not send real SMS without Turnstile", () => {

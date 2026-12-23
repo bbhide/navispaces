@@ -1,8 +1,8 @@
 import { randomBytes, randomInt } from "node:crypto";
-import { tx } from "@/lib/db";
+import { q, tx } from "@/lib/db";
 import { LIMITS, clientAddress, reserveSend } from "@/lib/limits";
 import { knownChallenge, setChallenge } from "@/lib/session";
-import { getSender, hashCode, keyedHash, type Sender } from "@/lib/sms";
+import { NOT_SENT, getSender, hashCode, keyedHash, type Sender } from "@/lib/sms";
 import { passedTurnstile } from "@/lib/turnstile";
 import { otpRequestBody, readBody, refuseOtherOrigin } from "@/lib/validate";
 
@@ -25,6 +25,11 @@ export async function POST(req: Request) {
   }
 
   if (!sender.serves(phone)) return Response.json({ error: "Sign-in by SMS is not switched on yet." }, { status: 503 });
+
+  // An invented lead's row goes when the sample is removed, so a real person must never be signed in to it.
+  if (process.env.NODE_ENV === "production" && (await q("select 1 from leads where phone = $1 and is_sample", [phone])).length) {
+    return Response.json({ error: NOT_SENT }, { status: 502 });
+  }
 
   const challenge = (await knownChallenge()) ?? randomBytes(32).toString("base64url");
   const challengeHash = keyedHash("challenge", challenge);
@@ -53,6 +58,6 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, ...(await sender.send(phone, code)) });
   } catch (err) {
     console.error("Sign-in code was not sent", err);
-    return Response.json({ error: "The code could not be sent. Try again in a minute." }, { status: 502 });
+    return Response.json({ error: NOT_SENT }, { status: 502 });
   }
 }

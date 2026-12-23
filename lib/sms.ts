@@ -15,6 +15,9 @@ export interface Sender {
   send(phone: string, code: string): Promise<{ demoCode?: string }>;
 }
 
+/** What a buyer is told when no code went out, whatever the reason. */
+export const NOT_SENT = "The code could not be sent. Try again in a minute.";
+
 const production = () => process.env.NODE_ENV === "production";
 
 /** The key behind every hash here. Production has no default: a known key would make the hashes reversible. */

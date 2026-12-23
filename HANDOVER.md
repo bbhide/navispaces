@@ -51,9 +51,9 @@ Do not start until the "outside account", "client's facts" and "real data" items
    accountant's sign-off date and the lawyer's approval are settings in `/etc/navispaces-deploy.env`. The list is in
    `DEPLOYMENT.md`, "Environment variables".
 5. **`SITE_LIVE=1` and `CSP_ENFORCE=1`** in the same file, then `REBUILD=1 /srv/navispaces/deploy/update.sh`. Set them
-   on the live server only, never on staging. The banner, the `noindex` and the closed `robots.txt` go by themselves,
-   and the Content-Security-Policy is enforced.
-6. **Check.** `scripts/check-release.sh https://navispaces.com --expect live`, then the pages by hand with the
+   on the live server only, never on staging. The release stops if a fact the law requires is
+   missing. The banner, the `noindex` and the closed `robots.txt` go by themselves, and the Content-Security-Policy is enforced.
+6. **Check.** `scripts/check-release.sh https://navispaces.com --expect live` with `JOB_KEY` set, then the pages by hand with the
    browser's console open.
 7. **Submit the sitemap** (`https://navispaces.com/sitemap-index.xml`) in Google Search Console and Bing Webmaster
    Tools, and set up the Business Profile. Turn ads on only after a full week with no serious fault.

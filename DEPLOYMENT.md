@@ -93,7 +93,8 @@ The release changes what the app needs, so do these **before** it, in this order
    with `SCREEN_OTP_NUMBERS`. Without one of these, nobody can sign in. See "Sign-in while the site is a demo".
 3. While the site is a demo on the built-in database, add `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1` to the same file.
    Without the first the app **refuses to start** unless `DATABASE_URL` is set, and `update.sh` puts the old release
-   back. Without the second an empty database stays empty instead of filling with the invented projects. Remove both
+   back. Without the second an empty database stays empty instead of filling with the invented projects, and `update.sh`
+   puts the old release back for that too, naming the setting. Remove both
    lines on the day `DATABASE_URL` is set: with them gone, a lost `DATABASE_URL` stops the site instead of moving it,
    unnoticed, to an empty local database.
 4. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
@@ -148,7 +149,9 @@ read -rs JOB_KEY && export JOB_KEY      # paste JOB_KEY from the server's settin
 scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)"
 ```
 
-The commit is shown only to a caller with `JOB_KEY`. Without the key, leave the commit out; the rest is still checked.
+The commit, the kind of database, the sample data and the backup are shown only to a caller with `JOB_KEY`. Without the
+key, leave the commit out: the script then says what it skipped. With `--expect live` a missing or wrong key is a
+failure, because sample data on a live site would go unseen.
 
 It checks status codes, the http redirect, headers, `robots.txt`, a project page's structured data, `/api/health`, and
 that lead data and the staff pages are closed. Add `--expect blocked` before launch or `--expect live` after it to check
@@ -164,7 +167,8 @@ the map on the live site while it worked in development.
 
 `/api/health` makes a real query and answers 200 with `{"ok":true}`, or 503 when the query fails. A request made on
 the server itself, or one carrying `JOB_KEY` in the `x-job-key` header, also gets the release commit, the database kind
-(`postgres` or `pglite`), whether invented projects or enquiries are in it (`sampleData`), and the age of the last backup. A late backup is reported (`"stale":true`) but does not change the status.
+(`postgres` or `pglite`), whether invented projects or enquiries are in it (`sampleData`), how many projects visitors can
+see (`publicProjects`), and the age of the last backup. A late backup is reported (`"stale":true`) but does not change the status.
 
 ## Environment variables
 
@@ -232,7 +236,9 @@ and `TEST_DB_TEMPLATE` from it) and `NEXT_DIST_DIR` (another build folder, so tw
 | `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | Clears the cache after a release. A token with Cache Purge only. Needs the `cf` CLI | Deploy | Warns; purge by hand |
 
 The client's facts, in the same file. `lib/site.ts` is the one place that reads them, and a page shows a placeholder for
-each one missing. With `SITE_LIVE=1`, `update.sh` warns about those not set. Write a value with spaces as it is, on one line; quotes around
+each one missing. With `SITE_LIVE=1`, four of them are required by law: `AGENT_RERA_NUMBER`, `LEGAL_ENTITY_NAME`,
+`GRIEVANCE_OFFICER` and `GRIEVANCE_EMAIL`. Without them `update.sh` stops before it builds, `npm run build` fails, and both
+name what is missing. `update.sh` only warns about the others. Write a value with spaces as it is, on one line; quotes around
 it are optional.
 
 | Name | What it is for | When | Unset |
@@ -376,7 +382,7 @@ the command. The button accepts only the number it shows: if the extract has cha
 ## Load and size tests
 
 Run on staging or a laptop, never on the live site. `scripts/scale-seed.mjs` fills a test Postgres with 4,000 invented
-projects (`npm run db:sample -- --remove` takes them out). `scripts/load-test.mjs ADDRESS` signs in many invented
+projects (`npm run db:sample -- --remove` takes them out; with `NODE_ENV=production` it also needs `--yes`). `scripts/load-test.mjs ADDRESS` signs in many invented
 buyers; the comment at its top says which settings the server needs, and `--allow-remote` is needed for any address
 but this machine. It leaves invented leads behind, so use a database you can throw away.
 
@@ -558,7 +564,10 @@ The day before:
 
    ```bash
    cd /srv/navispaces/current
-   DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" npm run db:sample -- --remove
+   export NODE_ENV=production DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)"
+   npm run db:sample -- --remove            # says how much it would delete, and deletes nothing
+   npm run db:sample -- --remove --yes      # once those numbers look right. It cannot be undone
+   unset NODE_ENV DATABASE_URL
    sudo systemctl restart navispaces
    curl -s http://127.0.0.1:3000/api/health      # "database":"postgres" and "sampleData":false
    ```
@@ -572,10 +581,12 @@ The day before:
 On the day:
 
 10. **`/etc/navispaces-deploy.env`, add** `SITE_LIVE=1` and `CSP_ENFORCE=1`. On the live server only, never on staging.
-11. `REBUILD=1 /srv/navispaces/deploy/update.sh`. It must not warn that a client fact is missing. This takes off the banner and the
+11. `REBUILD=1 /srv/navispaces/deploy/update.sh`. It stops before building if a fact the law requires is missing, and
+    names it. It must not warn about any other client fact either. This takes off the banner and the
     `noindex`, opens `/robots.txt`, `/sitemap-index.xml` and `/llms.txt`, and enforces the Content-Security-Policy.
 12. If it warned that the Cloudflare cache was not cleared, `deploy/cloudflare.sh purge`.
-13. **Check:** `scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)" --expect live`, with `JOB_KEY` set. Every
+13. **Check:** `scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)" --expect live`, with `JOB_KEY` set
+    (without it the check fails). Every
     line must be `ok`. If only the assistant lines fail, a Cloudflare bot rule is turning those names away. The check
     uses their names from your own network, so Cloudflare may also refuse it as an impostor: look in Security, Events.
 14. **By hand,** with the browser's console open: home, an area, a project (map and 3D building), compare, the

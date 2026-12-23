@@ -413,8 +413,10 @@ body:has(.furnished) .tray { display: none; }
 .wk-notes li { margin-bottom: 0.4rem; }
 
 /* Sign-in sheet */
-.veil { position: fixed; inset: 0; z-index: 60; background: rgba(16, 38, 31, 0.55); display: grid; place-items: end center; }
+/* A dialog element, so the browser's own size, border and colour for one are undone. */
+.veil { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; background: rgba(16, 38, 31, 0.55); display: grid; place-items: end center; }
 .login { background: var(--surface); width: min(460px, 100%); border-radius: 10px 10px 0 0; border: 2px solid var(--ink); border-bottom: 0; padding: 1.5rem 1.25rem 1.75rem; max-height: 92dvh; overflow-y: auto; }
+.veil::backdrop { background: none; }
 .login h2 { margin-bottom: 0.4rem; }
 .login form { display: grid; gap: 0.9rem; margin-top: 1rem; }
 .login .field input { min-height: 50px; font-size: 1.2rem; letter-spacing: 0.04em; }

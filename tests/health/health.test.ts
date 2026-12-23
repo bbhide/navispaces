@@ -6,6 +6,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const q = vi.fn();
 vi.mock("@/lib/db", () => ({ q: (...args: unknown[]) => q(...args) }));
 
+const projects = vi.fn(async (): Promise<unknown[]> => [{}, {}]);
+vi.mock("@/lib/catalog", () => ({ allProjects: () => projects() }));
+
 const { GET } = await import("@/app/api/health/route");
 
 afterEach(() => {
@@ -32,7 +35,7 @@ describe("GET /api/health", () => {
     const res = await ask(LOCAL);
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toBe("no-store");
-    expect(await res.json()).toEqual({ ok: true, commit: "abc123", database: "pglite", sampleData: true, backup: { ageHours: 2, stale: false } });
+    expect(await res.json()).toEqual({ ok: true, commit: "abc123", database: "pglite", sampleData: true, publicProjects: 2, backup: { ageHours: 2, stale: false } });
     expect(q).toHaveBeenCalledWith("select 1");
   });
 
@@ -44,6 +47,16 @@ describe("GET /api/health", () => {
     for (const key of [undefined, "", "wrong"]) expect(await (await ask("203.0.113.7", key)).json()).toEqual({ ok: true });
     expect(await (await ask("127.0.0.1, 203.0.113.7")).json()).toEqual({ ok: true });
     expect(await (await ask("203.0.113.7", "test-key")).json()).toHaveProperty("commit");
+  });
+
+  it("counts no projects as none, and a catalogue it cannot read as unknown", async () => {
+    q.mockResolvedValue([{}]);
+    projects.mockResolvedValueOnce([]);
+    expect((await (await ask(LOCAL)).json()).publicProjects).toBe(0);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    projects.mockRejectedValueOnce(new Error("no table"));
+    const res = await ask(LOCAL);
+    expect([res.status, (await res.json()).publicProjects]).toEqual([200, null]);
   });
 
   it("marks an old or missing backup stale without failing", async () => {
