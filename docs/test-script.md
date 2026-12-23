@@ -142,6 +142,14 @@ Open the test site address with `/desk` at the end.
 | 7.10 | Look for an export button. | There is none for `sales`. | |
 | 7.11 | Open `/admin`. | "Your role does not allow this." | |
 
+### Leads in TeleCRM (`sales`, only once the sync is switched on)
+
+| # | What to do | What you should see | Pass / Fail |
+|---|---|---|---|
+| 7.T1 | As buyer A, tick the first box and press "Request a call back" on a project. Open the lead on the desk, wait four minutes and open it again. | First "Waiting to send", then "Sent to TeleCRM" with the time. In TeleCRM, one lead with that number, the score, the project and "call back requested" ticked. | |
+| 7.T2 | As buyer A, untick "Call or WhatsApp me about projects I view." Wait four minutes. | The desk says "TeleCRM told not to contact them". In TeleCRM the same lead has "do not contact" ticked. There is no second lead. | |
+| 7.T3 | Open a lead that never agreed to contact. | "Not sent: do not contact". It is not in TeleCRM. | |
+
 ### The seven-day rule (`sales`, with number B)
 
 Sales may contact a buyer only for seven days after the buyer last asked. You do not need to wait seven days to see

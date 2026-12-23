@@ -11,6 +11,7 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 | WhatsApp Business number and message template, with Meta directly | Not set up. Tested against a stand-in, **never against Meta** | No price or possession alerts are delivered. They wait, and are dropped after 7 days |
 | WhatsApp sales number on the site (`WHATSAPP_SALES_NUMBER`) | Empty | "Chat on WhatsApp" records the request but opens no chat |
 | Email provider for sales alerts | Not set up. Tested against a stand-in for Resend, **never against a provider** | Nobody is emailed about a call back request, and nothing is escalated. Staff must watch the desk |
+| TeleCRM, the customer's CRM | No workspace or token yet. Tested against a stand-in, **never against TeleCRM** | Leads stay on our own desk. The sync is off |
 | Cloudflare Access (staff sign-in) | Must be set up for each site | Until then `/desk` and `/admin` are closed to everyone |
 | Managed Postgres with point-in-time restore | Not in place. The database runs inside the app | Up to a day of leads can be lost. The five-minute recovery target **cannot** be met |
 | Object storage for pictures (R2) | Not set up. Tested against MinIO, a real S3 store, **not against R2**. Pictures are kept on the server | Pictures depend on the server and its backup |
@@ -29,6 +30,7 @@ each one when its keys arrive.
 | MSG91 | The request has the documented form. An error inside an HTTP 200 is a failure. A refused code gives the buyer's allowance back. After a time-out the code stays good and no second SMS goes | That our template, sender id and DLT ids are accepted, that the SMS arrives and how fast. MSG91 does not publish an error body for this API: the ones tested follow its OTP page and its list of codes. A message it accepts and later drops shows only in its panel, so the app does not know |
 | WhatsApp | The documented form, and Meta's error bodies. Nothing is sent twice after a time-out | That the template is approved and its variables fit, and delivery. Delivery reports are not read |
 | Email | The form Resend documents, and its errors | The domain's verification, and that mail is not taken for spam |
+| TeleCRM | The documented request, its 403, 400 and 429 in plain text, a 200 that says `Error`, and a missing identifier dropped in silence. Consent, the seven days, limits and what is logged | That the fields exist there with the right names and types: it drops the others and says nothing, so the first lead must be checked by eye. Real speed, and what a wrong enterprise ID, a 5xx or a dropped lead looks like: none is documented, and each stops the run |
 | R2 | Upload, public read, type, cache header, delete, 6 MB, wrong key, wrong bucket and a store that is down, against MinIO | R2 itself, its custom domain, and its cache |
 | Cache purge | The documented form. An HTTP 200 that says `"success":false` is logged as a failure | The token's rights, and that pages really clear |
 | Turnstile | The check's documented form and errors, against a stand-in. The widget with Cloudflare's test keys, in a browser | The real keys on the real domain |
@@ -50,6 +52,7 @@ code. `lib/site.ts` is the one place that reads them.
 | Grievance officer's name and email (`GRIEVANCE_OFFICER`, `GRIEVANCE_EMAIL`) | Privacy and Terms pages |
 | Commission or fees taken from developers (`COMMISSION_DISCLOSURE`) | About page |
 | Names of the SMS and WhatsApp providers (`SMS_PROVIDER_NAME`, `WHATSAPP_PROVIDER_NAME`) | Privacy notice |
+| Name of the CRM (`CRM_PROVIDER_NAME`), and a lawyer's yes to sending it numbers | Privacy notice. Nothing is sent to it before this is set |
 | WhatsApp sales number (`WHATSAPP_SALES_NUMBER`) | "Chat on WhatsApp" on project pages |
 | Accountant's sign-off on stamp duty, registration and GST rates, and its date (`RATES_CONFIRMED_ON`) | Calculator, method page and guides say "still to be confirmed". With the date set, both calculators and the method page show it. The guides are text and must be edited |
 | Authors of the guides | Both guides say "author to be confirmed". They are drafts, so they are not on the site. Their worked example is a sample project and needs a real one before they are published (`content/guides`) |
@@ -142,6 +145,13 @@ code. `lib/site.ts` is the one place that reads them.
 - WhatsApp alerts: a refusal that is not about one buyer (an expired token, a paused template, a rate limit, a code we do
   not know) stops the run, and the timer's job fails with the reason. Nothing is lost, but nothing else goes either until
   it is put right or the alert is 7 days old. One alert that Meta refuses for its own wording holds the rest the same way.
+- TeleCRM gets facts from us and sends nothing back, so notes and statuses there and on our desk are separate. After a
+  time-out the same facts go again; that is harmless, but may count as a repeat under the token's "Lead Recapture"
+  setting. A timeline entry is not repeated, so one can be lost.
+- Every lead in TeleCRM is marked "do not contact" when our seven days end, even if the team has made its own
+  arrangement with the buyer there. The mark is only useful if the team, and any automation in TeleCRM, obeys it.
+- When a buyer deletes their data, TeleCRM is told once not to contact them. Its documentation offers this API no way to
+  delete a lead, so someone must delete it there. If that one message fails, the app's log names the lead by id.
 - **With R2, a picture's address stays readable by anyone who has it** until the picture is deleted. That includes one
   uploaded without a permission, or whose permission was withdrawn: the site stops showing it, but the file stays.
   Delete the picture to remove it. If R2 is down at that moment, staff are told it was not deleted and it stays listed, so they can try again. A

@@ -14,7 +14,7 @@ function mediaOrigin(): string {
 /** Facts from the client, shown on the pages. lib/site.ts says what each is. */
 const BUILD_FACTS = [
   "AGENT_RERA_NUMBER", "LEGAL_ENTITY_NAME", "REGISTERED_ADDRESS", "GRIEVANCE_OFFICER", "GRIEVANCE_EMAIL", "COMMISSION_DISCLOSURE",
-  "SMS_PROVIDER_NAME", "WHATSAPP_PROVIDER_NAME", "WHATSAPP_SALES_NUMBER", "LEGAL_APPROVED", "RATES_CONFIRMED_ON",
+  "SMS_PROVIDER_NAME", "WHATSAPP_PROVIDER_NAME", "CRM_PROVIDER_NAME", "WHATSAPP_SALES_NUMBER", "LEGAL_APPROVED", "RATES_CONFIRMED_ON",
 ];
 
 /** What the law wants on an open site. deploy/update.sh asks for the same ones before it builds. */

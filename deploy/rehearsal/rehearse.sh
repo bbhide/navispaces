@@ -172,7 +172,7 @@ job() { root "since=\$(date '+%F %T'); systemctl start navispaces-$1.service; co
 step_jobs() {
   say "Timers and what they start"
   local name
-  for name in backup retention import escalate alerts monitor; do
+  for name in backup retention import escalate alerts crm monitor; do
     check "the $name timer is on" root "systemctl is-enabled navispaces-$name.timer && systemctl is-active navispaces-$name.timer"
     check "the $name job runs" job "$name"
     check "the site is up after $name" serving_soon
@@ -332,7 +332,7 @@ SETTINGS
   refused "invented registrations on Postgres" "invented test data" job import
   # So that the import itself can be tried, on a database that is thrown away.
   root "sed -i 's/\"synthetic\": true/\"synthetic\": false/' /srv/rera-extract/manifest.json"
-  for name in import retention escalate alerts monitor; do check "the $name job runs on Postgres" job "$name"; done
+  for name in import retention escalate alerts crm monitor; do check "the $name job runs on Postgres" job "$name"; done
   check "staff.mjs on Postgres, as documented" named_step "$WORK/doc-staff/2.sh"
   doc_steps "## Import from RERA Inspector" "$WORK/doc-import"
   check "a dry run of the import, as documented" named_step "$WORK/doc-import/1.sh"

@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { crmHolds, tellDeleted } from "@/lib/crm";
 import { tx } from "@/lib/db";
 import { currentLead, endSession, forgetVisitor, knownVisitor, privateJson } from "@/lib/session";
 import { keyedHash } from "@/lib/sms";
@@ -13,6 +15,7 @@ export async function POST(req: Request) {
   const lead = await currentLead();
   if (!lead) return privateJson({ error: "Sign in first." }, 401);
   const visitor = await knownVisitor();
+  const inCrm = await crmHolds(lead.id);
   await tx(async (q) => {
     // This browser's own id counts too if it never got joined to a number. One joined to somebody else does not.
     await q("delete from visitors where lead_id = $1 or (id = $2 and lead_id is null)", [lead.id, visitor]);
@@ -21,6 +24,7 @@ export async function POST(req: Request) {
     await q("delete from otps where phone = $1", [lead.phone]); // no longer written; old rows may remain
     await q("delete from leads where id = $1", [lead.id]);
   });
+  if (inCrm) after(() => tellDeleted(lead.id, lead.phone));
   await endSession();
   await forgetVisitor();
   return privateJson({ ok: true });

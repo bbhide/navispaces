@@ -1,5 +1,6 @@
 import { audit, auditView } from "@/lib/audit";
 import { projectName } from "@/lib/catalog";
+import { crmState } from "@/lib/crm";
 import { q, tx } from "@/lib/db";
 import { callbackAnswered } from "@/lib/notify";
 import { rescoreLead } from "@/lib/score";
@@ -41,6 +42,7 @@ export async function GET(_req: Request, ctx: Ctx) {
     interest: interest.get(id) ?? [],
     timeline,
     notes: notes.map((n): DeskNote => ({ id: n.id, author: n.name, text: n.body, at: n.created_at.toISOString() })),
+    crm: await crmState(id, row),
   };
   return Response.json(out, NO_STORE);
 }

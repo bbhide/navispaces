@@ -25,6 +25,7 @@ const SETTINGS = {
   MSG91_AUTH_KEY: "msg91TestKeyAbc123", MSG91_TEMPLATE_ID: "flow-1",
   WHATSAPP_API_URL: "https://graph.facebook.com/v23.0/1/messages", WHATSAPP_API_TOKEN: "EAAtesttoken", WHATSAPP_ALERT_TEMPLATE: "price_alert",
   EMAIL_API_URL: "https://api.resend.com/emails", EMAIL_API_KEY: "re_testkey123", EMAIL_FROM: "alerts@example.com",
+  TELECRM_ENTERPRISE_ID: "ent-42", TELECRM_TOKEN: "telecrmTestToken",
   CF_ZONE_ID: "zone1", CF_PURGE_TOKEN: "purge-token",
 };
 
@@ -48,6 +49,7 @@ async function run(origin: string, args: string[], answer: Answer, env: Record<s
 test.each<[string, string, string, Answer, Answer]>([
   ["sms", "9000000001", "https://control.msg91.com", { json: { type: "success", message: "5e1e" } }, { json: { type: "error", message: "bad key msg91TestKeyAbc123", code: "207" } }],
   ["whatsapp", "9000000001", "https://graph.facebook.com", { json: { messages: [{ id: "wamid.x", message_status: "accepted" }] } }, { status: 401, json: { error: { code: 190, message: "EAAtesttoken expired" } } }],
+  ["telecrm", "9000000001", "https://next-api.telecrm.in", { json: { index: 0, uniqueIdentifier: "919000000001", modifiedLeadIds: ["603d2b2f9b1e8a001c8e4f5c"], status: "Created", errorMessage: "" } }, { status: 403, text: "NOT_AUTHORIZED telecrmTestToken" }],
   ["email", "me@example.com", "https://api.resend.com", { json: { id: "1" } }, { status: 401, json: { name: "missing_api_key", message: "re_testkey123" } }],
   ["purge", "/about", "https://api.cloudflare.com", { json: { success: true, errors: [], result: { id: "zone1" } } }, { json: { success: false, errors: [{ code: 1016, message: "purge-token" }] } }],
 ])("try %s", async (service, target, origin, yes, no) => {
@@ -59,11 +61,12 @@ test.each<[string, string, string, Answer, Answer]>([
   expect(good.out).toContain("Result: accepted.");
   expect(good.code).toBe(0);
   expect(good.seen).toHaveLength(1);
+  if (service === "telecrm") expect(good.out).toContain("does NOT prove that the fields were kept");
 
   const bad = await run(origin, [service, target, "--send"], no);
   expect(bad.out).toContain("Result: NOT accepted.");
   expect(bad.out).toContain("[secret]"); // the provider's words are shown, our keys are not
-  for (const key of ["msg91TestKeyAbc123", "EAAtesttoken", "re_testkey123", "purge-token"]) expect(bad.out).not.toContain(key);
+  for (const key of ["msg91TestKeyAbc123", "EAAtesttoken", "re_testkey123", "purge-token", "telecrmTestToken"]) expect(bad.out).not.toContain(key);
   expect(bad.code).toBe(1);
   expect(bad.seen).toHaveLength(1);
 });

@@ -40,6 +40,7 @@ To use `/desk` and `/admin` locally, add yourself as staff with the server stopp
 | `npm run staff -- add\|off\|list` | Manages staff |
 | `npm run retention` | Deletes what we no longer keep. With PGlite, stop the app first |
 | `npm run alerts` | Asks the running app to send price and possession alerts. Needs `JOB_KEY` |
+| `npm run crm:sync [-- --all [--dry-run]]` | Asks the running app to send waiting leads to TeleCRM. `--all` queues every lead that may be contacted. Needs `JOB_KEY` |
 | `npm run escalate` | Asks the running app to chase unanswered callback requests. Needs `JOB_KEY` |
 
 Two scripts test how the site copes with size and traffic. Use them on test databases only.

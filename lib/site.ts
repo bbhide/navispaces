@@ -27,6 +27,8 @@ export const COMPANY = {
   commission: given(process.env.COMMISSION_DISCLOSURE) ?? "Other commission or fees from developers: [to be confirmed].",
   smsProvider: given(process.env.SMS_PROVIDER_NAME) ?? "[to be confirmed]",
   whatsappProvider: given(process.env.WHATSAPP_PROVIDER_NAME) ?? "[to be confirmed]",
+  /** The CRM that receives the numbers of buyers who agreed to be contacted. Null: the notice does not mention one. */
+  crmProvider: given(process.env.CRM_PROVIDER_NAME),
   /** LEGAL_APPROVED=1 once a lawyer has approved the privacy notice and the terms. Takes "Draft" off both. */
   legalApproved: process.env.LEGAL_APPROVED === "1",
 };

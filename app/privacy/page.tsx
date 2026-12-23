@@ -53,6 +53,15 @@ export default function PrivacyPage() {
         without your number in the message. We keep a log of what staff do with records. It refers to you by an internal
         ID, not your number, and is kept even if you delete your data.
       </p>
+      {COMPANY.crmProvider && (
+        <p>
+          Our sales team works in a customer management service, {COMPANY.crmProvider}. If you have agreed to calls or
+          WhatsApp and have made an enquiry, it receives your number, the projects you looked at, how interested you
+          seem, whether you asked for a call back or a cost sheet, and when you first and last used this site. If you
+          withdraw your consent, delete your data here, or your seven days end, we tell it that you must not be
+          contacted.
+        </p>
+      )}
 
       <h2>Saved projects and alerts</h2>
       <p>
@@ -144,7 +153,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p>
-        Deleting here does not remove what Google Analytics or Clarity already hold. For that, for a copy of your data,
+        Deleting here does not remove what Google Analytics or Clarity already hold{COMPANY.crmProvider && `, or your record in ${COMPANY.crmProvider}`}. For that, for a copy of your data,
         or if you never signed in, write to the contact below.
       </p>
 

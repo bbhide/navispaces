@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { CRM_EVENTS, queueCrm } from "./crm-queue";
 import { q, tx, type Query as Q } from "./db";
 import { indiaDay } from "./format";
 import { READING_CAP_SECONDS } from "./interest";
@@ -131,6 +132,8 @@ export async function insertEvent(
     slug,
     meta ? JSON.stringify(meta) : null,
   ]);
+  const forCrm = CRM_EVENTS[type];
+  if (lead_id && forCrm) await queueCrm(q, lead_id, forCrm);
   return lead_id;
 }
 
@@ -220,6 +223,7 @@ export async function changeConsent(q: Q, leadId: string, want: { contact?: bool
       CONSENT_WORDING[kind],
     ]);
     now[kind] = granted;
+    if (kind === "contact") await queueCrm(q, leadId, "consent");
   }
   return now;
 }

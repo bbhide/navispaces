@@ -57,7 +57,7 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
     });
 
   if (!detail) return <div className="desk-detail"><p className="muted">{error || "Loading the lead."}</p></div>;
-  const { lead, interest, timeline, notes } = detail;
+  const { lead, interest, timeline, notes, crm } = detail;
   const shown = number && lead.contact.ok ? number : "";
 
   return (
@@ -71,6 +71,7 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
         {lead.sample && <span className="tag">Sample lead</span>}
         <span className="muted small">First verified {when(lead.createdAt)}</span>
       </div>
+      {crm && <p className="muted small">{crm.text}{crm.at && `, ${when(crm.at)}`}</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className={`window${lead.contact.ok ? "" : " is-closed"}`}>

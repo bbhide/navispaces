@@ -1,0 +1,15 @@
+# Installed by deploy/update.sh. Asks the running app to send waiting leads to the CRM.
+[Unit]
+Description=NaviSpaces sync of leads to the CRM
+After=navispaces.service
+
+[Service]
+Type=oneshot
+User=navispaces
+Group=navispaces
+EnvironmentFile=/etc/navispaces.env
+ExecStart=/usr/bin/node /srv/navispaces/current/scripts/sync-crm.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

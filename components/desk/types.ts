@@ -56,6 +56,8 @@ export interface DeskDetail {
   interest: DeskInterest[];
   timeline: DeskEvent[];
   notes: DeskNote[];
+  /** Where the lead stands with the customer's CRM. Null when that sync is off. */
+  crm: { text: string; at?: string } | null;
 }
 
 export interface DeskPerson {

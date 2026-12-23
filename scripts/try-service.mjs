@@ -6,6 +6,7 @@
 //
 //   sms       <ten digit mobile>       one sign-in code. It signs nobody in
 //   whatsapp  <ten digit mobile>       one alert, with invented words
+//   telecrm   <ten digit mobile>       one lead marked as a test. It stays in TeleCRM until someone deletes it there
 //   email     <address>                one message in the form sales receive
 //   storage   <bucket name>            uploads a small picture, reads it at its public address, deletes it
 //   purge     <path, such as /about>   clears that one page from Cloudflare's cache
@@ -32,6 +33,7 @@ registerHooks({
 const NEEDS = {
   sms: ["MSG91_AUTH_KEY", "MSG91_TEMPLATE_ID"],
   whatsapp: ["WHATSAPP_API_URL", "WHATSAPP_API_TOKEN", "WHATSAPP_ALERT_TEMPLATE"],
+  telecrm: ["TELECRM_ENTERPRISE_ID", "TELECRM_TOKEN"],
   email: ["EMAIL_API_URL", "EMAIL_API_KEY", "EMAIL_FROM"],
   storage: ["R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"],
   purge: ["CF_ZONE_ID", "CF_PURGE_TOKEN"],
@@ -55,8 +57,9 @@ if (service === "storage" && !process.env.R2_ACCOUNT_ID && !process.env.R2_ENDPO
 if (missing.length) stop(`Not set: ${missing.join(", ")}.`);
 
 const { normalisePhone } = await import("../lib/session.ts");
-const phone = service === "sms" || service === "whatsapp" ? normalisePhone(target) : null;
-if ((service === "sms" || service === "whatsapp") && !phone) stop("Give an Indian mobile number of ten digits.");
+const takesPhone = ["sms", "whatsapp", "telecrm"].includes(service);
+const phone = takesPhone ? normalisePhone(target) : null;
+if (takesPhone && !phone) stop("Give an Indian mobile number of ten digits.");
 if (service === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) stop("Give one email address.");
 if (service === "storage" && target !== process.env.R2_BUCKET) stop("That is not the bucket in R2_BUCKET.");
 if (service === "purge" && !/^\/(?!\/)/.test(target)) stop("Give a path on the site, starting with /.");
@@ -95,6 +98,27 @@ const RUN = {
     const { SITE } = await import("../lib/site.ts");
     // A time-out also counts as sent in the app, so an answer is asked for here.
     return (await getSender()({ phone, project: "Test project", changes: "This is a test message", url: `${SITE.url}/` })) && answer?.status === 200;
+  },
+  async telecrm() {
+    const { telecrm, fieldMap, toFields } = await import("../lib/telecrm.ts");
+    const now = new Date();
+    // Every fact, so that each field of the map can be checked. The words say it is a test.
+    const lead = {
+      facts: {
+        phone, score: 1, reasons: "Test from the website. Not a buyer", topProject: "Test project", interest: "Low", projects: ["Test project"],
+        lastSeen: now, verified: now, callback: true, callbackProject: "Test project", costSheet: true, consent: "Test. Not a buyer",
+        doNotContact: true, link: "https://example.com/test", source: "NaviSpaces test",
+      },
+      note: "Test from the website. Nothing needs doing",
+    };
+    const send = telecrm();
+    const fields = toFields(lead.facts, fieldMap());
+    const taken = await send(lead);
+    say("Fields sent:");
+    for (const [name, value] of Object.entries(fields)) say(`  ${name}: ${JSON.stringify(value)}`);
+    if (process.env.TELECRM_ACTION_CODE) say(`  and one timeline entry of type ${process.env.TELECRM_ACTION_CODE}`);
+    say("A yes does NOT prove that the fields were kept: TeleCRM drops an unknown name or a wrong type and does not say so.\nOpen this lead in TeleCRM, check every line above, then delete it.");
+    return "id" in taken;
   },
   async email() {
     const { sendEmail } = await import("../lib/notify.ts");

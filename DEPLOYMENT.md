@@ -24,7 +24,7 @@ Try each on staging first and fix this file.
 | Code | `/srv/navispaces`, a clone of this repo | The scripts run from here |
 | Releases | `/srv/navispaces/releases/<commit>`, `current` links to the live one | The last five are kept |
 | App | systemd service `navispaces` | `deploy/navispaces.service`. Starts on boot, restarts on failure |
-| Scheduled jobs | `navispaces-*.timer`: `backup`, `retention`, `import`, `escalate`, `alerts`, `monitor` | See "Scheduled jobs" |
+| Scheduled jobs | `navispaces-*.timer`: `backup`, `retention`, `import`, `escalate`, `alerts`, `crm`, `monitor` | See "Scheduled jobs" |
 | Settings | `/etc/navispaces.env` and two more, below | Readable by root only, never committed |
 | Database | `/var/lib/navispaces` (PGlite), or Postgres when `DATABASE_URL` is set | |
 
@@ -149,7 +149,7 @@ Rehearsed in a container on 23 December 2026, not on the server. The release cha
    ```bash
    curl -s http://127.0.0.1:3000/api/health             # "ok":true, the new commit, "database":"pglite"
    /srv/navispaces/deploy/rollback.sh --list             # two releases, the new one marked (live)
-   systemctl list-timers 'navispaces-*' --no-pager       # retention, monitor, escalate, alerts; backup and import once set up
+   systemctl list-timers 'navispaces-*' --no-pager       # retention, monitor, escalate, alerts, crm; backup and import once set up
    ```
 
    Then "Check a release", with `--expect blocked`.
@@ -273,8 +273,12 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ALERT_TEMPLATE` | Meta's Cloud API address, its token and the approved template for alerts. See "Connect the outside services" | Run | Alerts stay queued and are dropped after 7 days |
 | `WHATSAPP_TEMPLATE_LANG` | Language code of that template | Run | `en` |
 | `ALERTS_DAILY_CEILING` | Most alerts sent a day, to everyone | Run | 500. A value that is not a number stops sending |
-| `JOB_KEY` | Lets the escalation and alert timers call the app, and shows the detail of `/api/health` | Run | Those routes answer 503 and the timers stay off |
-| `APP_URL` | Where the two job scripts call the app | Run | `http://127.0.0.1:3000` |
+| `CRM_SENDER` | `telecrm` sends leads to the customer's TeleCRM, `log` writes field names to the console (development only). See "TeleCRM" under "Connect the outside services" | Run | The sync is off: nothing is queued or sent |
+| `TELECRM_ENTERPRISE_ID`, `TELECRM_TOKEN` | The workspace's id and an **Async** API token | Run | Leads stay queued and the timer's job fails with the reason |
+| `TELECRM_FIELDS` | JSON: which fact goes into which TeleCRM field, and as what type | Run | The names in the table under "TeleCRM" |
+| `TELECRM_ACTION_CODE`, `TELECRM_ACTION_NOTE_FIELD` | The number of a TeleCRM custom action for call backs and cost sheets, and the API name of its text field | Run | No timeline entries; `note` |
+| `JOB_KEY` | Lets the escalation, alert and CRM timers call the app, and shows the detail of `/api/health` | Run | Those routes answer 503 and the timers stay off |
+| `APP_URL` | Where the job scripts call the app | Run | `http://127.0.0.1:3000` |
 | `CF_ZONE_ID`, `CF_PURGE_TOKEN` | The zone, and a token that may purge its cache. Changed pages are cleared from Cloudflare after a save, 30 addresses a call; above 600 the whole cache is cleared. Both or neither | Run | Old pages are served until they expire |
 | `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token that signs uploads and deletes | Run | See below |
@@ -325,6 +329,7 @@ it are optional.
 | `COMMISSION_DISCLOSURE` | What the company earns from developers, as a full sentence: About | Build | "to be confirmed" |
 | `SMS_PROVIDER_NAME` | Who delivers sign-in codes: Privacy | Build | "to be confirmed" |
 | `WHATSAPP_PROVIDER_NAME` | Who delivers alerts: Privacy | Build | "to be confirmed" |
+| `CRM_PROVIDER_NAME` | The CRM that receives buyers' numbers: Privacy. **Needed before `CRM_SENDER=telecrm` sends anything in production** | Build | The notice does not mention a CRM, and nothing is sent to one |
 | `WHATSAPP_SALES_NUMBER` | The sales number "Chat on WhatsApp" opens, with the country code. It is public | Build | The request is recorded and no chat opens |
 | `LEGAL_APPROVED` | `1` once a lawyer has approved the privacy notice and the terms | Build | Both say "Draft, awaiting legal review" |
 | `RATES_CONFIRMED_ON` | The day an accountant signed off the rates in `lib/cost.ts`, as YYYY-MM-DD. Any other form stops the build | Build | "still to be confirmed" |
@@ -347,6 +352,7 @@ scripts against a throwaway folder).
 | `navispaces-import` | 03:00 India | `scripts/import.sh`: runs `RERA_EXTRACT_FETCH` if set, then imports `RERA_EXTRACT_DIR`. With PGlite the app is stopped meanwhile | `RERA_EXTRACT_DIR` is set |
 | `navispaces-escalate` | Every 5 minutes | Chases unanswered callback requests | `JOB_KEY` is set |
 | `navispaces-alerts` | Every 15 minutes | Price and possession alerts. Nothing is sent from 21:00 to 09:00 India | `JOB_KEY` is set |
+| `navispaces-crm` | Every 2 minutes | Sends waiting leads to TeleCRM. Does nothing while `CRM_SENDER` is unset | `JOB_KEY` is set |
 | `navispaces-monitor` | Every 5 minutes | `scripts/monitor.sh`, below | Always |
 
 `sudo journalctl -u navispaces-NAME -n 50` shows a job's output.
@@ -417,7 +423,7 @@ try sms 98XXXXXXXX            # says what it would do, and sends nothing
 try sms 98XXXXXXXX --send     # sends one
 ```
 
-Each run sends one message or picture through the app's own code, to the target you give and to nobody else. It prints
+Each run sends one message, lead or picture through the app's own code, to the target you give and to nobody else. It prints
 the provider's raw answer with our keys hidden, then `Result: accepted.` or `Result: NOT accepted.` It writes nothing
 to the database. Use your own phone, address or a page of the site. `purge` works on the live cache.
 
@@ -426,6 +432,7 @@ to the database. Use your own phone, address or a page of the site. `purge` work
 | SMS | `try sms NUMBER --send` | HTTP 200, `"type":"success"`, and the SMS arrives with the code printed |
 | WhatsApp | `try whatsapp NUMBER --send` | HTTP 200, `messages` with an `id` and `"message_status":"accepted"`, and the message arrives |
 | Email | `try email ADDRESS --send` | HTTP 200 and an `id` from Resend, and the email arrives, not in spam |
+| TeleCRM | `try telecrm NUMBER --send` | HTTP 200, `"status":"Created"` (or `Updated`) and an id in `modifiedLeadIds`. **Then check every field in TeleCRM** |
 | Pictures (R2) | `try storage BUCKET --send` | PUT 200, GET 200 at the public address with type `image/png`, DELETE 204 |
 | Cache purge | `try purge /about --send` | HTTP 200 and `"success":true` |
 
@@ -477,6 +484,78 @@ work without a code change.
 
 Common codes in the log: 190 token expired, 132001 no approved template of that name and language, 132000 wrong number
 of variables, 132015 template paused, 131042 payment problem, 131026 the number cannot receive it, 130429 too fast.
+
+### TeleCRM
+
+Sends each lead that sales may contact to the customer's TeleCRM workspace, through its Async API
+(`POST https://next-api.telecrm.in/enterprise/ID/autoupdatelead`).
+
+**What goes, and when.** About a minute after a buyer verifies their number, asks for a call back, downloads a cost
+sheet or changes their consent, or their score or strongest interest changes, the timer sends the lead. Several events
+make one send, and a lead with nothing new is not sent again. Only a buyer who agreed to contact and enquired in the
+last seven days goes. When consent is withdrawn, the seven days end or the buyer deletes their data, one last update
+ticks "do not contact"; nothing more goes until they may be contacted again. Sample leads never go. Nothing comes back
+from TeleCRM: a status set there does not change our desk. We hold no name or email, so none is sent, and a name the
+team types there is never overwritten.
+
+**In TeleCRM, the customer:**
+
+1. Creates these fields (Settings, Lead Fields) with **exactly** these API names, capitals included, and types. The API
+   name is under the field's Properties. `phone` is there already.
+
+| Our fact (key in `TELECRM_FIELDS`) | API name | Type in TeleCRM | Can also be sent as |
+|---|---|---|---|
+| `phone` | `phone` | Phone, and the workspace's **lead identifier** (the default) | |
+| `score` | `lead_score` | Number | text |
+| `reasons` | `score_reasons` | Text | |
+| `topProject` | `top_project` | Text | |
+| `interest`: High, Medium or Low | `interest_level` | Text or Dropdown | |
+| `projects` | `projects_viewed` | Tags | text |
+| `lastSeen` | `last_seen` | Date | text |
+| `verified` | `first_verified` | Date | text |
+| `callback` | `call_back_requested` | Checkbox | text (Yes, No) |
+| `callbackProject` | `call_back_project` | Text | |
+| `costSheet` | `cost_sheet_downloaded` | Checkbox | text (Yes, No) |
+| `consent` | `contact_consent` | Text | |
+| `doNotContact` | `do_not_contact` | Checkbox. **Required**: the team must not call a lead with this ticked | text (Yes, No) |
+| `link` to the lead on our desk | `navispaces_link` | Website or Text | |
+| `source`: always "NaviSpaces" | `contact_source` | Dropdown or Text | |
+
+   If the workspace has its own names, set only the differences, on one line:
+   `TELECRM_FIELDS='{"score":"heat","projects":{"name":"seen","type":"text"},"reasons":null}'`. `null` leaves a fact out;
+   `phone` and `doNotContact` cannot be left out. If the number is already a lead there, these fields are overwritten,
+   so set `"source":null` if the workspace keeps its own source.
+2. Copies the enterprise ID from Settings, Website and API, into `TELECRM_ENTERPRISE_ID`.
+3. There, under "API token" (or Integrations, Website), creates a token of type **Async** and puts it in `TELECRM_TOKEN`.
+   It is shown once. A workspace may have three. A Sync token is refused. "Lead Recapture" is their choice: with
+   "Always", each of our updates may mark the lead as a repeat, so "Never" or "Once a Day" is quieter.
+4. For timeline entries (optional): creates a custom action with a text field whose API name is `note`, and gives us its
+   ID, a number such as 1001, for `TELECRM_ACTION_CODE`.
+
+**Switch it on.** Set `CRM_PROVIDER_NAME=TeleCRM` in `/etc/navispaces-deploy.env` and release (`REBUILD=1` if the commit
+is live already), so the privacy notice names it. Put the `TELECRM_*` settings in `/etc/navispaces.env`, then run `try telecrm`
+with your own number. **An HTTP 200 does not prove the fields were kept:** TeleCRM drops a field with an unknown name or
+a wrong type and says nothing. Open the test lead in TeleCRM, compare it with the list the command prints, then
+delete it. It has "do not contact" ticked. Then add `CRM_SENDER=telecrm` and restart the app.
+
+**Existing leads** are not sent until something new happens. To queue those that may be contacted now:
+
+```bash
+cd /srv/navispaces/current
+crm() { sudo node --env-file=/etc/navispaces.env scripts/sync-crm.mjs "$@"; }
+crm --all --dry-run      # only counts them
+crm --all                # queues them; the timer sends up to 200 every two minutes
+```
+
+**When it stops.** `sudo journalctl -u navispaces-crm -n 50` has the reason. A refused key (HTTP 403), the hourly limit
+(429; TeleCRM allows 18,000 requests an hour for a token), a server fault, no answer or an unclear answer stops the
+run and loses nothing. One lead refused three times is given up until the buyer does something new; its line on the desk
+says so. "NOT TOLD that lead ... deleted their data" in the app's log means someone must mark that lead in TeleCRM by
+hand: search there for the id, which is in the desk link.
+
+**Switch it off.** Remove `CRM_SENDER` and restart. Leads already in TeleCRM stay there, and it is **no longer told**
+when consent is withdrawn. If it is switched on again, those updates go then. For good, also remove
+`CRM_PROVIDER_NAME`, release, and revoke the token in TeleCRM.
 
 ### Email to sales
 
@@ -941,6 +1020,7 @@ After editing a settings file, `sudo systemctl restart navispaces`. Rotate at on
 | `OTP_KEY` | Replace and restart. Codes already sent stop working; buyers ask again. Anything else hashed with it is reset too |
 | `JOB_KEY` | Replace and restart |
 | `WHATSAPP_API_TOKEN` | New token at the provider, replace, restart, revoke the old |
+| `TELECRM_TOKEN` | New Async token in TeleCRM, replace, restart, delete the old |
 | `ALERT_WEBHOOK` | New webhook in the chat tool, replace; no restart needed |
 | `CF_PURGE_TOKEN`, `INDEXNOW_KEY` | Create new, replace, restart, revoke the old |
 | `MSG91_AUTH_KEY` | New key in MSG91, replace, restart, delete the old key |

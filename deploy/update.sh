@@ -17,7 +17,7 @@ set -euo pipefail
 . "${NAVISPACES_ROOT:-}/srv/navispaces/deploy/lib.sh"
 KEEP=5
 # Compiled into the pages. lib/site.ts says what each is, and next.config.ts passes them on.
-FACTS="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME REGISTERED_ADDRESS GRIEVANCE_OFFICER GRIEVANCE_EMAIL COMMISSION_DISCLOSURE SMS_PROVIDER_NAME WHATSAPP_PROVIDER_NAME WHATSAPP_SALES_NUMBER LEGAL_APPROVED RATES_CONFIRMED_ON"
+FACTS="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME REGISTERED_ADDRESS GRIEVANCE_OFFICER GRIEVANCE_EMAIL COMMISSION_DISCLOSURE SMS_PROVIDER_NAME WHATSAPP_PROVIDER_NAME CRM_PROVIDER_NAME WHATSAPP_SALES_NUMBER LEGAL_APPROVED RATES_CONFIRMED_ON"
 # Those the law wants on an open site. next.config.ts refuses to build without them too.
 REQUIRED_WHEN_LIVE="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME GRIEVANCE_OFFICER GRIEVANCE_EMAIL"
 # nginx on Ubuntu reads every conf.d/*.conf by itself. Made by hand: DEPLOYMENT.md, "Set up a new server", step 4.
@@ -259,7 +259,7 @@ install_nginx() {
 # Installs the scheduled jobs, and switches each on once its setting exists.
 install_timers() {
   local rel=$1 name changed=0
-  for name in navispaces-{backup,escalate,retention,alerts,import,monitor}.{service,timer}; do
+  for name in navispaces-{backup,escalate,retention,alerts,crm,import,monitor}.{service,timer}; do
     if ! cmp -s "$rel/deploy/$name" "$SYSTEMD/$name"; then
       sudo install -m 644 "$rel/deploy/$name" "$SYSTEMD/$name"
       changed=1
@@ -273,9 +273,9 @@ install_timers() {
   fi
   sudo systemctl enable --now navispaces-retention.timer navispaces-monitor.timer
   if [ -n "$(envget "$APP_ENV" JOB_KEY)" ]; then
-    sudo systemctl enable --now navispaces-escalate.timer navispaces-alerts.timer
+    sudo systemctl enable --now navispaces-escalate.timer navispaces-alerts.timer navispaces-crm.timer
   else
-    warn "no JOB_KEY in $APP_ENV, so callback requests are not escalated and price alerts are not sent."
+    warn "no JOB_KEY in $APP_ENV, so callback requests are not escalated, and price alerts and leads for the CRM are not sent."
   fi
   if [ -n "$(envget "$APP_ENV" RERA_EXTRACT_DIR)" ]; then
     sudo systemctl enable --now navispaces-import.timer

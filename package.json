@@ -26,6 +26,7 @@
     "db:copy": "node --experimental-strip-types --no-warnings scripts/copy-to-postgres.mjs",
     "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs",
     "alerts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/send-alerts.mjs",
+    "crm:sync": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sync-crm.mjs",
     "try": "node --experimental-strip-types --no-warnings scripts/try-service.mjs",
     "import:rera": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/import-rera.mjs"
   },

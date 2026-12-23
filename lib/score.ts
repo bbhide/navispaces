@@ -1,4 +1,5 @@
 import { projectName } from "./catalog";
+import { queueCrm } from "./crm-queue";
 import { q, tx } from "./db";
 import { indiaDay } from "./format";
 import { interestByProject, readingSeconds, readTime, toolsUsed, type Activity } from "./interest";
@@ -92,22 +93,24 @@ export async function rescoreLead(leadId: string): Promise<void> {
   for (const { slug } of read) names.set(slug, (await projectName(slug)) ?? "a project");
   await tx(async (run) => {
     // The lock makes two events arriving together score one after the other, so the later one counts both.
-    const [lead] = await run<{ id: string }>("select id from leads where id = $1 for update", [leadId]);
+    const [lead] = await run<{ score: number; top_interest: string | null }>("select score, top_interest from leads where id = $1 for update", [leadId]);
     if (!lead) return;
     const events = await run<{ type: string; slug: string | null; meta: Record<string, unknown> | null; created_at: Date }>(
       `select e.type, e.slug, e.meta, e.created_at from events e join visitors v on v.id = e.visitor_id
        where v.lead_id = $1 order by e.created_at`,
       [leadId],
     );
-    const { score, reasons } = scoreLead(
-      events.map((e) => ({ type: e.type, slug: e.slug, meta: e.meta, at: e.created_at.toISOString() })),
-      names,
-    );
+    const activity = events.map((e) => ({ type: e.type, slug: e.slug, meta: e.meta, at: e.created_at.toISOString() }));
+    const { score, reasons } = scoreLead(activity, names);
+    const [most] = interestByProject(activity);
+    const top = most ? `${most.slug} ${most.level}` : null;
     await run(
-      `update leads set score = $2, score_reasons = $3, scored_at = now(), last_seen_at = coalesce($4::timestamptz, created_at)
+      `update leads set score = $2, score_reasons = $3, scored_at = now(), last_seen_at = coalesce($4::timestamptz, created_at),
+         top_interest = $5
        where id = $1`,
-      [leadId, score, JSON.stringify(reasons), events.at(-1)?.created_at.toISOString() ?? null],
+      [leadId, score, JSON.stringify(reasons), events.at(-1)?.created_at.toISOString() ?? null, top],
     );
+    if (score !== lead.score || top !== lead.top_interest) await queueCrm(run, leadId, "score");
   });
 }
 

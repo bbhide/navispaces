@@ -141,7 +141,7 @@ step_upgrade() {
   check "health names the commit" root "curl -fsS http://127.0.0.1:3000/api/health | tee /dev/stderr | grep '\"commit\":\"$sha\"'"
   check "service, data and settings have the right owners" root '[ "$(stat -c %U "/proc/$(systemctl show -p MainPID --value navispaces)")" = navispaces ] && [ "$(stat -c "%U %a" /var/lib/navispaces)" = "navispaces 700" ] && [ "$(stat -c "%U %a" /etc/navispaces.env)" = "root 600" ] && [ -z "$(find /var/lib/navispaces ! -user navispaces)" ]'
   check "the service file and nginx site are the new ones, and it starts on boot" root 'cmp /srv/navispaces/current/deploy/navispaces.service /etc/systemd/system/navispaces.service && cmp /srv/navispaces/current/deploy/nginx.conf /etc/nginx/sites-available/navispaces && nginx -t && systemctl is-enabled navispaces'
-  check "the timers that have their settings are on" root 'for t in retention monitor escalate alerts; do systemctl is-active "navispaces-$t.timer" || exit 1; done'
+  check "the timers that have their settings are on" root 'for t in retention monitor escalate alerts crm; do systemctl is-active "navispaces-$t.timer" || exit 1; done'
   check "a second release run with nothing to do" ubuntu "$UPDATE"
   check "nothing is left of the build in the clone" root '[ ! -e /srv/navispaces/.next ] && [ ! -e /srv/navispaces/node_modules ] && [ -z "$(sudo -u ubuntu git -C /srv/navispaces status --porcelain)" ]'
   check "the checks after it, as documented" doc_step "$WORK/doc-before/5.sh"
