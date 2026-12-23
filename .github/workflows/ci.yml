@@ -88,3 +88,25 @@ jobs:
         with:
           name: playwright-traces
           path: test-results
+
+  # The release and buyer specs again in Firefox, desktop Safari and an iPhone. It reports, and does not hold up a
+  # merge: the Chromium job above is the one that must pass.
+  browsers:
+    needs: browser
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:e2e:all
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces-all-browsers
+          path: test-results

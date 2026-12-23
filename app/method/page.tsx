@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { DocPage } from "@/app/guides/DocPage";
 import { RATES } from "@/lib/cost";
-import { price, rupees } from "@/lib/format";
+import { day, price, rupees } from "@/lib/format";
 import { HIDE_AFTER_DAYS, STALE_AFTER_DAYS } from "@/lib/publish";
-import { SITE } from "@/lib/site";
+import { RATES_CONFIRMED_ON, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "How all-in cost is worked out",
@@ -22,10 +22,14 @@ export default function MethodPage() {
         The all-in cost is the base price of a flat plus the charges that usually appear later. It depends on the flat,
         the floor, whether you take parking and whose name it is registered in.
       </p>
-      <p className="doc-draft">
-        <b>The tax and duty rates below are defaults for Navi Mumbai and are still to be confirmed.</b> Confirm the
-        amounts before you pay.
-      </p>
+      {RATES_CONFIRMED_ON ? (
+        <p>Tax and duty rates confirmed by an accountant on {day(RATES_CONFIRMED_ON)}.</p>
+      ) : (
+        <p className="doc-draft">
+          <b>The tax and duty rates below are defaults for Navi Mumbai and are still to be confirmed.</b> Confirm the
+          amounts before you pay.
+        </p>
+      )}
 
       <h2>Line by line</h2>
       <table>
@@ -81,15 +85,22 @@ export default function MethodPage() {
       <h2>Where prices come from</h2>
       <p>Each project page names the source of its prices and the date they were last checked.</p>
       <ul>
-        <li>While the site is a prototype, the source is sample data and the figures are invented.</li>
+        {SITE.live ? (
+          <>
+            <li>Asking prices are entered by our staff, with the source and the date.</li>
+            <li>Where we hold no asking price, the page shows what the project&rsquo;s MahaRERA record says and the date it was read.</li>
+          </>
+        ) : (
+          <li>While the site is a prototype, the source is sample data and the figures are invented.</li>
+        )}
         <li>Stations, schools and hospitals come from OpenStreetMap. Distances are straight-line.</li>
       </ul>
 
       <h2>How often prices are checked</h2>
       <p>
         The date on each project page is the date of its last check. A project not checked for {STALE_AFTER_DAYS} days is
-        flagged to our staff. After {HIDE_AFTER_DAYS} days its page is hidden until it is checked again. Sample projects in
-        the prototype are not hidden.
+        flagged to our staff. After {HIDE_AFTER_DAYS} days its page is hidden until it is checked again.
+        {!SITE.live && " Sample projects in the prototype are not hidden."}
       </p>
 
       <h2>How to cite {SITE.name}</h2>

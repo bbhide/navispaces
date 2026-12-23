@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage, LegalDraft } from "@/app/guides/DocPage";
-import { SITE } from "@/lib/site";
+import { COMPANY, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms of use",
@@ -15,16 +15,20 @@ export default function TermsPage() {
       <h1>Terms of use</h1>
       <LegalDraft updated="23 December 2026" />
       <p>
-        {SITE.name} is run by [legal entity name to be confirmed], [registered address to be confirmed]. By using the
+        {SITE.name} is run by {COMPANY.legalName}, {COMPANY.address}. By using the
         site you accept these terms.
       </p>
 
-      <h2>Sample data while the site is a prototype</h2>
-      <p>
-        While a banner at the top of the page says the site is a prototype, the projects and prices shown are sample
-        data. Project names, prices and registration numbers are invented. Do not make any decision or payment based on
-        them.
-      </p>
+      {!SITE.live && (
+        <>
+          <h2>Sample data while the site is a prototype</h2>
+          <p>
+            While a banner at the top of the page says the site is a prototype, the projects and prices shown are sample
+            data. Project names, prices and registration numbers are invented. Do not make any decision or payment based
+            on them.
+          </p>
+        </>
+      )}
 
       <h2>What the site is for</h2>
       <p>
@@ -60,8 +64,8 @@ export default function TermsPage() {
 
       <h2>Contact and complaints</h2>
       <p>
-        Grievance officer: [name to be confirmed]<br />
-        Email: [email to be confirmed]
+        Grievance officer: {COMPANY.grievanceOfficer}<br />
+        Email: {COMPANY.grievanceEmail}
       </p>
     </DocPage>
   );

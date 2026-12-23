@@ -25,8 +25,11 @@ export function Contact({ slug, name, whatsapp }: { slug: string; name: string; 
     <div className="contact">
       <div>
         <h2>Talk to someone about {name}</h2>
-        {sent === "call" && <p className="done" role="status">Call back requested. We will ring the number you signed in with.</p>}
-        {sent === "whatsapp" && <p className="done" role="status">WhatsApp request sent. We will message the number you signed in with.</p>}
+        {/* In the page from the start: a status that arrives with its words is often not read out. */}
+        <div role="status">
+          {sent === "call" && <p className="done">Call back requested. We will ring the number you signed in with.</p>}
+          {sent === "whatsapp" && <p className="done">WhatsApp request sent. We will message the number you signed in with.</p>}
+        </div>
         {sent === "expired" && <p className="done" role="alert">Your sign-in has expired. Press the button again to sign in and ask.</p>}
         {sent === "error" && <p className="done" role="alert">The request did not go through. Try again.</p>}
         {!sent && <p>One request, one conversation. We do not pass your number to developers or other agents.</p>}

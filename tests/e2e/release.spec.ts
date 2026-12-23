@@ -56,7 +56,8 @@ test.describe("before launch", () => {
     });
   }
 
-  test("the shared styles do not reach into the information pages", async ({ page }) => {
+  test("the shared styles do not reach into the information pages", async ({ page, isMobile }) => {
+    test.skip(isMobile, "It measures a table on a wide screen.");
     // Two files once used one class name, and every heading and table became a cell of a grid.
     await page.goto("/navi-mumbai");
     expect(await page.locator("main").evaluate((e) => getComputedStyle(e).display)).toBe("block");

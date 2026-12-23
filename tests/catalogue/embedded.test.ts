@@ -18,7 +18,12 @@ test("production refuses to start on the built-in database unless told to", asyn
   vi.stubEnv("NEXT_RUNTIME", "nodejs");
   await expect(register()).resolves.toBeUndefined();
   vi.stubEnv("NODE_ENV", "production");
-  await expect(register()).rejects.toThrow(/DATABASE_URL is not set/);
+  // Next would only log an error and answer 500 to everything, so it has to leave by itself.
+  const exit = vi.spyOn(process, "exit").mockImplementation((() => { throw new Error("left"); }) as never);
+  const said = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(register()).rejects.toThrow("left");
+  expect(exit).toHaveBeenCalledWith(1);
+  expect(said.mock.calls.join()).toMatch(/DATABASE_URL is not set/);
   vi.stubEnv("ALLOW_EMBEDDED_DB", "1");
   await expect(register()).resolves.toBeUndefined();
   vi.stubEnv("ALLOW_EMBEDDED_DB", "");

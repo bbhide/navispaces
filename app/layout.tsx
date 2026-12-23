@@ -29,17 +29,21 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {siteData().map((d) => <script key={d["@type"]} type="application/ld+json" dangerouslySetInnerHTML={jsonLd(d)} />)}
         <AuthProvider>
           <CompareProvider>
+            {/* The first thing Tab reaches: past the header and the notice, to the page itself. */}
+            <a className="skip" href="#main">Skip to main content</a>
             <Header name={SITE.name} />
             {!SITE.live && (
-              <p className="notice">
-                <span className="notice-short">Prototype. Projects and prices are sample data.</span>
-                <span className="notice-full">
-                  Prototype with sample data. Project names, prices and registration numbers are invented. Stations, schools
-                  and hospitals are real.
-                </span>
-              </p>
+              <aside aria-label="About this site">
+                <p className="notice">
+                  <span className="notice-short">Prototype. Projects and prices are sample data.</span>
+                  <span className="notice-full">
+                    Prototype with sample data. Project names, prices and registration numbers are invented. Stations, schools
+                    and hospitals are real.
+                  </span>
+                </p>
+              </aside>
             )}
-            {children}
+            <div id="main" tabIndex={-1}>{children}</div>
           </CompareProvider>
         </AuthProvider>
         {ANALYTICS.on && <Analytics googleTag={ANALYTICS.googleTag} clarity={ANALYTICS.clarity} />}

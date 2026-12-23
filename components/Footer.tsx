@@ -16,7 +16,8 @@ export function Footer() {
         <Link href="/privacy">Privacy and grievances</Link> · <Link href="/terms">Terms</Link>
       </p>
       <p>Map data from OpenStreetMap contributors, tiles by OpenFreeMap. Stamp duty, registration and GST figures are estimates at standard rates.</p>
-      <p><SiteLink href="/desk">Sales desk</SiteLink> (staff only in the build)</p>
+      {/* Staff have the address. Buyers have no use for it. */}
+      {!SITE.live && <p><SiteLink href="/desk">Sales desk</SiteLink> (staff only in the build)</p>}
     </footer>
   );
 }

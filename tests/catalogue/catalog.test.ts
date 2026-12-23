@@ -88,7 +88,7 @@ test("places: loading again changes nothing, and the table follows the file", as
 test("the sample can be taken out without touching a real project", async () => {
   await allProjects();
   await registerProject();
-  expect(await tx((t) => removeSample(t))).toBe(projectsJson.length);
+  expect(await tx((t) => removeSample(t))).toEqual({ projects: projectsJson.length, leads: 0 });
   invalidateCatalogue();
   expect((await adminProjects()).map((p) => p.slug)).toEqual(["filed-only"]);
   expect(await q("select 1 from places")).toHaveLength(placesJson.length);

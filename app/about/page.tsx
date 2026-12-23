@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@/app/guides/DocPage";
-import { SITE } from "@/lib/site";
+import { COMPANY, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About",
@@ -20,19 +20,19 @@ export default function AboutPage() {
 
       <h2>Who runs the site</h2>
       <p>
-        [Legal entity name to be confirmed]<br />
-        [Registered address to be confirmed]
+        {COMPANY.legalName}<br />
+        {COMPANY.address}
       </p>
 
       <h2>Agent registration</h2>
       <p>{SITE.agentRera}.</p>
-      <p className="muted">The registration number will be shown here once it has been issued and added.</p>
+      {!SITE.agentNumber && <p className="muted">The registration number will be shown here once it has been issued and added.</p>}
 
       <h2>How the site relates to developers</h2>
       <ul>
         <li>{SITE.name} is not a developer&rsquo;s website, and it does not build or sell its own homes.</li>
         <li>A developer can pay for the 3D building explorer on its listing.</li>
-        <li>Other commission or fees from developers: [to be confirmed].</li>
+        <li>{COMPANY.commission}</li>
         <li>We do not pass your number to developers or other agents.</li>
         {SITE.showDemoWalkthroughs && <li>Walkthroughs made from a developer&rsquo;s published plans are marked as unofficial models.</li>}
       </ul>

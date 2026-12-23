@@ -38,7 +38,8 @@ the time, and your phone or computer and browser. Add a screenshot. Never put a 
 ## Go-live, in this order
 
 Do not start until the "outside account", "client's facts" and "real data" items in
-[docs/known-issues.md](docs/known-issues.md) are done.
+[docs/known-issues.md](docs/known-issues.md) are done. No step needs a code change. Every setting, command and check is in
+[DEPLOYMENT.md](DEPLOYMENT.md), "Go-live day"; this is the outline.
 
 1. **Server ready.** Managed Postgres in `DATABASE_URL`, https all the way (SSL mode Full (strict), http redirects,
    HSTS raised to one year after a week), backups on, a restore rehearsed in the last 30 days, alerts tested.
@@ -46,17 +47,13 @@ Do not start until the "outside account", "client's facts" and "real data" items
    `SCREEN_OTP_NUMBERS`. Check a code reaches a handset and nowhere else.
 3. **Real data only.** No sample projects or sample leads. Every public project shows its MahaRERA number and QR code,
    its position is checked, and every picture has written permission.
-4. **Legal text.** Agent registration number in `lib/site.ts`. Company name, address and grievance contact filled in.
-   Privacy notice and terms approved.
-5. **`SITE_LIVE=1`** in `/etc/navispaces-deploy.env`, then `REBUILD=1 /srv/navispaces/deploy/update.sh`. Set it on the
-   live server only, never on staging.
-6. **Banner.** It goes by itself with step 5. Check no page shows it.
-7. **Robots.** Also by itself with step 5. Check `/robots.txt` no longer says `Disallow: /`, the `noindex` tag is gone,
-   and `/llms.txt` and `/sitemap-index.xml` open.
-8. **Enforce the Content-Security-Policy.** First use every page with the browser's console open and fix any
-   warning from the policy (no reports are collected). Then change
-   `Content-Security-Policy-Report-Only` to `Content-Security-Policy` in `next.config.ts` and release.
-9. **Submit the sitemap** (`https://navispaces.com/sitemap-index.xml`) in Google Search Console and Bing Webmaster
-   Tools, and set up the Business Profile.
-10. **Check.** Run `scripts/check-release.sh` (see "Check a release" in `DEPLOYMENT.md`). Turn ads on only after a full
-    week with no serious fault.
+4. **The client's facts and legal text.** Agent registration number, company name and address, grievance contact, the
+   accountant's sign-off date and the lawyer's approval are settings in `/etc/navispaces-deploy.env`. The list is in
+   `DEPLOYMENT.md`, "Environment variables".
+5. **`SITE_LIVE=1` and `CSP_ENFORCE=1`** in the same file, then `REBUILD=1 /srv/navispaces/deploy/update.sh`. Set them
+   on the live server only, never on staging. The banner, the `noindex` and the closed `robots.txt` go by themselves,
+   and the Content-Security-Policy is enforced.
+6. **Check.** `scripts/check-release.sh https://navispaces.com --expect live`, then the pages by hand with the
+   browser's console open.
+7. **Submit the sitemap** (`https://navispaces.com/sitemap-index.xml`) in Google Search Console and Bing Webmaster
+   Tools, and set up the Business Profile. Turn ads on only after a full week with no serious fault.

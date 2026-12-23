@@ -98,11 +98,14 @@ test("a new project cannot be published until every rule passes", async () => {
   };
   await ok(facts, "PATCH", { status: "ready" });
   await ok(registrations, "PUT", [{ rera_no: "p52000099999", qr_url: "https://maharera.maharashtra.gov.in/test" }]);
-  await ok(flats, "PUT", [{ bhk: "2", carpet: "650", price: "78,00,000", rent: "" }]);
   await ok(price, "POST", NEW_PRICE);
-  await ok(facts, "PATCH", { floors: "12", floor_rise: "0", parking: "3,00,000", other_charges: "0", maintenance_per_sqft: "4" });
-  await ok(position, "PUT", { lat: "18.975", lon: "73.026", checked: true });
   await ok(tier, "POST", { tier: "full" });
+  const { json: { reasons } } = await send(publish, { params, body: { published: true } });
+  for (const what of ["position", "floors", "floor rise", "first floor with a rise", "parking", "other charges", "maintenance", "no flats"])
+    expect(reasons.join("\n"), what).toContain(what);
+  await ok(flats, "PUT", [{ bhk: "2", carpet: "650", price: "78,00,000", rent: "" }]);
+  await ok(facts, "PATCH", { floors: "12", floor_rise: "40", floor_rise_from: "5", parking: "3,00,000", other_charges: "0", maintenance_per_sqft: "4" });
+  await ok(position, "PUT", { lat: "18.975", lon: "73.026", checked: true });
   expect(await publicSlugs()).not.toContain(params.slug);
   await ok(publish, "POST", { published: true });
   expect(await publicSlugs()).toContain(params.slug);

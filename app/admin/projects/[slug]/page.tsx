@@ -8,6 +8,7 @@ import { adminProject, type AdminProject } from "@/lib/catalog";
 import { q } from "@/lib/db";
 import { day, month, price, rupees, statusLabel } from "@/lib/format";
 import { adminNodes } from "@/lib/nodes";
+import type { ReasonCode } from "@/lib/publish";
 import { gate, TIER_NAMES, when } from "../../_ui/gate";
 import { Pictures } from "../../_ui/Pictures";
 import { PositionForm } from "../../_ui/PositionForm";
@@ -17,6 +18,19 @@ import { SaveButton, SaveForm } from "../../_ui/SaveForm";
 export const metadata: Metadata = { title: "Edit a project" };
 
 const JUMPS = [["price", "Price"], ["facts", "Facts"], ["position", "Position"], ["registrations", "Registrations"], ["flats", "Flats"], ["pictures", "Pictures"], ["settings", "Tier and address"]];
+
+/** Where on this page each thing that stops a project being public is put right. */
+const FIX: Record<ReasonCode, string> = {
+  held: "settings", facts: "facts", developer: "facts", node: "facts", position: "position", rera: "registrations", qr: "registrations",
+  "price-source": "price", costs: "facts", flats: "flats", "last-checked": "price", "future-check": "price", "unchecked-45-days": "price",
+};
+const sectionName = new Map(JUMPS.map(([id, name]) => [id, name]));
+
+/** A Register page is dated by the import and its prices are the register's, so staff put those right by importing again. */
+function fix(code: ReasonCode, tier: AdminProject["tier"]): { href: string; name: string } {
+  if (tier === "register" && FIX[code] === "price") return { href: "/admin/imports", name: "Imports" };
+  return { href: `#${FIX[code]}`, name: sectionName.get(FIX[code])! };
+}
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { refused } = await gate("data");
@@ -53,8 +67,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
       </div>
       {p.reasons.length > 0 && (
         <div className="window is-closed">
-          <p><b>{p.published ? "It is switched on, but hidden until these are put right:" : "It cannot be published until these are put right:"}</b></p>
-          <ul>{p.reasons.map((r) => <li key={r.code}>{r.text}</li>)}</ul>
+          <h2>{p.published ? "It is switched on, but hidden until these are put right" : "Before this can be published"}</h2>
+          <ul>{p.reasons.map((r) => { const at = fix(r.code, p.tier); return <li key={r.text}>{r.text} <a href={at.href}>{at.name}</a></li>; })}</ul>
+          {p.tier === "held" && <p className="small">A Full page also needs its cost sheet and flats. Choose the tier to see what is missing for it.</p>}
         </div>
       )}
       <nav className="admin-jump" aria-label="On this page">{JUMPS.map(([id, name]) => <a key={id} href={`#${id}`}>{name}</a>)}</nav>
@@ -188,7 +203,7 @@ function Facts({ p, url }: { p: AdminProject; url: string }) {
         {box("units", "Homes", s?.units, filed(r?.units))}
         {box("price_source", "Price source", s?.price_source)}
         {box("floor_rise", "Floor rise, rupees per sq ft a floor", s?.floor_rise)}
-        {box("floor_rise_from", "First floor with a rise", s?.floor_rise_from, <span className="small">A Full page needs floors, floor rise, parking, other charges and maintenance. Enter 0 for none.</span>)}
+        {box("floor_rise_from", "First floor with a rise", s?.floor_rise_from, <span className="small">Not needed if the floor rise is 0. A Full page also needs floors, floor rise, parking, other charges and maintenance. Enter 0 for none.</span>)}
         {box("parking", "Parking, rupees", s?.parking)}
         {box("other_charges", "Other charges, rupees", s?.other_charges)}
         {box("maintenance_per_sqft", "Maintenance, rupees per sq ft a month", s?.maintenance_per_sqft)}

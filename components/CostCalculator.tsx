@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { allInCost, emi, grossYield, type Charges } from "@/lib/cost";
-import { bhkList, price, rupees } from "@/lib/format";
+import { bhkList, day, price, rupees } from "@/lib/format";
+import { RATES_CONFIRMED_ON } from "@/lib/site";
 import { track } from "@/lib/track";
 import type { Project } from "@/lib/types";
 import { useAuth } from "./Auth";
@@ -83,6 +84,7 @@ export function CostCalculator({ project: p }: { project: P }) {
         </table>
         <div className="sheet-foot">
           <p>{price(cost.extra)} on top of the base price. With a 20-year loan for 80% at 8.5%, the EMI is about <b>{rupees(monthly)}</b> a month.</p>
+          {RATES_CONFIRMED_ON && <p className="small muted">Stamp duty, registration and GST rates confirmed by an accountant on {day(RATES_CONFIRMED_ON)}.</p>}
           {/* The sheet is a document served by the API, not an app page, so this is a full navigation. */}
           {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
           <button className="btn" onClick={() => requireLogin("The full cost sheet", () => window.location.assign(sheetUrl))}>

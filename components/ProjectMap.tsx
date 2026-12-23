@@ -73,7 +73,7 @@ export function ProjectMap({ project: p, places }: Props) {
 
   return (
     <div className="where-map">
-      <div ref={el} className="map" role="application" aria-label={`Map around ${p.name}`} />
+      <div ref={el} className="map" role="application" aria-label={`Map around ${p.name}. The places on it and their distances are listed after it.`} />
       <div className="map-tools">
         <button className="btn btn-quiet btn-small" aria-pressed={view === "towers"} onClick={() => show("towers")}>Towers in 3D</button>
         <button className="btn btn-quiet btn-small" aria-pressed={view === "area"} onClick={() => show("area")}>Neighbourhood</button>

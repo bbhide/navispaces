@@ -34,10 +34,12 @@ export default async function WalkthroughPage(props: Params) {
   if (!w) notFound();
   return (
     <>
-      <p className="notice notice-own">
-        This is an unofficial model built from the developer&rsquo;s published floor plan and master plan, not an official {w.owner} page. Room sizes are as
-        printed; furniture, finishes and positions between rooms are indicative.
-      </p>
+      <aside aria-label="About this model">
+        <p className="notice notice-own">
+          This is an unofficial model built from the developer&rsquo;s published floor plan and master plan, not an official {w.owner} page. Room sizes are as
+          printed; furniture, finishes and positions between rooms are indicative.
+        </p>
+      </aside>
       <main className="page">
         <div className="wk-head">
           <div>

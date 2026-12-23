@@ -22,7 +22,7 @@ export default async function SpreadsheetPage() {
           <li>Values only: a cell with a formula or HTML is refused.</li>
           <li>A new project is added as Held. A spreadsheet cannot publish a project or mark its position as checked.</li>
         </ul>
-        <div className="admin-scroll">
+        <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
           <table className="admin-table">
             <thead><tr><th scope="col">Column</th><th scope="col">What goes in it</th></tr></thead>
             <tbody>{COLUMNS.map((c) => <tr key={c.key}><td>{c.key}</td><td>{c.help}</td></tr>)}</tbody>

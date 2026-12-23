@@ -44,7 +44,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
         </label>
         <button className="btn btn-quiet btn-small">Show</button>
       </form>
-      <div className="admin-scroll">
+      <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="admin-table">
           <thead><tr><th scope="col">Project</th><th scope="col">Area</th><th scope="col">Tier</th><th scope="col">Public</th><th scope="col">Last checked</th></tr></thead>
           <tbody>
@@ -58,7 +58,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                 <td>{TIER_NAMES[p.tier]}</td>
                 <td>
                   <span className={p.isPublic ? "tag tag-ok" : "tag"}>{p.isPublic ? "Public" : "Not public"}</span>
-                  {!p.isPublic && <ul className="small">{!p.published && <li>Not switched on by staff.</li>}{p.reasons.map((r) => <li key={r.code}>{r.text}</li>)}</ul>}
+                  {!p.isPublic && <ul className="small">{!p.published && <li>Not switched on by staff.</li>}{p.reasons.map((r) => <li key={r.text}>{r.text}</li>)}</ul>}
                 </td>
                 <td>{p.lastChecked ? day(p.lastChecked) : "Never"}{p.stale && <div><span className="tag tag-stop">Check again</span></div>}</td>
               </tr>

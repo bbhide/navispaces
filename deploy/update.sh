@@ -6,8 +6,9 @@
 #          /srv/navispaces/releases/X   one built copy of commit X
 #          /srv/navispaces/current      link to the release the service runs
 #
-# Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, SITE_LIVE, DEMO_WALKTHROUGHS, DOMAIN,
-# HTTPS_ONLY, GITHUB_REPO, GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*.
+# Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, SITE_LIVE, CSP_ENFORCE, DEMO_WALKTHROUGHS, DOMAIN,
+# HTTPS_ONLY, GITHUB_REPO, GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*, and the client's
+# facts in FACTS below.
 # For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again), ALLOW_NO_REALIP=1 (a server
 # without Cloudflare in front of it).
 set -euo pipefail
@@ -15,6 +16,8 @@ set -euo pipefail
 # shellcheck source=deploy/lib.sh
 . "${NAVISPACES_ROOT:-}/srv/navispaces/deploy/lib.sh"
 KEEP=5
+# Compiled into the pages. lib/site.ts says what each is, and next.config.ts passes them on.
+FACTS="AGENT_RERA_NUMBER LEGAL_ENTITY_NAME REGISTERED_ADDRESS GRIEVANCE_OFFICER GRIEVANCE_EMAIL COMMISSION_DISCLOSURE SMS_PROVIDER_NAME WHATSAPP_PROVIDER_NAME WHATSAPP_SALES_NUMBER LEGAL_APPROVED RATES_CONFIRMED_ON"
 # nginx on Ubuntu reads every conf.d/*.conf by itself. Made by hand: DEPLOYMENT.md, "Set up a new server", step 4.
 REALIP="$ROOT/etc/nginx/conf.d/cloudflare-realip.conf"
 
@@ -90,8 +93,8 @@ build() {
       export "${line?}"
     done < <(for f in "$APP_ENV" "$DEPLOY_ENV"; do if sudo test -f "$f"; then sudo grep '^NEXT_PUBLIC_' "$f" || true; fi; done)
     export SITE_URL="${site_url:-https://navispaces.com}"
-    # The launch and demo switches are compiled in too. Unset leaves them off.
-    for name in SITE_LIVE DEMO_WALKTHROUGHS; do
+    # The switches and the client's facts are compiled in too. Unset leaves a switch off and a fact "to be confirmed".
+    for name in SITE_LIVE CSP_ENFORCE DEMO_WALKTHROUGHS $FACTS; do
       value=$(envget "$DEPLOY_ENV" "$name")
       if [ -n "$value" ]; then export "$name=$value"; fi
     done
@@ -229,6 +232,16 @@ check_sign_in() {
   fi
 }
 
+# A live site with a fact missing says "to be confirmed" to buyers.
+check_facts() {
+  local name missing=""
+  [ "$(envget "$DEPLOY_ENV" SITE_LIVE)" = 1 ] || return 0
+  for name in $FACTS; do
+    if [ -z "$(envget "$DEPLOY_ENV" "$name")" ]; then missing="$missing $name"; fi
+  done
+  if [ -n "$missing" ]; then warn "SITE_LIVE=1, but these are not set in $DEPLOY_ENV, so pages show placeholders:$missing"; fi
+}
+
 # Keeps the most recently deployed releases, and always the live one and the one before it.
 # A folder left by a build that was killed has no .built mark and is removed.
 prune() {
@@ -288,6 +301,7 @@ main() {
   install_nginx "$rel"
   install_timers "$rel"
   check_sign_in
+  check_facts
   prune
   # The old in-place build is the fallback for the first switch only. Remove it on a later run.
   if [ "$had_releases" = 1 ]; then sudo rm -rf "$APP/.next" "$APP/node_modules"; fi

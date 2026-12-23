@@ -60,7 +60,7 @@ export default async function ImportsPage() {
       <section>
         <h2>Runs</h2>
         {runs.length ? (
-          <div className="admin-scroll">
+          <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
             <table className="admin-table">
               <thead><tr>
                 <th>Started</th><th>Result</th><th>Extract of</th><th>Registrations</th><th>New</th><th>Changed</th><th>Unchanged</th>
@@ -100,7 +100,7 @@ export default async function ImportsPage() {
           A project is placed in an area once its position is trusted or accepted in <Link href="/admin/review">position review</Link>. Until
           then it is counted by the place name in its filing.
         </p>
-        <div className="admin-scroll">
+        <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
           <table className="admin-table">
             <thead><tr><th>Area</th><th>Full</th><th>Register</th><th>Held</th></tr></thead>
             <tbody>

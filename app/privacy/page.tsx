@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage, LegalDraft } from "@/app/guides/DocPage";
 import { CONSENT_WORDING } from "@/lib/session";
-import { SITE } from "@/lib/site";
+import { COMPANY, SITE } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy notice",
@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <LegalDraft updated="23 December 2026" />
       <p>
         This page says what {SITE.name} collects, why, and what you can do about it. {SITE.name} is run by
-        [legal entity name to be confirmed], [registered address to be confirmed].
+        {COMPANY.legalName}, {COMPANY.address}.
       </p>
 
       <h2>You can browse without signing in</h2>
@@ -30,7 +30,7 @@ export default function PrivacyPage() {
         We do not pass your number to developers or other agents.
       </p>
       <p>
-        When codes are sent by text message, an SMS provider [to be confirmed] receives your number to deliver them. To
+        When codes are sent by text message, an SMS provider, {COMPANY.smsProvider}, receives your number to deliver them. To
         stop misuse of codes, we keep a scrambled (hashed) record of the number and network address that asked for one,
         for about two days. We also keep, for about the same time, a count of activity against a hashed network
         address, so that one connection cannot flood the site. We do not store the address itself in our database. We
@@ -58,7 +58,7 @@ export default function PrivacyPage() {
       <p>
         When you are signed in you can save a project. We store your saved list with your number. If you also agree to
         alerts, a change in the price or possession date of a saved project is sent to you on WhatsApp, and a WhatsApp
-        provider [to be confirmed] receives your number to deliver it. We keep a record of each alert: the project, what
+        provider, {COMPANY.whatsappProvider}, receives your number to deliver it. We keep a record of each alert: the project, what
         changed and whether and when it was sent. &ldquo;Delete my data&rdquo; removes your saved list and these records.
       </p>
 
@@ -141,9 +141,9 @@ export default function PrivacyPage() {
 
       <h2>Complaints and questions</h2>
       <p>
-        Grievance officer: [name to be confirmed]<br />
-        Email: [email to be confirmed]<br />
-        Address: [registered address to be confirmed]
+        Grievance officer: {COMPANY.grievanceOfficer}<br />
+        Email: {COMPANY.grievanceEmail}<br />
+        Address: {COMPANY.address}
       </p>
       <p>See also the <Link href="/terms">terms of use</Link>.</p>
     </DocPage>

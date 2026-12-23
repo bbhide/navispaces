@@ -1,10 +1,8 @@
 import { allInCost, RATES } from "@/lib/cost";
 import { rupees } from "@/lib/format";
+import { RATES_CONFIRMED_ON } from "@/lib/site";
 
 export const CALCULATOR_PATH = "/tools/stamp-duty-calculator-maharashtra";
-
-/** Set to the date (YYYY-MM-DD) an accountant confirmed the rates in lib/cost.ts. Null until one has. */
-export const RATES_CONFIRMED_ON: string | null = null;
 
 /** The day the page's words or rules last changed, for the sitemap. */
 export const CALCULATOR_UPDATED: string = RATES_CONFIRMED_ON ?? "2026-12-23";

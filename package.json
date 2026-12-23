@@ -15,6 +15,7 @@
     "reset": "rm -rf .data",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:all": "E2E_ALL=1 playwright test",
     "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:test@127.0.0.1:5433/postgres?sslmode=disable} vitest run",
     "typecheck": "tsc --noEmit",
     "db:migrate": "node --experimental-strip-types --no-warnings scripts/migrate.mjs",
@@ -42,6 +43,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",

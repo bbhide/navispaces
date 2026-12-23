@@ -73,11 +73,21 @@ function Account() {
 
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const away = (e: Event) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Focus was inside the menu that is about to go, so it returns to the button that opened it.
+      if (box.current?.contains(document.activeElement)) box.current.querySelector("button")?.focus();
+      setOpen(false);
+    };
     document.addEventListener("mousedown", away);
+    document.addEventListener("focusin", away);
     document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("focusin", away);
+      document.removeEventListener("keydown", esc);
+    };
   }, [open]);
 
   if (!ready) return <span style={{ width: 84 }} />;

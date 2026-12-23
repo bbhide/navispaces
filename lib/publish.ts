@@ -6,7 +6,7 @@ export const STALE_AFTER_DAYS = 30;
 export const HIDE_AFTER_DAYS = 45;
 
 export type ReasonCode =
-  | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "costs" | "last-checked" | "future-check" | "unchecked-45-days";
+  | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "costs" | "flats" | "last-checked" | "future-check" | "unchecked-45-days";
 
 export interface Reason {
   code: ReasonCode;
@@ -32,6 +32,10 @@ export interface PublishInput {
   lastChecked: string | null; // YYYY-MM-DD
   /** What the all-in cost on a Full page is made of. Null is not entered; 0 is an answer, except for floors. */
   costs: Record<keyof typeof COST_INPUTS, number | null>;
+  /** The first floor that costs more. Not asked for when the floor rise is 0. */
+  floorRiseFrom: number | null;
+  /** The flats on sale. */
+  flats: readonly { carpet: number | null; price: number | null }[];
   sample: boolean;
 }
 
@@ -69,6 +73,8 @@ export interface PublishCheck {
  * must then call the company what it is, the registered promoter, and never the developer.
  *
  * Costs. A Full page gives an all-in cost, and one with a charge left out would be too low, so all of them must be in.
+ *
+ * Flats. That cost is worked out for a flat, so a Full page needs at least one with its carpet area and price.
  */
 export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
   const reasons: Reason[] = [];
@@ -88,6 +94,9 @@ export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
     const missing = Object.entries(COST_INPUTS).filter(([k]) => p.costs[k as keyof typeof COST_INPUTS] === null || (k === "floors" && !p.costs.floors));
     for (const [, label] of missing)
       no("costs", `The cost sheet is not complete: enter ${label}.${label === "floors" ? "" : " Enter 0 if there is no charge."}`);
+    // Left out, the page would take the rise from floor 1, which is a guess. Asked for beside a missing floor rise too, so staff see both at once.
+    if (p.costs.floorRise !== 0 && p.floorRiseFrom === null) no("costs", "The cost sheet is not complete: enter the first floor with a rise. It is not needed if the floor rise is 0.");
+    if (!p.flats.some((f) => f.carpet && f.price)) no("flats", "There are no flats: enter at least one, with its carpet area and price.");
   }
 
   // Invented projects do not go out of date, so a demo does not empty itself after 45 days.

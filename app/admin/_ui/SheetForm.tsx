@@ -38,7 +38,7 @@ export function SheetForm() {
         <section aria-label="Preview">
           <h2>Preview of {preview.file}</h2>
           <p>{count("create")} to add, {count("change")} to change, {count("same")} with no change, {preview.errors} with errors.</p>
-          <div className="admin-scroll">
+          <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
             <table className="admin-table">
               <thead><tr><th scope="col">Row</th><th scope="col">Project</th><th scope="col">Result</th><th scope="col">What would change</th></tr></thead>
               <tbody>

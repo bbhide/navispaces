@@ -78,7 +78,9 @@ export function MapView({ cards, selected, onSelect }: Props) {
               b.type = "button";
               if (p.cluster) {
                 b.className = "pin pin-cluster";
-                b.innerHTML = `${p.point_count} projects${p.minPrice! < NO_PRICE ? `<small>from ${price(p.minPrice!)}</small>` : ""}`;
+                const from = p.minPrice! < NO_PRICE ? `from ${price(p.minPrice!)}` : "";
+                b.innerHTML = `${p.point_count} projects${from && ` <small>${from}</small>`}`;
+                b.setAttribute("aria-label", `${p.point_count} projects ${from}. Zoom in`);
                 b.onclick = async () => {
                   const zoom = await (map!.getSource("projects") as GeoJSONSource).getClusterExpansionZoom(p.cluster_id!);
                   map!.easeTo({ center: coords, zoom: zoom + 0.4 });
@@ -172,7 +174,7 @@ export function MapView({ cards, selected, onSelect }: Props) {
 
   return (
     <>
-      <div ref={el} className="map" role="application" aria-label="Map of projects" />
+      <div ref={el} className="map" role="application" aria-label="Map of projects. Every project on it is also in the list." />
       <div className="map-tools">
         <button className="btn btn-quiet btn-small" onClick={toggle3d} disabled={!ready || cards.length === 0} aria-pressed={tilted}>
           {tilted ? "Flat map" : "See towers in 3D"}

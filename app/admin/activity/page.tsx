@@ -26,7 +26,7 @@ export default async function ActivityPage({ searchParams }: { searchParams: Pro
         <label className="field">Action<select name="action" defaultValue={action}><option value="">All</option>{options.actions.map((v) => <option key={v} value={v}>{words(v)}</option>)}</select></label>
         <button className="btn btn-quiet btn-small">Show</button>
       </form>
-      <div className="admin-scroll">
+      <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="admin-table">
           <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">On</th><th scope="col">Detail</th></tr></thead>
           <tbody>

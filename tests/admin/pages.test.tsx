@@ -11,6 +11,7 @@ import Projects from "@/app/admin/projects/page";
 import Sheet from "@/app/admin/spreadsheet/page";
 import Staff from "@/app/admin/staff/page";
 import { setTier } from "@/lib/admin/projects";
+import { q } from "@/lib/db";
 import { call, freshDb } from "../helpers";
 import { sample, signIn } from "./helpers";
 
@@ -57,4 +58,25 @@ test("pages show themselves to catalogue staff only, and staff pages to admins o
   await setTier({ email: "admin@example.com" }, slug, "held", "Mandate ended");
   for (const [name, page, sign] of [...PAGES, ...ADMIN_ONLY]) expect(await html(page), name).toMatch(sign);
   expect(await html(() => Projects(search({ tier: "held" })))).toMatch(/Held: Mandate ended/);
+});
+
+test("the project page lists what is missing, each with a link to where it is put right", async () => {
+  await signIn("data");
+  const page = () => html(() => Project(at(slug)));
+  expect(await page()).not.toContain("Before this can be published");
+  await q("update projects set published = false, position_checked = false");
+  await q("delete from configurations");
+  await q("update project_staff set floor_rise_from = null, parking = null, last_checked = null");
+  const full = await page();
+  expect(full).toContain("Before this can be published");
+  for (const [text, href, name] of [["first floor with a rise", "#facts", "Facts"], ["enter parking", "#facts", "Facts"], ["There are no flats", "#flats", "Flats"], ["position on the map", "#position", "Position"], ["last checked is missing", "#price", "Price"]])
+    expect(full, text).toMatch(new RegExp(`<li>[^<]*${text}[^<]*<a href="${href}">${name}</a></li>`));
+  // Every link leads to a section that is there.
+  for (const [, id] of full.matchAll(/href="#([a-z]+)"/g)) expect(full).toContain(`id="${id}"`);
+
+  await q("update projects set tier = 'register'");
+  await q("update project_register set read_on = null");
+  const register = await page();
+  expect(register).toMatch(/last checked is missing\. <a href="\/admin\/imports">Imports<\/a>/);
+  expect(register).not.toContain("There are no flats");
 });

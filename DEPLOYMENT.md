@@ -65,7 +65,7 @@ What `update.sh` does, in order:
 The restart takes a few seconds, during which nginx answers 502.
 
 After changing `/etc/navispaces.env`, run `sudo systemctl restart navispaces`. After changing a `NEXT_PUBLIC_*`
-value, `SITE_URL`, `SITE_LIVE`, `DEMO_WALKTHROUGHS` or `DATABASE_URL`, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
+value, `DATABASE_URL`, or anything marked "Build" below, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
 time.
 
 **Migrations are forward only and are not undone by a rollback.** A migration must leave the previous release
@@ -150,8 +150,10 @@ scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)"
 
 The commit is shown only to a caller with `JOB_KEY`. Without the key, leave the commit out; the rest is still checked.
 
-It checks status codes, the http redirect, headers, `robots.txt`, `/api/health` and that lead data is closed. Then by
-hand:
+It checks status codes, the http redirect, headers, `robots.txt`, a project page's structured data, `/api/health`, and
+that lead data and the staff pages are closed. Add `--expect blocked` before launch or `--expect live` after it to check
+that the site is closed or open as it should be: with `live` it also asks for a project page and `/llms.txt` as each
+assistant's crawler, and looks for placeholders and prototype wording. It only reads. Then by hand:
 
 1. Open the site and confirm the map shows price pins.
 2. Open a project page and confirm its small map loads.
@@ -221,12 +223,31 @@ and `TEST_DB_TEMPLATE` from it) and `NEXT_DIST_DIR` (another build folder, so tw
 |---|---|---|---|
 | `SITE_URL` | Public address: links, sitemap, the same-site check on writes. Analytics load only for `https://navispaces.com` | Build | `https://navispaces.com` (`http://localhost:3000` outside `update.sh`) |
 | `SITE_LIVE` | `1` opens the site to search engines and removes the prototype banner | Build | Closed |
+| `CSP_ENFORCE` | `1` sends the Content-Security-Policy as a rule browsers obey | Build | Report-only: browsers log what it would block, and block nothing |
 | `DEMO_WALKTHROUGHS` | `1` shows the walkthrough made from a developer's plans. Staging only until permission is in writing | Build | Those pages and `/tours/` answer 404 |
 | `NEXT_PUBLIC_*` | Public values compiled into pages. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` shows the Turnstile widget. May also be in `navispaces.env` | Build | No widget |
 | `DOMAIN` | Host name put into the nginx config | Deploy | `navispaces.com` |
 | `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) | Deploy | Port 80 serves the site |
 | `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions | Deploy | Uses `gh` if signed in, else warns and skips |
 | `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | Clears the cache after a release. A token with Cache Purge only. Needs the `cf` CLI | Deploy | Warns; purge by hand |
+
+The client's facts, in the same file. `lib/site.ts` is the one place that reads them, and a page shows a placeholder for
+each one missing. With `SITE_LIVE=1`, `update.sh` warns about those not set. Write a value with spaces as it is, on one line; quotes around
+it are optional.
+
+| Name | What it is for | When | Unset |
+|---|---|---|---|
+| `AGENT_RERA_NUMBER` | The MahaRERA agent registration number, in the footer, the About page and the structured data | Build | "to be added" |
+| `LEGAL_ENTITY_NAME` | The company that runs the site: About, Privacy, Terms | Build | "to be confirmed" |
+| `REGISTERED_ADDRESS` | Its registered address: the same pages | Build | "to be confirmed" |
+| `GRIEVANCE_OFFICER` | Name of the grievance officer: Privacy, Terms | Build | "to be confirmed" |
+| `GRIEVANCE_EMAIL` | Their email: Privacy, Terms | Build | "to be confirmed" |
+| `COMMISSION_DISCLOSURE` | What the company earns from developers, as a full sentence: About | Build | "to be confirmed" |
+| `SMS_PROVIDER_NAME` | Who delivers sign-in codes: Privacy | Build | "to be confirmed" |
+| `WHATSAPP_PROVIDER_NAME` | Who delivers alerts: Privacy | Build | "to be confirmed" |
+| `WHATSAPP_SALES_NUMBER` | The sales number "Chat on WhatsApp" opens, with the country code. It is public | Build | The request is recorded and no chat opens |
+| `LEGAL_APPROVED` | `1` once a lawyer has approved the privacy notice and the terms | Build | Both say "Draft, awaiting legal review" |
+| `RATES_CONFIRMED_ON` | The day an accountant signed off the rates in `lib/cost.ts`, as YYYY-MM-DD. Any other form stops the build | Build | "still to be confirmed" |
 
 Set for one command only: `SKIP_CI_CHECK=1`, `REBUILD=1`, `ALLOW_NO_REALIP=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
 `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `JOB_KEY` (`check-release.sh`); `NAVISPACES_ROOT`, `HEALTH_TRIES` (trying the
@@ -517,17 +538,62 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
 
 To move existing leads, restore a backup (above).
 
-## Before go-live
+## Go-live day
 
-The switch list, in order, is in [HANDOVER.md](HANDOVER.md). Also:
+In this order. Nothing here is a code change. Do not start until the first three groups in
+[docs/known-issues.md](docs/known-issues.md) are done, and a restore has been rehearsed in the last 30 days.
 
-- `public/tours/kalpataru-grande-a.html` is a real developer's walkthrough, shown nowhere until permission is in
-  writing. The file itself is in this public repository, so anyone can read it there. It must move to private storage
-  or be removed. Removing it does not take it out of the history, which is already public: the owner decides whether
-  to rewrite that too.
-- Remove `ALLOW_SCREEN_OTP` and `SCREEN_OTP_NUMBERS`, and set up MSG91 and Turnstile.
-- Remove `ALLOW_EMBEDDED_DB` and `ALLOW_SAMPLE`, and set `DATABASE_URL`. `/api/health` on the server must then say
-  `"database":"postgres"` and `"sampleData":false`.
+The day before:
+
+1. **Back up** by hand and confirm the copy is off the server: `sudo systemctl start navispaces-backup`.
+2. **`/etc/navispaces.env`, add:** `DATABASE_URL`, `SMS_SENDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` and
+   `TURNSTILE_SECRET`, `ALERT_WEBHOOK`, `INDEXNOW_KEY`, `CF_ACCESS_TEAM`, `CF_ACCESS_AUD`, the `EMAIL_*`, `WHATSAPP_*`,
+   `R2_*` and `CF_*` settings that are in use. `OTP_KEY` and `JOB_KEY` stay.
+3. **The same file, remove:** `ALLOW_EMBEDDED_DB`, `ALLOW_SAMPLE`, `ALLOW_SCREEN_OTP`, `SCREEN_OTP_NUMBERS`.
+4. **`/etc/navispaces-deploy.env`, add:** every client fact in the table below, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+   Remove `DEMO_WALKTHROUGHS` if it is there. Leave `SITE_LIVE` and `CSP_ENFORCE` out for now.
+5. **Release:** `REBUILD=1 /srv/navispaces/deploy/update.sh`. If the app cannot start with these settings, the script
+   puts the old release back; put the old settings back too, and read the log.
+6. **Remove the sample**, projects and leads, if it was ever loaded into this database:
+
+   ```bash
+   cd /srv/navispaces/current
+   DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" npm run db:sample -- --remove
+   sudo systemctl restart navispaces
+   curl -s http://127.0.0.1:3000/api/health      # "database":"postgres" and "sampleData":false
+   ```
+
+7. **Import** the RERA extract, a dry run first ("Import from RERA Inspector"). Check under "Imports" in `/admin` that
+   the records were read in the last 45 days: older ones have no public page.
+8. **Publish** the launch projects in `/admin`. A project's page there lists what is still missing under "Before this
+   can be published", with a link to each part.
+9. **Check while still closed**, from the laptop: `scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)" --expect blocked`
+
+On the day:
+
+10. **`/etc/navispaces-deploy.env`, add** `SITE_LIVE=1` and `CSP_ENFORCE=1`. On the live server only, never on staging.
+11. `REBUILD=1 /srv/navispaces/deploy/update.sh`. It must not warn that a client fact is missing. This takes off the banner and the
+    `noindex`, opens `/robots.txt`, `/sitemap-index.xml` and `/llms.txt`, and enforces the Content-Security-Policy.
+12. If it warned that the Cloudflare cache was not cleared, `deploy/cloudflare.sh purge`.
+13. **Check:** `scripts/check-release.sh https://navispaces.com "$(git rev-parse HEAD)" --expect live`, with `JOB_KEY` set. Every
+    line must be `ok`. If only the assistant lines fail, a Cloudflare bot rule is turning those names away. The check
+    uses their names from your own network, so Cloudflare may also refuse it as an impostor: look in Security, Events.
+14. **By hand,** with the browser's console open: home, an area, a project (map and 3D building), compare, the
+    calculator, sign-in with a real handset, a call back seen on `/desk`, then "Delete my data". The console must show
+    no Content-Security-Policy error. This is the first time the Google and Clarity scripts meet the enforced policy:
+    confirm a visit appears in Analytics (Realtime) and in Clarity. If they are blocked, take `CSP_ENFORCE` out,
+    rebuild, and add the address the console names to `next.config.ts`.
+15. **Submit** `https://navispaces.com/sitemap-index.xml` in Google Search Console and Bing Webmaster Tools.
+16. Watch the alert webhook and `sudo journalctl -u navispaces -f` for the first hour. Ads only after a full week with
+    no serious fault.
+
+**To go back:** `deploy/rollback.sh` returns to the closed site at once, because the switches are built into each
+release. Take `SITE_LIVE` out too, or the next release opens it again. `CSP_ENFORCE` can be taken out by itself.
+
+Also settle, before that day: `public/tours/kalpataru-grande-a.html` is a real developer's walkthrough, shown nowhere
+until permission is in writing. The file itself is in this public repository, so anyone can read it there. It must move
+to private storage or be removed. Removing it does not take it out of the history, which is already public: the owner
+decides whether to rewrite that too.
 
 ## Recovery rehearsal
 

@@ -18,7 +18,7 @@ type Search = Promise<{ p?: string | string[]; a?: string | string[]; b?: string
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
   const { p, a, b } = await searchParams;
   return {
-    title: "Compare projects side by side",
+    title: p || a || b ? "Your comparison" : "Compare projects side by side",
     description: "Put up to four Navi Mumbai projects next to each other: all-in cost, rate per sq ft, possession, station distance and amenities.",
     // A chosen set is worth reading but not worth finding.
     ...((p || a || b) && noindex()),
@@ -112,7 +112,7 @@ async function Comparison({ searchParams }: { searchParams: Search }) {
     <>
       <TrackOnce type="compare" meta={{ slugs: list.map((p) => p.slug) }} />
       <ComparePicker key={list.map((p) => p.slug).join()} picked={picked} />
-      <div className="cmp-wrap">
+      <div className="cmp-wrap" role="region" aria-label="Comparison table" tabIndex={0}>
         <table className="cmp" data-count={list.length} style={{ "--count": list.length } as React.CSSProperties}>
           <thead>
             <tr>

@@ -18,5 +18,4 @@
 .desk-back { display: none; }
 @media (max-width: 860px) {
   .desk-back { display: block; margin: 0 0 0.75rem; font-size: 0.875rem; }
-  .desk-detail, .desk-list { scroll-margin-top: var(--head-h); }
 }

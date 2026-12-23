@@ -11,29 +11,38 @@ function mediaOrigin(): string {
   }
 }
 
+/** Facts from the client, shown on the pages. lib/site.ts says what each is. */
+const BUILD_FACTS = [
+  "AGENT_RERA_NUMBER", "LEGAL_ENTITY_NAME", "REGISTERED_ADDRESS", "GRIEVANCE_OFFICER", "GRIEVANCE_EMAIL", "COMMISSION_DISCLOSURE",
+  "SMS_PROVIDER_NAME", "WHATSAPP_PROVIDER_NAME", "WHATSAPP_SALES_NUMBER", "LEGAL_APPROVED", "RATES_CONFIRMED_ON",
+];
+
 /**
- * Report-only for now: browsers log what it would block and block nothing.
+ * Sent report-only unless the build has CSP_ENFORCE=1: browsers then log what it would block and block nothing.
  * Inline scripts are allowed because Next writes some into every page. The stricter way, a nonce, has to be new
  * on each request, which would stop pages being built ahead and cached. So this limits where scripts load from
  * and where data goes, and does not stop an injected inline script.
  */
 function contentSecurityPolicy(dev: boolean): string {
   const turnstile = "https://challenges.cloudflare.com";
-  const google = "https://www.googletagmanager.com https://*.google-analytics.com";
+  // Google's own guide, for the tag, Analytics and Ads: developers.google.com/tag-platform/security/guides/csp.
+  // It wants every Google country address named. Only India's is here, so a beacon to another one is dropped.
+  const tag = "https://www.googletagmanager.com";
+  const google = `${tag} https://*.google-analytics.com https://*.google.com https://*.google.co.in https://*.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com`;
   // Clarity's own guide asks for c.bing.com, which its image beacon passes through.
   const clarity = "https://*.clarity.ms https://c.bing.com";
   const map = "https://tiles.openfreemap.org";
   return [
     "default-src 'self'",
     // React uses eval in development only.
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://*.clarity.ms ${turnstile}`,
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""} ${tag} https://www.googleadservices.com https://www.google.com https://*.clarity.ms ${turnstile}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data: ${map} ${google} ${clarity}${mediaOrigin()}`,
     "font-src 'self'",
-    `connect-src 'self' ${map} ${google} https://*.analytics.google.com ${clarity}`,
+    `connect-src 'self' ${map} ${google} https://ad.doubleclick.net ${clarity}`,
     "worker-src 'self' blob:",
     // blob: is the furnished walkthrough, which is downloaded first and then opened.
-    `frame-src 'self' blob: ${turnstile}`,
+    `frame-src 'self' blob: ${tag} ${turnstile}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -61,11 +70,8 @@ export default function config(phase: string): NextConfig {
     // the check that a request came from our own pages depends on it.
     // SITE_LIVE is the launch switch (lib/site.ts). It is inlined for the same reason: pages rendered after the
     // build must agree with the pages built ahead.
-    env: {
-      ...(process.env.SITE_URL ? { SITE_URL: process.env.SITE_URL } : {}),
-      ...(process.env.SITE_LIVE ? { SITE_LIVE: process.env.SITE_LIVE } : {}),
-      ...(process.env.DEMO_WALKTHROUGHS ? { DEMO_WALKTHROUGHS: process.env.DEMO_WALKTHROUGHS } : {}),
-    },
+    env: Object.fromEntries(
+      ["SITE_URL", "SITE_LIVE", "DEMO_WALKTHROUGHS", ...BUILD_FACTS].flatMap((name) => (process.env[name] ? [[name, process.env[name]]] : []))),
     // ?page=2 on a list is served by its own cached page, so the plain address stays cacheable.
     async rewrites() {
       const has = [{ type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d+)" }];
@@ -85,7 +91,7 @@ export default function config(phase: string): NextConfig {
         {
           source: "/:path*",
           headers: [
-            { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy(phase === PHASE_DEVELOPMENT_SERVER) },
+            { key: process.env.CSP_ENFORCE === "1" ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only", value: contentSecurityPolicy(phase === PHASE_DEVELOPMENT_SERVER) },
             // Full screen and motion sensors stay at their default: the walkthroughs use them.
             { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
           ],

@@ -57,6 +57,7 @@ const env = throwawayEnv({
 if (kind === "live") env.SITE_LIVE = "1";
 if (kind === "dev") {
   env.STAFF_DEV_EMAIL = "asha@example.com";
+  env.DEMO_WALKTHROUGHS = "1"; // so the accessibility check can open them
   env.RERA_EXTRACT_DIR = path.join(process.cwd(), "integrations", "rera-inspector", "fixture");
 } else env.OTP_KEY = randomBytes(32).toString("hex");
 assertThrowaway(env, dataDir, { dev: kind === "dev" });

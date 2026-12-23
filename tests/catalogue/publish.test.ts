@@ -6,6 +6,7 @@ const good: PublishInput = {
   tier: "full", name: "Test Towers", developer: "Test Builder", status: "ready", node: "panvel", lat: 19, lon: 73.1,
   positionChecked: true, phases: [{ reraNo: "P1", qrUrl: "https://example.test/p1" }], priceSource: "Cost sheet",
   lastChecked: "2027-02-20", sample: false, costs: { floors: 12, floorRise: 0, parking: 300000, otherCharges: 0, maintenancePerSqft: 4 },
+  floorRiseFrom: null, flats: [{ carpet: 650, price: 7_800_000 }],
 };
 const codes = (patch: Partial<PublishInput>) => publishCheck({ ...good, ...patch }, now).reasons.map((r) => r.code);
 const daysAgo = (n: number) => new Date(Date.UTC(2027, 2, 1) - n * 864e5).toISOString().slice(0, 10);
@@ -31,8 +32,25 @@ describe("publishCheck", () => {
   test("a Full page needs every part of the cost; 0 is an answer, except for floors", () => {
     expect(codes({ costs: { ...good.costs, floors: 0 } })).toEqual(["costs"]);
     const none = { floors: null, floorRise: null, parking: null, otherCharges: null, maintenancePerSqft: null };
-    expect(codes({ costs: none })).toEqual(Array(5).fill("costs"));
-    expect(codes({ tier: "register", costs: none })).toEqual([]);
+    expect(codes({ costs: none })).toEqual(Array(6).fill("costs"));
+    expect(codes({ tier: "register", costs: none, flats: [] })).toEqual([]);
+  });
+
+  test("a Full page needs a flat with its carpet area and price, and the first floor with a rise if there is a rise", () => {
+    expect(codes({ flats: [] })).toEqual(["flats"]);
+    expect(codes({ flats: [{ carpet: 650, price: null }, { carpet: null, price: 7_800_000 }] })).toEqual(["flats"]);
+    const rise = { ...good.costs, floorRise: 40 };
+    expect(codes({ costs: rise })).toEqual(["costs"]);
+    expect(codes({ costs: rise, floorRiseFrom: 5 })).toEqual([]);
+  });
+
+  test("everything missing is said at once, each thing once", () => {
+    const { reasons } = publishCheck({
+      ...good, name: null, developer: null, node: null, lat: null, phases: [], priceSource: null, lastChecked: null, flats: [],
+      costs: { floors: null, floorRise: null, parking: null, otherCharges: null, maintenancePerSqft: null },
+    }, now);
+    expect(new Set(reasons.map((r) => r.code))).toEqual(new Set(["facts", "developer", "node", "position", "rera", "qr", "price-source", "costs", "flats", "last-checked"]));
+    expect(new Set(reasons.map((r) => r.text)).size).toBe(reasons.length);
   });
 
   test("a price needs its source only where the page shows a price", () => {

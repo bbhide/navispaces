@@ -239,6 +239,8 @@ export default async function ProjectPage({ params }: Params) {
                 <div>
                   {h.name && registrations.length > 1 && <b>{h.name}</b>}
                   <div className="rera-no">{h.reraNo}</div>
+                  {/* The register's web address, in the number's own size: neither may be smaller than the contact details. */}
+                  {!p.sample && h.qrUrl?.startsWith("https://") && <div className="rera-no"><a href={h.qrUrl} rel="noopener">{new URL(h.qrUrl).hostname}</a></div>}
                   {p.sample ? (
                     <p className="small muted" style={{ margin: "0.3rem 0 0" }}>Placeholder number for a sample project. The code opens MahaRERA&rsquo;s home page.</p>
                   ) : (

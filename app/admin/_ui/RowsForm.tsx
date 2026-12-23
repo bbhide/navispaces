@@ -36,7 +36,7 @@ export function RowsForm({ url, columns, rows, add, label, lockedKey }: Props) {
       e.preventDefault();
       void save(url, "PUT", list.map(({ r }) => ({ ...(r.id && { id: r.id }), ...Object.fromEntries(columns.map((c) => [c.key, r[c.key] ?? ""])) })));
     }}>
-      <div className="admin-scroll">
+      <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="admin-table">
           <thead><tr>{columns.map((c) => <th key={c.key} scope="col">{c.label}</th>)}<th scope="col"><span className="sr">Remove</span></th></tr></thead>
           <tbody>

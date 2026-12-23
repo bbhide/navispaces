@@ -20,7 +20,7 @@ export function breadcrumbs(items: { name: string; path: string }[]) {
   };
 }
 
-/** Who runs the site, on every page. The agent registration joins it once there is a real number. */
+/** Who runs the site, on every page, with the agent registration once there is one. */
 export function siteData() {
   const organization = `${SITE.url}/#organization`;
   return [
@@ -31,6 +31,7 @@ export function siteData() {
       name: SITE.name,
       url: absolute("/"),
       logo: absolute("/brand/logo.png"),
+      ...(SITE.agentNumber && { identifier: { "@type": "PropertyValue", propertyID: "MahaRERA agent registration number", value: SITE.agentNumber } }),
     },
     {
       "@context": "https://schema.org",

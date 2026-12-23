@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { breadcrumbs, jsonLd } from "@/lib/seo";
+import { COMPANY } from "@/lib/site";
 import "./doc.css";
 
 /** The frame shared by the pages that are mostly words: breadcrumbs, one readable column, footer. */
@@ -23,7 +24,9 @@ export function DocPage({ trail, children }: { trail: { name: string; path: stri
   );
 }
 
+/** The date a legal page last changed, and that it is a draft until LEGAL_APPROVED=1 (lib/site.ts). */
 export function LegalDraft({ updated }: { updated: string }) {
+  if (COMPANY.legalApproved) return <p className="muted">Last updated {updated}.</p>;
   return (
     <p className="doc-draft">
       <b>Draft, awaiting legal review.</b> Last updated {updated}.

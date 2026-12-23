@@ -94,8 +94,10 @@ export function SaveButton({ slug, name, as = "link" }: { slug: string; name: st
         className={as === "link" ? "linkbtn" : as === "button" ? "btn btn-quiet" : "btn btn-quiet btn-small"}
         aria-pressed={remove ? undefined : on}
         aria-label={remove ? `Remove ${name} from saved` : on ? `${name} is saved. Remove it` : `Save ${name}`}
-        disabled={!ready || busy}
-        onClick={() => (remove || on ? run("DELETE") : requireLogin("Saving a project", () => run("POST")))}
+        disabled={!ready}
+        // Not `disabled` while saving: that would drop a keyboard user's focus back to the top of the page.
+        aria-disabled={busy || undefined}
+        onClick={() => { if (!busy) void (remove || on ? run("DELETE") : requireLogin("Saving a project", () => run("POST"))); }}
       >
         {remove ? "Remove" : on ? "Saved" : "Save"}
       </button>

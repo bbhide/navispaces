@@ -15,7 +15,7 @@ export default async function StaffPage() {
     <>
       <h1>Staff</h1>
       <p className="desk-foot">A person also needs to be allowed in by Cloudflare Access. This list decides what they can do once in.</p>
-      <div className="admin-scroll">
+      <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="admin-table">
           <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Access</th></tr></thead>
           <tbody>

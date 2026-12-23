@@ -4,9 +4,9 @@ import { PageFrame } from "@/app/navi-mumbai/PageFrame";
 import { RATES } from "@/lib/cost";
 import { day, price, rupees } from "@/lib/format";
 import { jsonLd } from "@/lib/seo";
-import { SITE } from "@/lib/site";
+import { RATES_CONFIRMED_ON, SITE } from "@/lib/site";
 import { Calculator } from "./Calculator";
-import { CALCULATOR_PATH, percent, RATES_CONFIRMED_ON } from "./working";
+import { CALCULATOR_PATH, percent } from "./working";
 
 export const metadata: Metadata = {
   title: "Stamp duty calculator Maharashtra: flats in Navi Mumbai",

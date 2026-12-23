@@ -47,3 +47,21 @@ test("a deploy warns when on-screen codes are allowed for nobody", () => {
   expect(check("ALLOW_SCREEN_OTP=1\nSMS_SENDER=msg91\n")).toBe("");
   expect(check("")).toBe("");
 });
+
+test("a live deploy names the client's facts that are missing, and a closed one does not", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "deploy-"));
+  mkdirSync(path.join(dir, "etc"));
+  stub(dir, "sudo", 'exec "$@"');
+  const script = path.join(dir, "check.sh");
+  writeFileSync(script, readFileSync(path.join(root, "deploy/update.sh"), "utf8").replace(/^\. .*$/m, `. "${root}/deploy/lib.sh"`).replace(/^main "\$@"[^]*$/m, "check_facts\n"));
+  const check = (settings: string) => {
+    writeFileSync(path.join(dir, "etc/navispaces-deploy.env"), settings);
+    const r = bash([script], { PATH: `${dir}:${process.env.PATH}`, NAVISPACES_ROOT: dir });
+    expect(r.status).toBe(0);
+    return r.stderr;
+  };
+  expect(check("")).toBe("");
+  const said = check("SITE_LIVE=1\nLEGAL_ENTITY_NAME=Test Company LLP\n");
+  expect(said).toContain("AGENT_RERA_NUMBER");
+  expect(said).not.toContain("LEGAL_ENTITY_NAME");
+});

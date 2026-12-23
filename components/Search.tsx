@@ -91,7 +91,8 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
   /** Brings a project's card into view: down the list on wide screens, along the strip on phones. */
   function reveal(slug: string, behavior: ScrollBehavior) {
     hush(700);
-    list.current?.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior });
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    list.current?.querySelector(`[data-slug="${slug}"]`)?.scrollIntoView({ block: "nearest", inline: "center", behavior: still ? "auto" : behavior });
   }
 
   function select(slug: string) {
@@ -131,6 +132,9 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
       if (best) setSelected(best);
     }, 140);
   }
+
+  // Under the page's h1 on the home page, and under this list's own h2 inside an area page.
+  const Name = embedded ? "h3" : "h2";
 
   return (
     <div className={embedded ? "search search-embedded" : "search"} data-view={view}>
@@ -203,7 +207,7 @@ export function Search({ cards, total, range, path, page, pages, initial, headin
             <article key={c.slug} className="card" data-slug={c.slug} aria-current={selected === c.slug} onClick={() => pick(c.slug)}>
               <Elevation towers={c.towers} floors={c.floors} />
               <div>
-                <h3><Link href={`/projects/${c.slug}`}>{c.name}</Link></h3>
+                <Name><Link href={`/projects/${c.slug}`}>{c.name}</Link></Name>
                 <div className="card-price">{cardPrice(c) ?? "No asking price"}{c.tour3d && <> <span className="tag">3D tour</span></>}</div>
                 <div className="card-facts">
                   <span>{c.bhks.length > 0 ? `${bhkList(c.bhks)} in` : "In"} {c.nodeName}{c.developer ? `, by ${c.developer}` : c.promoter ? `. ${credit(c)}` : ""}</span>

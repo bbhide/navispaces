@@ -68,8 +68,16 @@ export async function loadSample(q, { projects, connectivity, trend }) {
   return loaded;
 }
 
-/** Takes the invented projects and the invented locality rates out again. @param {Query} q */
+/**
+ * Takes the invented projects, locality rates and leads out again. A lead's browsers, events, saved list, alerts,
+ * notes, callbacks and sign-ins go with it. Its consent record would stay without a name on it, so that goes first.
+ * A real person's rows are not touched, except where they saved an invented project, which is then gone.
+ * @param {Query} q
+ * @returns {Promise<{ projects: number, leads: number }>}
+ */
 export async function removeSample(q) {
+  await q("delete from consent_log where lead_id in (select id from leads where is_sample)");
+  const leads = (await q("delete from leads where is_sample returning id")).length;
   await q("delete from node_rates where sample");
-  return (await q("delete from projects where sample returning id")).length;
+  return { projects: (await q("delete from projects where sample returning id")).length, leads };
 }

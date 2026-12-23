@@ -9,26 +9,31 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 | SMS provider (MSG91) and DLT approval of the sender and message | Not set up. The code is shown on screen, only to numbers on a test list. The MSG91 connection has **not been tested** against MSG91 | No member of the public can sign in |
 | Cloudflare Turnstile (checks a person is asking) | Not set up. Real SMS will not be sent without it | Sign-in |
 | WhatsApp Business number, provider and message template | Not set up. The connection has **not been tested** | No price or possession alerts are delivered. They wait, and are dropped after 7 days |
-| WhatsApp sales number on the site | Empty | "Chat on WhatsApp" records the request but opens no chat |
+| WhatsApp sales number on the site (`WHATSAPP_SALES_NUMBER`) | Empty | "Chat on WhatsApp" records the request but opens no chat |
 | Email provider for sales alerts | Not set up | Nobody is emailed about a call back request, and nothing is escalated. Staff must watch the desk |
 | Cloudflare Access (staff sign-in) | Must be set up for each site | Until then `/desk` and `/admin` are closed to everyone |
 | Managed Postgres with point-in-time restore | Not in place. The database runs inside the app | Up to a day of leads can be lost. The five-minute recovery target **cannot** be met |
 | Object storage for pictures (R2) | Not set up, and **not tested**. Pictures are kept on the server | Pictures depend on the server and its backup |
 | Storage and a key for off-server backups | Must be set up on the server | No backup runs until then |
 | Outside uptime monitor, and a chat webhook for faults | Not set up | Nobody is told if the server is down |
-| Error reporting tool | None | A high error rate or SMS failures raise no alert |
+| Error reporting tool | None outside the app. The app posts its own server and browser errors to a chat webhook (`lib/report.ts`) once `ALERT_WEBHOOK` is set. It is not set yet | Until then faults are only in the server's log. A rising error rate and SMS failures still have no alert of their own |
 
 ## Needs the client's facts
 
+Those with a setting name are filled in `/etc/navispaces-deploy.env` and shown after a rebuild, with no change to the
+code. `lib/site.ts` is the one place that reads them.
+
 | What | Where it shows |
 |---|---|
-| MahaRERA agent registration number | Footer and About page say "to be added" |
-| Legal entity name and registered address | About, Privacy and Terms pages |
-| Grievance officer's name and email | Privacy and Terms pages |
-| Commission or fees taken from developers | About page |
-| Accountant's sign-off on stamp duty, registration and GST rates, and its date | Calculator, method page and guides say "still to be confirmed". The site has no place yet to show the sign-off date |
-| Authors of the guides | Both guides say "author to be confirmed" |
-| Lawyer's review of the privacy notice, terms and consent wording | All three |
+| MahaRERA agent registration number (`AGENT_RERA_NUMBER`) | Footer and About page say "to be added" |
+| Legal entity name and registered address (`LEGAL_ENTITY_NAME`, `REGISTERED_ADDRESS`) | About, Privacy and Terms pages |
+| Grievance officer's name and email (`GRIEVANCE_OFFICER`, `GRIEVANCE_EMAIL`) | Privacy and Terms pages |
+| Commission or fees taken from developers (`COMMISSION_DISCLOSURE`) | About page |
+| Names of the SMS and WhatsApp providers (`SMS_PROVIDER_NAME`, `WHATSAPP_PROVIDER_NAME`) | Privacy notice |
+| WhatsApp sales number (`WHATSAPP_SALES_NUMBER`) | "Chat on WhatsApp" on project pages |
+| Accountant's sign-off on stamp duty, registration and GST rates, and its date (`RATES_CONFIRMED_ON`) | Calculator, method page and guides say "still to be confirmed". With the date set, both calculators and the method page show it. The guides are text and must be edited |
+| Authors of the guides | Both guides say "author to be confirmed". They are drafts, so they are not on the site. Their worked example is a sample project and needs a real one before they are published (`content/guides`) |
+| Lawyer's review of the privacy notice, terms and consent wording (`LEGAL_APPROVED=1` once done) | The first two say "Draft, awaiting legal review" |
 | Lawyer's view on a contact button on projects the team has no mandate for | Project pages |
 | Written permission for developer images, plans, brochures and walkthroughs | Pictures stay hidden without it. The Kalpataru walkthrough is off the public site |
 | Names and phone numbers for on call, data owner and lawyer | Runbook in `DEPLOYMENT.md` |
@@ -48,6 +53,9 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
   is public until someone accepts its position.
 - Asking prices, flats, cost charges and pictures must be entered by staff.
 - Everything on the site today is invented sample data. It must be removed before go-live.
+- **The register records in the local extract are too old to publish.** In the release rehearsal, 4,171 of its 4,206
+  records had been read more than 45 days before. A Register page is hidden after 45 days, so almost all of them would
+  be hidden until the extract is refreshed.
 
 ## Known limits
 
@@ -56,8 +64,12 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
   remove them there. Go live on Postgres, without either setting and without loading the sample.
 - Someone with several network addresses can use up the sign-in codes one number may be sent (15 an hour, 30 a day),
   so its owner waits for a new one.
-- `npm run db:sample -- --remove` removes sample projects but not sample leads.
-- The Content-Security-Policy is report-only. Enforcing it needs a code change in `next.config.ts`.
+- `npm run db:sample -- --remove` removes the sample projects and leads from Postgres. Leads made by the load test, or
+  by trying the site by hand, are not marked as samples, so it leaves them.
+- The Content-Security-Policy is report-only until the build has `CSP_ENFORCE=1`. The enforced policy was tried locally
+  on the pages, the maps and the 3D building with no violation. The Google and Microsoft Clarity addresses in it come
+  from their own guides and were **not tried**: those scripts load only on the real address. A tag added later in
+  Google Tag Manager may need another address.
 - The releases layout, rollback, TLS, backups, Cloudflare script, staging and recovery steps have **not yet been run
   on a server**. Some commands in `deploy/cloudflare.sh` are unconfirmed.
 - Traffic between Cloudflare and the server is plain http until the steps in `DEPLOYMENT.md` are done. That includes
@@ -68,7 +80,8 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
   record was read, so the import must keep running.
 - No alerts are sent between 21:00 and 09:00 India time, and at most 2 a day to one buyer.
 - No result of the load test on staging, the recovery rehearsal or the outside security review is recorded yet.
-- There is no automatic browser test against the live site.
+- The browser tests do not run against the live site. `scripts/check-release.sh --expect live` checks it with plain
+  requests; the map, sign-in and the desk are checked by hand.
 - "Delete my data" does not remove what Google Analytics and Microsoft Clarity already hold. Backups keep deleted data
   for up to 35 days.
 - Google Ads conversion tags are not in the code. Check the Google tag's settings, including that it does not collect

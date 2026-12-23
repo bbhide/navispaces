@@ -170,6 +170,7 @@ function merge(row: Row): AdminProject {
       floors: s?.floors ?? r?.floors ?? null, floorRise: s?.floor_rise ?? null, parking: s?.parking ?? null,
       otherCharges: s?.other_charges ?? null, maintenancePerSqft: s?.maintenance_per_sqft ?? null,
     },
+    floorRiseFrom: s?.floor_rise_from ?? null, flats: row.configs,
   });
   return {
     id: row.id,

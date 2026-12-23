@@ -15,7 +15,12 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* Something reached by keyboard must not end up under the header or the compare tray. */
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--head-h); }
+html:has(.tray) { scroll-padding-bottom: 76px; }
+.skip { position: absolute; left: 8px; top: -100px; z-index: 70; background: var(--board); color: var(--ink); border: 2px solid var(--ink); border-radius: 6px; padding: 0.6rem 0.9rem; font-weight: 650; }
+.skip:focus { top: 8px; color: var(--ink); }
+#main:focus { outline: none; }
 body {
   margin: 0;
   background: var(--paper);
@@ -34,6 +39,9 @@ a { color: var(--teal-deep); text-underline-offset: 3px; }
 a:hover { color: var(--ink); }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+/* Teal hardly shows on the dark green, so there the ring is yellow. */
+.head :focus-visible, .tray :focus-visible, .contact :focus-visible { outline-color: var(--board); }
+.head .account-menu :focus-visible { outline-color: var(--teal); }
 .muted { color: var(--slate); }
 .small { font-size: 0.875rem; }
 .num { font-variant-numeric: tabular-nums; }
@@ -62,7 +70,7 @@ button, input, select { font: inherit; color: inherit; }
 .btn-quiet { background: var(--surface); color: var(--ink); }
 .btn-quiet:hover { background: var(--wash); color: var(--ink); }
 .btn-small { min-height: 36px; padding: 0 0.8rem; font-size: 0.9rem; }
-.btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .linkbtn { background: none; border: 0; padding: 0; color: var(--teal-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 /* Header */
@@ -107,8 +115,6 @@ button, input, select { font: inherit; color: inherit; }
 .crumbs a { color: var(--slate); }
 .section { padding: 2rem 0; border-top: 1px solid var(--line); }
 .section > h2 { margin-bottom: 1rem; }
-/* Keeps the heading clear of the sticky header when a link jumps to a section. */
-.section[id] { scroll-margin-top: 32px; }
 .foot { border-top: 1px solid var(--line); padding: 1.5rem 1rem 6rem; color: var(--slate); font-size: 0.85rem; }
 .foot p { max-width: none; margin: 0 0 0.35rem; }
 .foot .foot-tagline { margin-bottom: 0.9rem; color: var(--ink); font-size: 1.05rem; font-weight: 700; line-height: 1.35; }
@@ -137,6 +143,15 @@ button, input, select { font: inherit; color: inherit; }
 .seg button { flex: 1; min-height: 40px; background: var(--surface); border: 0; border-left: 1px solid var(--line); cursor: pointer; font-weight: 600; padding: 0 0.25rem; }
 .seg button:first-child { border-left: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+/* These boxes clip what goes past their edge, so the focus ring is drawn inside. */
+.seg button:focus-visible, .map canvas:focus-visible { outline-offset: -3px; }
+/* A short screen, such as a phone on its side or a laptop zoomed to 200%: the search keeps enough height for a map. */
+@media (max-width: 860px) and (max-height: 500px) { .search { min-height: 520px; } }
+/* The map library takes the ring off its own buttons. */
+.map .maplibregl-ctrl button:focus-visible, .map .maplibregl-ctrl-attrib-button:focus-visible { outline: 3px solid var(--teal); outline-offset: -3px; }
+/* While one of the map's own controls has the keyboard, it comes in front of the "Show list" button. */
+.search-map .maplibregl-control-container > :focus-within { z-index: 7; }
+.seg button[aria-pressed="true"]:focus-visible { outline-color: var(--board); }
 .field { display: flex; flex-direction: column; gap: 0.2rem; font-size: 0.8rem; color: var(--slate); }
 .field select, .field input[type="text"], .field input[type="search"], .field input[type="tel"], .field input[type="number"] {
   min-height: 40px; border: 1.5px solid #9fb0a9; border-radius: 6px; background: var(--surface); padding: 0 0.5rem; font-size: 0.95rem; color: var(--ink); width: 100%;
@@ -146,9 +161,9 @@ button, input, select { font: inherit; color: inherit; }
 
 .card { display: grid; grid-template-columns: 64px 1fr; gap: 0.85rem; padding: 0.9rem 1rem; border-bottom: 1px solid var(--line); cursor: pointer; position: relative; }
 .card[aria-current="true"] { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
-.card h3 { font-size: 1.3rem; }
-.card h3 a { color: var(--ink); text-decoration: none; }
-.card h3 a:hover { text-decoration: underline; }
+.card :is(h2, h3) { font-size: 1.3rem; }
+.card :is(h2, h3) a { color: var(--ink); text-decoration: none; }
+.card :is(h2, h3) a:hover { text-decoration: underline; }
 .card-price { font-weight: 700; font-size: 1.05rem; margin-top: 0.25rem; }
 .card .tag { font-size: 0.75rem; line-height: 1.3; padding: 0 0.4rem; margin-left: 0.3rem; vertical-align: 1px; white-space: nowrap; }
 .card-facts { font-size: 0.875rem; color: var(--slate); margin: 0.15rem 0 0.45rem; }
@@ -358,7 +373,7 @@ body:has(.furnished) .tray { display: none; }
   .tour-load, .tour-load-bar i, .tour-load-plan rect { transition: none; }
   .tour-load-plan .is-next rect, .tour-load-fact p { animation: none; }
 }
-.wk .tour-stage { scroll-margin-top: calc(var(--head-h) + 8px); }
+.wk .tour-stage { scroll-margin-top: 8px; }
 .wk .tour-canvas { height: 560px; }
 .wk .tour-bar .seg { flex: 0 1 auto; }
 .wk .tour-panel h2:focus { outline: none; }
@@ -456,7 +471,8 @@ body:has(.furnished) .tray { display: none; }
 .lead { display: grid; grid-template-columns: 56px 1fr; gap: 0.8rem; width: 100%; text-align: left; padding: 0.85rem 1rem; background: none; border: 0; border-bottom: 1px solid var(--line); cursor: pointer; }
 .lead[aria-current="true"] { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
 .lead.is-new { animation: arrive 2.4s ease-out 1; }
-@keyframes arrive { from { background: var(--board); } to { background: transparent; } }
+/* Pale, so the grey words on it can still be read while it fades. */
+@keyframes arrive { from { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--board); } to { background: transparent; } }
 .score { font-size: 1.6rem; text-align: center; align-self: start; padding: 0.2em 0 0.12em; }
 .lead-phone { font-weight: 700; font-size: 1.1rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 .lead-why { font-size: 0.875rem; color: var(--slate); display: block; }
@@ -526,7 +542,7 @@ body:has(.furnished) .tray { display: none; }
   .search[data-view="map"] .card { grid-template-columns: 50px minmax(0, 1fr); gap: 0.6rem; padding: 0.5rem 0.65rem; align-content: center; }
   .search[data-view="map"] .card[aria-current="true"] { box-shadow: inset 5px 0 0 var(--board), 0 3px 10px rgba(16, 38, 31, 0.22); }
   .search[data-view="map"] .card .elev { width: 50px; height: 50px; }
-  .search[data-view="map"] .card h3 { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .search[data-view="map"] .card :is(h2, h3) { font-size: 1.15rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .search[data-view="map"] .card-price { margin-top: 0.1rem; font-size: 1rem; }
   .search[data-view="map"] .card-facts { margin: 0.05rem 0 0.25rem; font-size: 0.8rem; }
   .search[data-view="map"] .card-facts span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
