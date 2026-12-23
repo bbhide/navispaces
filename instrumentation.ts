@@ -6,13 +6,8 @@ import type { Instrumentation } from "next";
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { requireDatabaseSetting } = await import("./lib/embedded");
-  try {
-    requireDatabaseSetting();
-  } catch (e) {
-    console.error(`Stopped: ${e instanceof Error ? e.message : e}`);
-    process.exit(1);
-  }
+  const { stopUnlessDatabaseSet } = await import("./lib/embedded");
+  stopUnlessDatabaseSet();
 }
 
 /** Every error the server catches while drawing a page or answering a request. Headers and bodies are not passed on. */

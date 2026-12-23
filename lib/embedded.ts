@@ -17,3 +17,14 @@ export function requireDatabaseSetting(): void {
 
 /** Whether an empty embedded database may be filled with the invented projects. */
 export const mayLoadSample = () => !serving() || process.env.ALLOW_SAMPLE === "1";
+
+/** For instrumentation.ts: leaves with status 1 when the database setting is wrong. Kept here, not there, because
+ * that file also has an Edge build, where process.exit does not exist. */
+export function stopUnlessDatabaseSet(): void {
+  try {
+    requireDatabaseSetting();
+  } catch (e) {
+    console.error(`Stopped: ${e instanceof Error ? e.message : e}`);
+    process.exit(1);
+  }
+}
