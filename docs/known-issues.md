@@ -90,6 +90,11 @@ code. `lib/site.ts` is the one place that reads them.
 - **Sample data and the built-in database.** With `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1`, which the demo needs, a
   site without `DATABASE_URL` fills an empty database with invented projects by itself, and there is no command to
   remove them there. Go live on Postgres, without either setting and without loading the sample.
+- **Moving the leads to Postgres.** `npm run db:copy` moves what the built-in database holds, without the sample, into a
+  new Postgres (`DEPLOYMENT.md`, "Copy the data to Postgres"). It was tested here on Postgres 16, **not on the server or
+  with a managed provider**. The site is down while it runs and rebuilds. It works once, one way, into empty tables. It
+  must come before any import there. Areas already in Postgres are kept, so changes staff made to those are done again in
+  `/admin`; the command says when there are any. It reads each table whole into memory.
 - Someone with several network addresses can use up the sign-in codes one number may be sent (15 an hour, 30 a day),
   so its owner waits for a new one.
 - `npm run db:sample -- --remove` removes the sample projects and leads from Postgres. In production it prints how many

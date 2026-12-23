@@ -738,7 +738,8 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
 6. Open ports 443 (and 80, until `HTTPS_ONLY=1`) in the Lightsail firewall, then point the Cloudflare A record at the
    server.
 
-To move existing leads, restore a backup (above). A backup of the built-in database does not go into Postgres.
+To move existing leads, restore a backup (above). A backup of the built-in database goes into an empty
+Postgres with `npm run db:copy`: unpack it and give its folder as `--from` ("Copy the data to Postgres").
 
 ## Go-live day
 
@@ -748,16 +749,16 @@ In this order. Nothing here is a code change. Do not start until the first three
 The day before:
 
 1. **Back up** by hand and confirm the copy is off the server: `sudo systemctl start navispaces-backup`.
-2. **`/etc/navispaces.env`, add:** `DATABASE_URL`, `SMS_SENDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` and
+2. **`/etc/navispaces.env`, add:** `SMS_SENDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` and
    `TURNSTILE_SECRET`, `ALERT_WEBHOOK`, `INDEXNOW_KEY`, `CF_ACCESS_TEAM`, `CF_ACCESS_AUD`, the `EMAIL_*`, `WHATSAPP_*`,
-   `R2_*` and `CF_*` settings that are in use. **Real leads in the built-in database are not copied to Postgres.** They
-   stay in `/var/lib/navispaces`, unseen by the site. There is no script for moving them yet, so settle that first.
-   `OTP_KEY` and `JOB_KEY` stay. Try each service by hand before the release ("Connect the outside services").
-3. **The same file, remove:** `ALLOW_EMBEDDED_DB`, `ALLOW_SAMPLE`, `ALLOW_SCREEN_OTP`, `SCREEN_OTP_NUMBERS`.
-4. **`/etc/navispaces-deploy.env`, add:** every client fact in the table below, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
+   `R2_*` and `CF_*` settings that are in use. `OTP_KEY` and `JOB_KEY` stay. **Not `DATABASE_URL` yet:** step 4 does
+   that. Try each service by hand before the release ("Connect the outside services").
+3. **`/etc/navispaces-deploy.env`, add:** every client fact in the table below, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
    Remove `DEMO_WALKTHROUGHS` if it is there. Leave `SITE_LIVE` and `CSP_ENFORCE` out for now.
-5. **Release:** `REBUILD=1 /srv/navispaces/deploy/update.sh`. If the app cannot start with these settings, the script
-   puts the old release back; put the old settings back too, and read the log.
+4. **Close the site, copy its data to Postgres and switch over:** every command, in order, is under "Copy the data to
+   Postgres" below. It ends with a release that needs a rebuild, so the site is down for that long.
+5. **Check:** `curl -s http://127.0.0.1:3000/api/health` says `"database":"postgres"` and `"sampleData":false`, and the
+   real leads are on `/desk`.
 6. **Remove the sample**, projects and leads, if it was ever loaded into this database:
 
    ```bash
@@ -808,6 +809,69 @@ Also settle, before that day: `public/tours/kalpataru-grande-a.html` is a real d
 until permission is in writing. The file itself is in this public repository, so anyone can read it there. It must move
 to private storage or be removed. Removing it does not take it out of the history, which is already public: the owner
 decides whether to rewrite that too.
+
+## Copy the data to Postgres
+
+Once, on the day before go-live (step 4 above). `npm run db:copy` copies the real leads, their activity, consents, saved
+projects, alerts and sign-ins, the staff list, the audit record and real projects. The Postgres must be new: do not
+import, load the sample or add staff there first. The site must already run the release you are on. Tested on a laptop
+against Postgres 16, not yet on the server.
+
+1. **Stop the site**, and the jobs that would start it again. It stays down until step 6.
+
+   ```bash
+   sudo systemctl stop navispaces navispaces-retention.timer navispaces-import.timer navispaces-backup.timer
+   ```
+
+2. **Final backup** of the old database. Copy it off the server; it contains phone numbers.
+
+   ```bash
+   sudo tar -czf ~/navispaces-final-$(date +%F).tar.gz -C /var/lib navispaces
+   ```
+
+3. **Make the tables, and load the areas and places.** In one terminal, used for steps 3 to 5. The address is typed, not
+   put in a file yet:
+
+   ```bash
+   cd /srv/navispaces/current
+   export NODE_ENV=production
+   read -rsp "Postgres address: " DATABASE_URL; export DATABASE_URL; echo
+   npm run db:migrate
+   npm run db:reference
+   ```
+
+4. **Dry run.** This is `npm run db:copy`, run as the user that owns the folder:
+
+   ```bash
+   copy() { sudo -u navispaces --preserve-env=DATABASE_URL,NODE_ENV node --experimental-strip-types --no-warnings scripts/copy-to-postgres.mjs --from /var/lib/navispaces "$@"; }
+   copy
+   ```
+
+   It writes nothing and prints a table. "To copy" for `leads` must be the number of real buyers. Invented leads and
+   projects, and what belongs to them, stay behind ("Sample, left"). If it says to look at `nodes`, areas that staff
+   published or outlined differ from the ones just loaded, which are kept: do those again in `/admin` afterwards.
+
+5. **Copy and check.** It must end with "Every table matches."
+
+   ```bash
+   copy --yes
+   unset DATABASE_URL NODE_ENV
+   ```
+
+   It is all or nothing: after an error Postgres is as it was. The old database is only read. A second run is refused.
+
+6. **Switch.** In `/etc/navispaces.env` add `DATABASE_URL`, and remove the two demo allowances, `ALLOW_EMBEDDED_DB` and
+   `ALLOW_SAMPLE`, with `ALLOW_SCREEN_OTP` and `SCREEN_OTP_NUMBERS`. Then release, which also starts the jobs again:
+
+   ```bash
+   REBUILD=1 /srv/navispaces/deploy/update.sh
+   ```
+
+   If the app cannot start with these settings, the script puts the old release back; put the old settings back too, start
+   the three timers of step 1 by hand, and read the log. Going back to the built-in database loses nothing only until
+   the site is open on Postgres: nothing is copied the other way.
+
+Pictures uploaded without R2 are files, not rows: they stay in `/var/lib/navispaces/media`, so keep that folder.
 
 ## Recovery rehearsal
 
