@@ -6,17 +6,34 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 
 | What | Today | What it affects |
 |---|---|---|
-| SMS provider (MSG91) and DLT approval of the sender and message | Not set up. The code is shown on screen, only to numbers on a test list. The MSG91 connection has **not been tested** against MSG91 | No member of the public can sign in |
+| SMS provider (MSG91) and DLT approval of the sender and message | Not set up. The code is shown on screen, only to numbers on a test list. The connection follows MSG91's documentation and is tested against a stand-in, **never against MSG91** | No member of the public can sign in |
 | Cloudflare Turnstile (checks a person is asking) | Not set up. Real SMS will not be sent without it | Sign-in |
-| WhatsApp Business number, provider and message template | Not set up. The connection has **not been tested** | No price or possession alerts are delivered. They wait, and are dropped after 7 days |
+| WhatsApp Business number and message template, with Meta directly | Not set up. Tested against a stand-in, **never against Meta** | No price or possession alerts are delivered. They wait, and are dropped after 7 days |
 | WhatsApp sales number on the site (`WHATSAPP_SALES_NUMBER`) | Empty | "Chat on WhatsApp" records the request but opens no chat |
-| Email provider for sales alerts | Not set up | Nobody is emailed about a call back request, and nothing is escalated. Staff must watch the desk |
+| Email provider for sales alerts | Not set up. Tested against a stand-in for Resend, **never against a provider** | Nobody is emailed about a call back request, and nothing is escalated. Staff must watch the desk |
 | Cloudflare Access (staff sign-in) | Must be set up for each site | Until then `/desk` and `/admin` are closed to everyone |
 | Managed Postgres with point-in-time restore | Not in place. The database runs inside the app | Up to a day of leads can be lost. The five-minute recovery target **cannot** be met |
-| Object storage for pictures (R2) | Not set up, and **not tested**. Pictures are kept on the server | Pictures depend on the server and its backup |
+| Object storage for pictures (R2) | Not set up. Tested against MinIO, a real S3 store, **not against R2**. Pictures are kept on the server | Pictures depend on the server and its backup |
 | Storage and a key for off-server backups | Must be set up on the server | No backup runs until then |
 | Outside uptime monitor, and a chat webhook for faults | Not set up | Nobody is told if the server is down |
 | Error reporting tool | None outside the app. The app posts its own server and browser errors to a chat webhook (`lib/report.ts`) once `ALERT_WEBHOOK` is set. It is not set yet | Until then faults are only in the server's log. A rising error rate and SMS failures still have no alert of their own |
+
+### What is proven about the outside services, and what is not
+
+The code was checked against each provider's public documentation in December 2026, then run over real connections
+against local stand-ins (`tests/integration`). `DEPLOYMENT.md`, "Connect the outside services", has the command to try
+each one when its keys arrive.
+
+| Service | Proven here | Only a real account can show |
+|---|---|---|
+| MSG91 | The request has the documented form. An error inside an HTTP 200 is a failure. A refused code gives the buyer's allowance back. After a time-out the code stays good and no second SMS goes | That our template, sender id and DLT ids are accepted, that the SMS arrives and how fast. MSG91 does not publish an error body for this API: the ones tested follow its OTP page and its list of codes. A message it accepts and later drops shows only in its panel, so the app does not know |
+| WhatsApp | The documented form, and Meta's error bodies. Nothing is sent twice after a time-out | That the template is approved and its variables fit, and delivery. Delivery reports are not read |
+| Email | The form Resend documents, and its errors | The domain's verification, and that mail is not taken for spam |
+| R2 | Upload, public read, type, cache header, delete, 6 MB, wrong key, wrong bucket and a store that is down, against MinIO | R2 itself, its custom domain, and its cache |
+| Cache purge | The documented form. An HTTP 200 that says `"success":false` is logged as a failure | The token's rights, and that pages really clear |
+| Turnstile | The check's documented form and errors, against a stand-in. The widget with Cloudflare's test keys, in a browser | The real keys on the real domain |
+| Cloudflare Access | Good, expired, early, wrongly addressed and forged tokens, and a change of keys, with keys made for the test | A token from our own team, and the policy |
+| IndexNow | The documented form and answers | That the engines accept our key, after go-live |
 
 ## Needs the client's facts
 
@@ -45,19 +62,27 @@ code. `lib/site.ts` is the one place that reads them.
 
 ## Needs real data
 
-- **The RERA extract must come from RERA Inspector's production database.** The local copy used so far has almost no
-  detail filings. It lacks project type and deregistration facts, so every imported project is held. The parts of the
-  extract that read those filings have run only on invented rows.
+- **The RERA extract must come from RERA Inspector's production database.** The local copy has been stripped of the
+  detail filings, which alone say a project's type and whether its registration was cancelled or put on hold. A backup
+  of 16 June 2026 has them for 846 of our 4,206 registrations (`integrations/rera-inspector/export-from-backup.sh`).
+  With it, 26 of 4,070 projects lack only a trusted position. The projects of the other 3,360 registrations stay held:
+  an unknown cancellation is never treated as a clean record.
+- Even with every filing, older ones often have no unit list, so the number of flats is unknown and the project is held.
 - **RERA Inspector has no nightly export yet.** The extract script is not installed there, and nothing copies its
   output to this server. The import side is ready: `navispaces-import.timer` runs at 03:00 India once
   `RERA_EXTRACT_DIR` is set, and `RERA_EXTRACT_FETCH` is where the copy command goes. Neither has run on a server.
 - A data licence between RERA Inspector's operator and the client.
-- **Area outlines must be drawn or confirmed by staff.** No imported position is trusted without one, and no project
-  is public until someone accepts its position.
+- **Area outlines must be corrected and confirmed by staff.** OpenStreetMap has no outline for any of the 21 areas
+  (asked again on 23 December 2026). Each now has a rough draft, drawn from area centres by
+  `scripts/draft-outlines.mjs`. It follows no road or sector and counts for nothing until someone checks every edge
+  and saves it. In a trial with all 21 confirmed unchanged, 1,709 of 4,070 positions were trusted. Of the 732 of those
+  filed under a village named like one of the areas (Panvel left out), 567 (77%) fell in that area, so the edges do need work.
+- No imported position is trusted without a confirmed outline, and no project is public until someone accepts its
+  position. 1,532 projects have only a pincode and 52 have no position at all: staff must place those by hand.
 - Asking prices, flats, cost charges and pictures must be entered by staff.
 - Everything on the site today is invented sample data. It must be removed before go-live.
-- **The register records in the local extract are too old to publish.** In the release rehearsal, 4,171 of its 4,206
-  records had been read more than 45 days before. A Register page is hidden after 45 days, so almost all of them would
+- **The register records in the local extract are too old to publish.** The local copy's crawl stopped in August 2026
+  (4,132 of its 4,206 records were read in June, the last on 20 August; 35 have no date), and the backup is from June. A Register page is hidden after 45 days, so almost all of them would
   be hidden until the extract is refreshed.
 
 ## Known limits
@@ -99,4 +124,11 @@ code. `lib/site.ts` is the one place that reads them.
 - Distances are straight lines. Drive times have no traffic. 3D towers are indicative.
 - The file `public/tours/kalpataru-grande-a.html`, a real developer's walkthrough, is readable in the public code
   repository. It must be moved or removed, and the owner must decide about the history.
+- After a time-out at MSG91 the page says the code could not be sent, though it may still arrive. The
+  server would accept it, but the page does not open the box to type it in. The buyer can ask again after 30 seconds. After a time-out at WhatsApp the alert is recorded as sent and is
+  not repeated. A time-out at the email provider can mean two emails to staff.
+- **With R2, a picture's address stays readable by anyone who has it** until the picture is deleted. That includes one
+  uploaded without a permission, or whose permission was withdrawn: the site stops showing it, but the file stays.
+  Delete the picture to remove it. If R2 is down at that moment, the file stays behind and only the log says so. A
+  browser that has seen a picture may keep it for a year. On the server's own folder none of this applies.
 - Admin spreadsheets take 500 rows and 1 MB at most. Pictures are JPEG, PNG or WebP up to 8 MB.

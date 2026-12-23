@@ -4,7 +4,7 @@
 //   node scripts/fetch-node-boundaries.mjs ulwe       only these; the rest of the file is kept
 //
 // Nominatim's rules: one request a second, a client name, and credit to OpenStreetMap (ODbL). Where OpenStreetMap
-// has no outline the file holds the centre and a null boundary; nothing is drawn by hand. The import loads what is
+// has no outline the file holds the centre, and scripts/draft-outlines.mjs draws a rough one. The import loads what is
 // here as a draft. Only a person who has looked at it on a map can confirm it, in admin.
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -113,7 +113,9 @@ for (const [slug, name, sort, query, box] of NODES) {
   nodes.push({
     slug, name, sort, lat: Number(centre.lat), lon: Number(centre.lon), approximate,
     osm: `${centre.osm_type}/${centre.osm_id}`, osm_kind: `${centre.category}=${centre.type}`, osm_name: centre.display_name,
-    boundary: fits?.geojson ?? null,
+    // A drawn draft (scripts/draft-outlines.mjs) stays until OpenStreetMap has the real thing.
+    ...(fits ? { boundary: fits.geojson, boundary_source: "osm" }
+      : old?.boundary_source === "draft-voronoi" ? { boundary: old.boundary, boundary_source: old.boundary_source, drawn_from: old.drawn_from } : { boundary: null }),
   });
   const wide = !fits && outlines.map((r) => `${r.osm_type}/${r.osm_id} ${Math.round(areaKm2(r.geojson))} km2`).join(", ");
   console.log(`${name}: ${fits ? `outline, ${areaKm2(fits.geojson).toFixed(1)} km2` : `${approximate ? "no such area, starts at" : "centre only"}${wide ? ` (too wide: ${wide})` : ""}`}  ${centre.category}=${centre.type}  ${centre.display_name}`);
@@ -124,5 +126,6 @@ writeFileSync(file, `${JSON.stringify({
   licence: "Open Database Licence (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/",
   attribution: "© OpenStreetMap contributors",
   fetched_on: new Date().toISOString().slice(0, 10),
+  drafts: before.drafts,
   nodes,
 }, null, 1)}\n`);

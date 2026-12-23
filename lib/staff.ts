@@ -40,13 +40,19 @@ async function signedInEmail(): Promise<string | StaffCheck> {
   if (!token) return refuse(401, "Sign in as staff first.");
   const issuer = `https://${team}.cloudflareaccess.com`;
   try {
-    const { payload } = await jwtVerify(token, keysFor(issuer), { issuer, audience, algorithms: ["RS256"] });
+    const { payload } = await jwtVerify(token, keysFor(issuer), {
+      issuer,
+      audience,
+      algorithms: ["RS256"],
+      requiredClaims: ["exp"],
+      clockTolerance: 10, // seconds. A new token is valid from this moment by Cloudflare's clock, not ours
+    });
     // Service tokens carry no email. Every action here must belong to a named person.
     if (typeof payload.email === "string" && payload.email) return payload.email;
     return refuse(403, "This sign-in has no email address, so it cannot be matched to a staff member.");
   } catch (e) {
     // A bad token is the caller's problem. Failing to fetch Cloudflare's keys is ours.
-    if (e instanceof errors.JOSEError && !(e instanceof errors.JWKSTimeout) && e.code !== "ERR_JOSE_GENERIC")
+    if (e instanceof errors.JOSEError && !(e instanceof errors.JWKSTimeout) && !(e instanceof errors.JWKSInvalid) && e.code !== "ERR_JOSE_GENERIC")
       return refuse(401, "Your staff sign-in is not valid or has expired. Reload the page to sign in again.");
     console.error("staff: could not check a sign-in", e instanceof Error ? e.message : e);
     return refuse(503, "Staff sign-in could not be checked. Try again in a minute.");

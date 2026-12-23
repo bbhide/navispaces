@@ -6,18 +6,18 @@
   "files": [
     {
       "name": "phases.ndjson",
-      "rows": 17,
-      "sha256": "58333e7494746d257095e84726e974d589bc7a97818d25ba3a12fe53b1f25bbf"
+      "rows": 19,
+      "sha256": "2d511d5a4e9cce57cbb46bc32a1128591f1fc51e372c40d49db02e6896538aa5"
     },
     {
       "name": "buildings.ndjson",
-      "rows": 21,
-      "sha256": "86a72337cc960e5e3ea7996d464ef3e5e1d2eb0b217b0d2756a4658c7bb9b644"
+      "rows": 23,
+      "sha256": "d17b8fab4cecedecc0b86297b981040f2bb3e22deac463ebed34389552326d7e"
     },
     {
       "name": "unit_mix.ndjson",
-      "rows": 44,
-      "sha256": "b8474de172209dca7947bd79651a8f80e7786e1653374cb15c6292405bddc182"
+      "rows": 46,
+      "sha256": "0cf823f4caac4daa164364390feb69fefcb832557338c0bc71657d974306409c"
     },
     {
       "name": "possession_revisions.ndjson",
@@ -26,8 +26,8 @@
     },
     {
       "name": "progress.ndjson",
-      "rows": 13,
-      "sha256": "9ba280dcd25ef4dc7be304de44e3d5c87bb65b8d1566605a3e1ab7ffd9c0763b"
+      "rows": 15,
+      "sha256": "70829c6a9adbfba744c8997ba71064556cf75e2cfd064e3869dbfdacb060c452"
     },
     {
       "name": "prices.ndjson",

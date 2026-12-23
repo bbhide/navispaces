@@ -43,6 +43,12 @@ export default async function AreaPage({ params }: { params: Promise<{ slug: str
           {!area.boundary ? "No outline yet." : confirmed ? "This outline is confirmed." : "This outline is a draft and is not used yet. Look at it on the map, then save it."}
           {" "}Saving an outline works out at once which imported positions can be trusted. Nothing is accepted until you say so in <Link href="/admin/review" prefetch={false}>position review</Link>.
         </p>
+        {area.boundary && !confirmed && area.boundary_source === "draft-voronoi" && (
+          <p className="outline-warn">Drawn automatically from area centres. Check every edge before confirming.</p>
+        )}
+        {area.boundary && (area.boundary_source === "osm" || area.boundary_source === "draft-voronoi") && (
+          <p className="small">Made with data from OpenStreetMap. © OpenStreetMap contributors, Open Database Licence.</p>
+        )}
         <OutlineEditor key={area.slug} url={url} slug={area.slug} name={area.name} boundary={area.boundary} confirmed={confirmed}
           centre={{ lat: area.lat, lon: area.lon }} dots={dots} unplaced={unplaced} others={others} />
         {wrong.length > 0 && (

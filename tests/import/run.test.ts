@@ -37,12 +37,12 @@ describe("importing", () => {
   test("the first run creates, the second changes nothing and logs nothing", async () => {
     await outline("kharghar", 73.05, 19.03, 73.09, 19.07);
     const first = await run(fixture());
-    expect(first).toMatchObject({ status: "done", registrations: 17, created: 17, changed: 0, bad: 0, projects_created: 13 });
+    expect(first).toMatchObject({ status: "done", registrations: 19, created: 19, changed: 0, bad: 0, projects_created: 15 });
     const all = "select md5(string_agg(t::text, '' order by t::text)) as h from";
     const tables = ["projects", "phases", "project_register", "phase_register", "register_filings", "register_configurations", "registered_prices", "position_reviews", "node_rates"];
     const state = async () => Promise.all(tables.map(async (t) => (await q<{ h: string }>(`${all} ${t} t`))[0].h));
     const before = await state();
-    expect(await run(fixture())).toMatchObject({ status: "done", created: 0, changed: 0, unchanged: 17, projects_created: 0, prices_changed: 0 });
+    expect(await run(fixture())).toMatchObject({ status: "done", created: 0, changed: 0, unchanged: 19, projects_created: 0, prices_changed: 0 });
     expect(await state()).toEqual(before);
     expect(await changes()).toEqual([]);
   });
@@ -70,11 +70,22 @@ describe("importing", () => {
     expect(mist.held_reason).toContain("Not enough register detail yet: project type");
   });
 
+  test("a unit list that was never filed is not known, not zero; shops are not counted as homes", async () => {
+    const [bare, other] = ["P99900000018", "P99900000019"].map((n) => fixture().phases.find((p) => p.registration_no === n)!);
+    expect(bare).toMatchObject({ project_type: "Others", total_units: null, residential_units: null, registration_date: "2018-04-15" });
+    expect(other).toMatchObject({ total_units: 50, residential_units: 40, non_residential_units: 10 });
+    expect(fixture().unit_mix.filter((u) => u.registration_no === "P99900000019").map((u) => [u.unit_type, u.is_residential, u.total_units]))
+      .toEqual([["Other", false, 10], ["Other", true, 40]]);
+    await run(fixture());
+    expect((await project("P99900000018")).held_reason).toBe("Not enough register detail yet: project type, number of flats");
+    expect((await project("P99900000019")).held_reason).toBe("Its position on the map is not trusted yet");
+  });
+
   test("a moved possession date is one change, under the name and format alerts use", async () => {
     await run(fixture());
     const files = fixture();
     files.phases.find((p) => p.registration_no === NEW)!.current_completion_date = "2028-09-30";
-    expect(await run(files)).toMatchObject({ changed: 1, unchanged: 16 });
+    expect(await run(files)).toMatchObject({ changed: 1, unchanged: 18 });
     expect(await changes()).toEqual([{ field: "possession", old: "2028-03", new: "2028-09", source: "import" }]);
     const [h] = await q<{ possession_history: unknown }>("select possession_history from phase_register r join phases h on h.id = r.phase_id where rera_no = $1", [NEW]);
     expect(h.possession_history).toEqual([{ date: "2028-03-31", recordedOn: null }, { date: "2028-09-30", recordedOn: "2026-12-20" }]);
@@ -101,7 +112,7 @@ describe("importing", () => {
 
     const files = fixture();
     for (const p of files.phases) Object.assign(p, { is_lapsed: true, project_name: `${p.project_name} II`, total_units: 50 });
-    expect(await run(files)).toMatchObject({ status: "done", changed: 17 });
+    expect(await run(files)).toMatchObject({ status: "done", changed: 19 });
     expect(await project(NEW)).toMatchObject({ lat: 19.1, position_checked: true, node: "ulwe", tier: "full", published: true, slug: "sample-bluegate" });
     expect(await q("select name, rate_per_sqft from project_staff where project_id = $1", [id])).toEqual([{ name: "Staff name", rate_per_sqft: 9000 }]);
     expect(await q("select name, qr_url from phases where rera_no = $1", [NEW])).toEqual([{ name: "Phase A", qr_url: "https://x.gov.in/1" }]);
@@ -109,9 +120,9 @@ describe("importing", () => {
   });
 
   test("a dry run keeps nothing but its own record", async () => {
-    expect(await run(fixture(), { dryRun: true })).toMatchObject({ status: "done", created: 17, projects_created: 13 });
+    expect(await run(fixture(), { dryRun: true })).toMatchObject({ status: "done", created: 19, projects_created: 15 });
     expect(await q("select id from projects")).toEqual([]);
-    expect(await q("select dry_run, status, created from import_runs")).toEqual([{ dry_run: true, status: "done", created: 17 }]);
+    expect(await q("select dry_run, status, created from import_runs")).toEqual([{ dry_run: true, status: "done", created: 19 }]);
   });
 
   test("a flat type no longer filed goes, and the rest keep their rows", async () => {
@@ -391,7 +402,7 @@ describe("in admin", () => {
     expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(403);
     await q("update staff set role = 'admin'");
     expect((await post(startImport as never, { dryRun: false, acceptFall: true })).status).toBe(400);
-    expect((await post(startImport as never, { dryRun: false, acceptFall: true, registrations: 17 })).status).toBe(200);
+    expect((await post(startImport as never, { dryRun: false, acceptFall: true, registrations: 19 })).status).toBe(200);
     await post(startImport as never, { dryRun: false, acceptFall: true, registrations: 16 });
     expect((await q("select status from import_runs order by id desc limit 1"))[0]).toEqual({ status: "refused" });
     await q("update staff set role = 'sales'");

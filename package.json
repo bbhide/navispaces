@@ -25,6 +25,7 @@
     "db:reference": "node --experimental-strip-types --no-warnings scripts/load-reference.mjs",
     "db:sample": "node --experimental-strip-types --no-warnings scripts/load-sample.mjs",
     "alerts": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/send-alerts.mjs",
+    "try": "node --experimental-strip-types --no-warnings scripts/try-service.mjs",
     "import:rera": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/import-rera.mjs"
   },
   "dependencies": {

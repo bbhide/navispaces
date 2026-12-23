@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { tx } from "./db";
 import { normalisePhone } from "./session";
 
 /**
@@ -58,15 +59,73 @@ function screenSender(): Sender {
   };
 }
 
+/** `refused` is true when no message can have gone out, false when nobody can say. */
+export class NotSent extends Error {
+  // Spelled out, because scripts/try-service.mjs loads this file with Node, which cannot read the shorter form.
+  readonly refused: boolean;
+  constructor(message: string, refused: boolean) {
+    super(message);
+    this.refused = refused;
+  }
+}
+
+const NO_CONNECTION = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+/** Whether a failed fetch() never reached the other side. A time-out or a dropped connection may have. */
+export function neverReached(e: unknown): boolean {
+  return NO_CONNECTION.has(String(((e as Error)?.cause as { code?: unknown } | undefined)?.code));
+}
+
+const MSG91_URL = "https://control.msg91.com/api/v5/flow";
+
 /**
- * Not yet tested against MSG91: written from their public Flow API, before our account and DLT template exist.
- * The template must name its variable OTP. The Flow API is used rather than their OTP API because it takes the
- * number in the body; the OTP API takes it in the address, where it would land in logs.
+ * One SMS through MSG91's Flow API (docs.msg91.com/sms/send-sms, read December 2026). Checked against a local
+ * stand-in only: we have no account yet. Never repeated here, because a second try could be a second SMS.
+ *
+ * MSG91_TEMPLATE_ID is MSG91's own id for the template, not the DLT one, which is entered on the template in their
+ * panel. The template must name its variable OTP, in capitals. The Flow API is used rather than their OTP API
+ * because that one takes the number and the code in the address, where they would land in logs.
+ *
+ * MSG91 answers most mistakes with HTTP 200 and {"type":"error"}. Some, such as a low balance, can come after a
+ * "success" and show only in its panel. realTimeResponse asks for those in the answer; by its own documentation
+ * that works from the second message on.
  */
+export async function sendMsg91(phone: string, code: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(MSG91_URL, {
+      method: "POST",
+      headers: { authkey: process.env.MSG91_AUTH_KEY!, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify({
+        template_id: process.env.MSG91_TEMPLATE_ID,
+        short_url: "0",
+        realTimeResponse: "1",
+        recipients: [{ mobiles: `91${phone}`, OTP: code }],
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (e) {
+    const refused = neverReached(e);
+    throw new NotSent(refused ? "MSG91 could not be reached" : "MSG91 did not answer, so the message may have gone", refused);
+  }
+  const reply = (await res.json().catch(() => null)) as { type?: unknown; code?: unknown } | null;
+  if (res.ok && reply?.type === "success") return;
+  // Their message text is left out: it can repeat the number. The code is explained in DEPLOYMENT.md.
+  const reason = /^\d{1,4}$/.test(String(reply?.code)) ? `, code ${reply!.code}` : "";
+  const refused = reply?.type === "error" || (res.status >= 400 && res.status < 500);
+  throw new NotSent(`MSG91 ${refused ? "refused the message" : "gave an answer we cannot read"} (HTTP ${res.status}${reason})`, refused);
+}
+
+/** Undoes what asking for a code used up, when it certainly did not go: the code, and its place in the limits. */
+async function forget(phone: string, code: string): Promise<void> {
+  const number = keyedHash("phone", phone);
+  await tx(async (q) => {
+    await q("delete from otp_codes where phone_hash = $1 and code_hash = $2", [number, hashCode(phone, code)]);
+    await q("delete from otp_sends where id = (select max(id) from otp_sends where phone_hash = $1)", [number]);
+  });
+}
+
 function msg91Sender(): Sender {
-  const authkey = process.env.MSG91_AUTH_KEY;
-  const template = process.env.MSG91_TEMPLATE_ID;
-  if (!authkey || !template) throw new Error("MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must both be set");
+  if (!process.env.MSG91_AUTH_KEY || !process.env.MSG91_TEMPLATE_ID) throw new Error("MSG91_AUTH_KEY and MSG91_TEMPLATE_ID must both be set");
   // Every message costs money and reaches a stranger's phone, so the check for people is not optional here.
   if (production() && !process.env.TURNSTILE_SECRET) {
     throw new Error("TURNSTILE_SECRET is not set. SMS_SENDER=msg91 does not send without it in production.");
@@ -74,15 +133,15 @@ function msg91Sender(): Sender {
   return {
     serves: () => true,
     async send(phone, code) {
-      const res = await fetch("https://control.msg91.com/api/v5/flow", {
-        method: "POST",
-        headers: { authkey, "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ template_id: template, short_url: "0", recipients: [{ mobiles: `91${phone}`, OTP: code }] }),
-        signal: AbortSignal.timeout(10_000),
-      });
-      const reply = (await res.json().catch(() => null)) as { type?: string } | null;
-      // Their message text is left out: it can repeat the number.
-      if (!res.ok || reply?.type !== "success") throw new Error(`MSG91 refused the message (HTTP ${res.status})`);
+      try {
+        await sendMsg91(phone, code);
+      } catch (e) {
+        // When it may have gone, the code must stay good and the message must count.
+        if (e instanceof NotSent && e.refused) {
+          await forget(phone, code).catch((err) => console.error("An unsent code could not be cleared", err instanceof Error ? err.message : ""));
+        }
+        throw e;
+      }
       return {};
     },
   };

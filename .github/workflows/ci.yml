@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request stops the run it replaces.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -36,7 +41,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -U postgres -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -55,6 +60,10 @@ jobs:
   speed:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The server and the check that waits for it must agree on what "localhost" is. Without this, on Linux the
+    # server can listen on ::1 while the check only tries 127.0.0.1, and it fails without saying why.
+    env:
+      NODE_OPTIONS: --dns-result-order=ipv4first
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -62,8 +71,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The budget is measured in the browser the lockfile names, not in whatever Chrome the runner has that week.
+      - run: npx playwright install --with-deps chromium
       - run: node --experimental-strip-types --no-warnings scripts/speed-check.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: lighthouse
@@ -83,7 +94,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-traces
@@ -105,7 +116,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e:all
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-traces-all-browsers

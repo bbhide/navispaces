@@ -96,8 +96,9 @@ select
   coalesce(g.general->>'projectTypeName', gd.payload->>'projectTypeName') as project_type,
   coalesce(cs.payload->'coreStatus'->>'statusName', g.general->>'projectStatusName',
            g.general->>'projectCurrentStatus') as status,
+  -- project_score can be newer than the filings, so a lapse in either counts.
   case when gd.payload is null then ps.is_lapsed
-       else coalesce(gd.payload->>'isProjectLapsed', '') in ('1', 'true') end as is_lapsed,
+       else coalesce(gd.payload->>'isProjectLapsed', '') in ('1', 'true') or coalesce(ps.is_lapsed, false) end as is_lapsed,
   case when cs.payload is not null then
     coalesce(cs.payload->'coreStatus'->>'isDeregistered', '') in ('1', 'true')
     or coalesce(cs.payload->'coreStatus'->>'statusName', '') ~* 'de-?\s?registered' end as is_deregistered,
@@ -113,7 +114,7 @@ select
     -- filings not held in this copy: the completion flag RERA Inspector had already worked out from them
     when g.general is null and ps.is_complete then 'materialized'
   end as completion_evidence,
-  p.rera_registration_date as registration_date,
+  coalesce(p.rera_registration_date::text, left(gd.payload->>'reraRegistrationDate', 10)) as registration_date,
   -- project_score also carries plain register facts; they stand in where the filings are not held.
   coalesce(poss.original_completion_date, ps.original_completion::text) as original_completion_date,
   coalesce(poss.current_completion_date, ps.possession_date::text) as current_completion_date,
@@ -213,13 +214,18 @@ left join lateral (
                   then (x->>'noOfBuildingWingFloorProposed')::int end) as max_floors_proposed,
          max(case when x->>'noOfBuildingWingFloorSanctioned' ~ '^[0-9]{1,3}$'
                   then (x->>'noOfBuildingWingFloorSanctioned')::int end) as max_floors_sanctioned,
-         sum(case when x->>'totalUnitCount' ~ '^[0-9]{1,6}$' then (x->>'totalUnitCount')::int end)::int as total_units,
-         sum(case when x->>'residentialUnitCount' ~ '^[0-9]{1,6}$' then (x->>'residentialUnitCount')::int end)::int as residential_units,
-         sum(case when x->>'nonResidentialUnitCount' ~ '^[0-9]{1,6}$' then (x->>'nonResidentialUnitCount')::int end)::int as non_residential_units
+         -- Older filings carry no unit list and MahaRERA then sends 0 in all three counts. That is "not filed", so null.
+         nullif(sum(u.total), 0)::int as total_units,
+         case when sum(u.total) > 0 then sum(u.homes) end::int as residential_units,
+         case when sum(u.total) > 0 then sum(u.others) end::int as non_residential_units
     from project_details d
    cross join lateral jsonb_array_elements(
            case jsonb_typeof(d.payload) when 'array' then d.payload when 'object' then jsonb_build_array(d.payload)
                 else '[]'::jsonb end) x
+   cross join lateral (
+     select case when x->>'totalUnitCount' ~ '^[0-9]{1,6}$' then (x->>'totalUnitCount')::int end as total,
+            case when x->>'residentialUnitCount' ~ '^[0-9]{1,6}$' then (x->>'residentialUnitCount')::int end as homes,
+            case when x->>'nonResidentialUnitCount' ~ '^[0-9]{1,6}$' then (x->>'nonResidentialUnitCount')::int end as others) u
    where d.project_id = s.project_id and d.ok and d.api_name = 'getBuildingWingUnitSummary'
      and jsonb_typeof(x) = 'object'
   having count(*) > 0
@@ -240,8 +246,10 @@ select s.registration_no,
             then (x->>'noOfBuildingWingFloorProposed')::int end as floors_proposed,
        case when x->>'noOfBuildingWingFloorSanctioned' ~ '^[0-9]{1,3}$'
             then (x->>'noOfBuildingWingFloorSanctioned')::int end as floors_sanctioned,
-       case when x->>'totalUnitCount' ~ '^[0-9]{1,6}$' then (x->>'totalUnitCount')::int end as total_units,
-       case when x->>'residentialUnitCount' ~ '^[0-9]{1,6}$' then (x->>'residentialUnitCount')::int end as residential_units
+       -- 0 units in a building means its unit list was not filed.
+       case when x->>'totalUnitCount' ~ '^[1-9][0-9]{0,5}$' then (x->>'totalUnitCount')::int end as total_units,
+       case when x->>'totalUnitCount' ~ '^[1-9][0-9]{0,5}$' and x->>'residentialUnitCount' ~ '^[0-9]{1,6}$'
+            then (x->>'residentialUnitCount')::int end as residential_units
   from navispaces_extract_v1_scope s
   join project_details d on d.project_id = s.project_id and d.ok and d.api_name = 'getBuildingWingUnitSummary'
  cross join lateral jsonb_array_elements(
@@ -252,7 +260,7 @@ select s.registration_no,
 create or replace view navispaces_extract_v1_unit_mix as
 select s.registration_no,
        u.unit_type,
-       bool_or(u.is_residential) as is_residential,
+       u.is_residential, -- its own row: some filings call every home and every shop "Other",
        count(*)::int as total_units,
        count(*) filter (where u.sell_status in ('sold', 'booked'))::int as sold_units,
        count(*) filter (where u.sell_status = 'unsold')::int as unsold_units,
@@ -260,7 +268,7 @@ select s.registration_no,
        max(u.carpet_sqft)::int as carpet_max_sqft
   from navispaces_extract_v1_scope s
   join navispaces_extract_v1_unit_rows u on u.project_id = s.project_id
- group by s.registration_no, u.unit_type;
+ group by s.registration_no, u.unit_type, u.is_residential;
 
 -- One row per extension on the register. The builder's free-text delay reason does not cross.
 create or replace view navispaces_extract_v1_possession_revisions as

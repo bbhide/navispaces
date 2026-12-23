@@ -1,6 +1,6 @@
 import { SITE } from "./site";
 
-/** The most addresses one call may name on any Cloudflare plan. */
+/** Addresses in one call. Cloudflare allows 100 on every plan (its documentation, December 2026); this is well inside it. */
 export const PER_CALL = 30;
 /** More addresses than this are not worth naming, and the whole cache goes. A save of one project at full size is a few hundred. */
 export const MOST = 600;
@@ -33,7 +33,12 @@ async function purge(body: { files: string[] } | { purge_everything: true }): Pr
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) console.error(`Cloudflare did not clear its cache: ${res.status}`);
+    // It can answer 200 and still have refused some or all of the addresses.
+    const reply = (await res.json().catch(() => null)) as { success?: boolean; errors?: { code?: number }[] } | null;
+    if (!res.ok || reply?.success !== true) {
+      const codes = (reply?.errors ?? []).map((e) => e.code).filter(Number.isInteger).slice(0, 5);
+      console.error(`Cloudflare did not clear its cache: HTTP ${res.status}${codes.length ? `, code ${codes.join(", ")}` : ""}`);
+    }
     return true;
   } catch (e) {
     console.error("Cloudflare did not clear its cache:", e instanceof Error ? e.message : e);

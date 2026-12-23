@@ -14,7 +14,103 @@
    "osm": "node/619112404",
    "osm_kind": "place=suburb",
    "osm_name": "Airoli, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400708, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.98034,
+       19.13764
+      ],
+      [
+       72.98246,
+       19.1511
+      ],
+      [
+       72.98199,
+       19.16351
+      ],
+      [
+       72.98312,
+       19.1662
+      ],
+      [
+       72.98502,
+       19.17677
+      ],
+      [
+       72.98669,
+       19.17875
+      ],
+      [
+       72.99513,
+       19.18273
+      ],
+      [
+       72.99628,
+       19.18916
+      ],
+      [
+       72.99708,
+       19.18931
+      ],
+      [
+       72.99804,
+       19.18931
+      ],
+      [
+       72.99939,
+       19.1868
+      ],
+      [
+       73.00362,
+       19.186
+      ],
+      [
+       73.00507,
+       19.18753
+      ],
+      [
+       73.00822,
+       19.18644
+      ],
+      [
+       73.01027,
+       19.18436
+      ],
+      [
+       73.01398,
+       19.17545
+      ],
+      [
+       73.01634,
+       19.15293
+      ],
+      [
+       73.02039,
+       19.15046
+      ],
+      [
+       73.02576,
+       19.14392
+      ],
+      [
+       73.02436,
+       19.14069
+      ],
+      [
+       73.02415,
+       19.1405
+      ],
+      [
+       72.98034,
+       19.13764
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "ghansoli",
@@ -26,7 +122,67 @@
    "osm": "node/619109750",
    "osm_kind": "place=suburb",
    "osm_name": "Ghansoli, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400701, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.97867,
+       19.10511
+      ],
+      [
+       72.97854,
+       19.10563
+      ],
+      [
+       72.97844,
+       19.11717
+      ],
+      [
+       72.98005,
+       19.12221
+      ],
+      [
+       72.97932,
+       19.12891
+      ],
+      [
+       72.98065,
+       19.13301
+      ],
+      [
+       72.9803,
+       19.13737
+      ],
+      [
+       72.98034,
+       19.13764
+      ],
+      [
+       73.02344,
+       19.14045
+      ],
+      [
+       73.02716,
+       19.13691
+      ],
+      [
+       73.03212,
+       19.1255
+      ],
+      [
+       73.03212,
+       19.11781
+      ],
+      [
+       72.97867,
+       19.10511
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "kopar-khairane",
@@ -38,7 +194,63 @@
    "osm": "node/619097562",
    "osm_kind": "place=locality",
    "osm_name": "Kopar Khairane Village, Kopar Khairne, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400709, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.98374,
+       19.09373
+      ],
+      [
+       72.98342,
+       19.09702
+      ],
+      [
+       72.97987,
+       19.10051
+      ],
+      [
+       72.97867,
+       19.10511
+      ],
+      [
+       73.03242,
+       19.11789
+      ],
+      [
+       73.03636,
+       19.10885
+      ],
+      [
+       73.03638,
+       19.10705
+      ],
+      [
+       73.0367,
+       19.10705
+      ],
+      [
+       73.0367,
+       19.09571
+      ],
+      [
+       73.0322,
+       19.08537
+      ],
+      [
+       73.01842,
+       19.08307
+      ],
+      [
+       72.98374,
+       19.09373
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "osm: Kopar Khairne"
   },
   {
    "slug": "vashi",
@@ -50,7 +262,87 @@
    "osm": "node/619090921",
    "osm_kind": "place=suburb",
    "osm_name": "Vashi, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400703, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.99264,
+       19.05756
+      ],
+      [
+       72.99159,
+       19.05947
+      ],
+      [
+       72.98368,
+       19.06288
+      ],
+      [
+       72.97848,
+       19.06209
+      ],
+      [
+       72.97789,
+       19.06394
+      ],
+      [
+       72.97933,
+       19.06461
+      ],
+      [
+       72.97906,
+       19.0669
+      ],
+      [
+       72.98259,
+       19.07031
+      ],
+      [
+       72.9823,
+       19.07256
+      ],
+      [
+       72.98398,
+       19.07503
+      ],
+      [
+       72.98447,
+       19.07818
+      ],
+      [
+       72.98687,
+       19.07938
+      ],
+      [
+       72.98669,
+       19.08245
+      ],
+      [
+       72.98567,
+       19.08304
+      ],
+      [
+       72.98447,
+       19.08596
+      ],
+      [
+       72.98374,
+       19.09373
+      ],
+      [
+       73.01842,
+       19.08307
+      ],
+      [
+       72.99264,
+       19.05756
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "sanpada",
@@ -62,7 +354,55 @@
    "osm": "node/5449635141",
    "osm_kind": "place=suburb",
    "osm_name": "Sanpada, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400705, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.99708,
+       19.04956
+      ],
+      [
+       72.99264,
+       19.05756
+      ],
+      [
+       73.01842,
+       19.08307
+      ],
+      [
+       73.03196,
+       19.08533
+      ],
+      [
+       73.03933,
+       19.07832
+      ],
+      [
+       73.0437,
+       19.06827
+      ],
+      [
+       73.04367,
+       19.06795
+      ],
+      [
+       73.04402,
+       19.06633
+      ],
+      [
+       73.04384,
+       19.06513
+      ],
+      [
+       72.99708,
+       19.04956
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "juinagar",
@@ -74,7 +414,51 @@
    "osm": "node/7805993712",
    "osm_kind": "place=suburb",
    "osm_name": "Juinagar, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400706, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.99996,
+       19.0407
+      ],
+      [
+       72.99817,
+       19.0476
+      ],
+      [
+       72.99708,
+       19.04956
+      ],
+      [
+       73.04384,
+       19.06513
+      ],
+      [
+       73.04446,
+       19.05454
+      ],
+      [
+       73.04378,
+       19.0539
+      ],
+      [
+       73.04456,
+       19.05271
+      ],
+      [
+       73.04486,
+       19.04754
+      ],
+      [
+       72.99996,
+       19.0407
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "nerul",
@@ -86,7 +470,47 @@
    "osm": "way/572630813",
    "osm_kind": "railway=station",
    "osm_name": "Nerul, Mata Amritanandamayi Marg, Nerul Village, Nerul West, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400706, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.00367,
+       19.02732
+      ],
+      [
+       73.00385,
+       19.02859
+      ],
+      [
+       73.00219,
+       19.03209
+      ],
+      [
+       72.99996,
+       19.0407
+      ],
+      [
+       73.04486,
+       19.04754
+      ],
+      [
+       73.04514,
+       19.04664
+      ],
+      [
+       73.02919,
+       19.02855
+      ],
+      [
+       73.00367,
+       19.02732
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "osm: Nerul West and Nerul East"
   },
   {
    "slug": "seawoods",
@@ -98,7 +522,95 @@
    "osm": "node/12189351683",
    "osm_kind": "railway=station",
    "osm_name": "Seawoods, Seawoods Station Road, Seawoods Mall Complex, Seawoods East, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400706, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.02979,
+       19.00319
+      ],
+      [
+       73.02815,
+       19.00186
+      ],
+      [
+       73.02619,
+       19.00297
+      ],
+      [
+       73.0237,
+       19.00255
+      ],
+      [
+       73.02054,
+       19.00159
+      ],
+      [
+       73.02022,
+       19.00092
+      ],
+      [
+       73.02033,
+       19.00194
+      ],
+      [
+       73.01814,
+       18.99919
+      ],
+      [
+       73.01619,
+       18.99845
+      ],
+      [
+       73.01185,
+       18.99854
+      ],
+      [
+       73.00855,
+       18.99927
+      ],
+      [
+       73.00569,
+       19.00166
+      ],
+      [
+       73.00265,
+       19.00083
+      ],
+      [
+       73.00126,
+       19.00727
+      ],
+      [
+       73.00046,
+       19.01695
+      ],
+      [
+       73.0012,
+       19.01841
+      ],
+      [
+       73.00254,
+       19.01909
+      ],
+      [
+       73.00367,
+       19.02732
+      ],
+      [
+       73.02919,
+       19.02855
+      ],
+      [
+       73.02979,
+       19.00319
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "osm: Seawoods West and Seawoods East"
   },
   {
    "slug": "cbd-belapur",
@@ -110,7 +622,71 @@
    "osm": "node/11335491946",
    "osm_kind": "railway=station",
    "osm_name": "CBD Belapur, Belapur Station Subway (West), Agroli Village, Belapur West, Navi Mumbai, Thane Subdistrict, Thane, Maharashtra, 400614, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.0479,
+       19.01817
+      ],
+      [
+       73.04399,
+       19.00848
+      ],
+      [
+       73.03189,
+       19.00254
+      ],
+      [
+       73.03067,
+       19.00391
+      ],
+      [
+       73.02979,
+       19.00319
+      ],
+      [
+       73.02919,
+       19.02855
+      ],
+      [
+       73.04514,
+       19.04664
+      ],
+      [
+       73.04934,
+       19.04279
+      ],
+      [
+       73.0497,
+       19.03589
+      ],
+      [
+       73.04896,
+       19.03342
+      ],
+      [
+       73.0491,
+       19.02701
+      ],
+      [
+       73.04802,
+       19.02537
+      ],
+      [
+       73.04716,
+       19.02057
+      ],
+      [
+       73.0479,
+       19.01817
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "osm: Belapur West and Belapur East"
   },
   {
    "slug": "kharghar",
@@ -122,7 +698,79 @@
    "osm": "node/480053982",
    "osm_kind": "place=suburb",
    "osm_name": "Kharghar, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 420210, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.04408,
+       19.06602
+      ],
+      [
+       73.04485,
+       19.06234
+      ],
+      [
+       73.04631,
+       19.05891
+      ],
+      [
+       73.0461,
+       19.05611
+      ],
+      [
+       73.04446,
+       19.05454
+      ],
+      [
+       73.04456,
+       19.05271
+      ],
+      [
+       73.04797,
+       19.04754
+      ],
+      [
+       73.0493,
+       19.04353
+      ],
+      [
+       73.04934,
+       19.04279
+      ],
+      [
+       73.06853,
+       19.02515
+      ],
+      [
+       73.07494,
+       19.02874
+      ],
+      [
+       73.09321,
+       19.05637
+      ],
+      [
+       73.06005,
+       19.08082
+      ],
+      [
+       73.05504,
+       19.07884
+      ],
+      [
+       73.04586,
+       19.07011
+      ],
+      [
+       73.04408,
+       19.06602
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "kamothe",
@@ -134,7 +782,55 @@
    "osm": "way/315440436",
    "osm_kind": "amenity=police",
    "osm_name": "kamothe police station, sec 36, Mansarovar Station Road, Kalamboli, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 410218, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.118,
+       19.01978
+      ],
+      [
+       73.09679,
+       19.02693
+      ],
+      [
+       73.07494,
+       19.02874
+      ],
+      [
+       73.06853,
+       19.02515
+      ],
+      [
+       73.06695,
+       19.00186
+      ],
+      [
+       73.06713,
+       19.00145
+      ],
+      [
+       73.08197,
+       18.99461
+      ],
+      [
+       73.08262,
+       18.99473
+      ],
+      [
+       73.10968,
+       19.00713
+      ],
+      [
+       73.118,
+       19.01978
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "register: 45 positions"
   },
   {
    "slug": "kalamboli",
@@ -146,7 +842,51 @@
    "osm": "node/696848190",
    "osm_kind": "place=suburb",
    "osm_name": "Kalamboli, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 410218, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.12218,
+       19.06193
+      ],
+      [
+       73.10963,
+       19.0587
+      ],
+      [
+       73.09679,
+       19.02693
+      ],
+      [
+       73.118,
+       19.01978
+      ],
+      [
+       73.13572,
+       19.02881
+      ],
+      [
+       73.13609,
+       19.02966
+      ],
+      [
+       73.13609,
+       19.042
+      ],
+      [
+       73.13113,
+       19.05341
+      ],
+      [
+       73.12218,
+       19.06193
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "panvel",
@@ -158,7 +898,35 @@
    "osm": "relation/13182526",
    "osm_kind": "boundary=administrative",
    "osm_name": "Panvel, Panvel Subdistrict, Raigad, Maharashtra, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.12622,
+       18.97766
+      ],
+      [
+       73.11795,
+       18.9924
+      ],
+      [
+       73.10968,
+       19.00713
+      ],
+      [
+       73.08262,
+       18.99473
+      ],
+      [
+       73.12622,
+       18.97766
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "register: 143 positions"
   },
   {
    "slug": "new-panvel",
@@ -170,7 +938,63 @@
    "osm": "node/1288893658",
    "osm_kind": "place=suburb",
    "osm_name": "New Panvel, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 410206, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.13521,
+       19.02855
+      ],
+      [
+       73.118,
+       19.01978
+      ],
+      [
+       73.10968,
+       19.00713
+      ],
+      [
+       73.12622,
+       18.97766
+      ],
+      [
+       73.13442,
+       18.96989
+      ],
+      [
+       73.14246,
+       18.97306
+      ],
+      [
+       73.15164,
+       18.98179
+      ],
+      [
+       73.1566,
+       18.9932
+      ],
+      [
+       73.1566,
+       19.00555
+      ],
+      [
+       73.15164,
+       19.01696
+      ],
+      [
+       73.14246,
+       19.02569
+      ],
+      [
+       73.13521,
+       19.02855
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "taloja",
@@ -182,7 +1006,87 @@
    "osm": "node/10837083772",
    "osm_kind": "place=suburb",
    "osm_name": "Taloja, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 410208, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.1028,
+       19.1049
+      ],
+      [
+       73.10206,
+       19.10448
+      ],
+      [
+       73.10114,
+       19.10492
+      ],
+      [
+       73.10117,
+       19.10554
+      ],
+      [
+       73.09868,
+       19.10652
+      ],
+      [
+       73.0857,
+       19.10652
+      ],
+      [
+       73.07372,
+       19.10179
+      ],
+      [
+       73.06454,
+       19.09306
+      ],
+      [
+       73.05958,
+       19.08166
+      ],
+      [
+       73.05958,
+       19.08116
+      ],
+      [
+       73.09321,
+       19.05637
+      ],
+      [
+       73.10963,
+       19.0587
+      ],
+      [
+       73.12152,
+       19.06176
+      ],
+      [
+       73.1248,
+       19.06931
+      ],
+      [
+       73.1248,
+       19.08166
+      ],
+      [
+       73.11984,
+       19.09306
+      ],
+      [
+       73.11067,
+       19.10179
+      ],
+      [
+       73.1028,
+       19.1049
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "roadpali",
@@ -194,7 +1098,35 @@
    "osm": "node/5102719433",
    "osm_kind": "amenity=fire_station",
    "osm_name": "Tawa Delight, Indra Apartment, Sector 16, Roadpali, Kalamboli, Panvel, Kalamboli Link Road, Kalamboli, Navi Mumbai, Panvel Subdistrict, Raigad, Maharashtra, 410218, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.09321,
+       19.05637
+      ],
+      [
+       73.07494,
+       19.02874
+      ],
+      [
+       73.09679,
+       19.02693
+      ],
+      [
+       73.10963,
+       19.0587
+      ],
+      [
+       73.09321,
+       19.05637
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "register: 7 positions"
   },
   {
    "slug": "karanjade",
@@ -206,7 +1138,55 @@
    "osm": "way/113688843",
    "osm_kind": "railway=station",
    "osm_name": "Panvel (Suburban), Panvel Station Road, New Panvel, Panvel, Panvel Subdistrict, Raigad, Maharashtra, 410206, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.13443,
+       18.96989
+      ],
+      [
+       73.12622,
+       18.97766
+      ],
+      [
+       73.08262,
+       18.99473
+      ],
+      [
+       73.08197,
+       18.99461
+      ],
+      [
+       73.09687,
+       18.94868
+      ],
+      [
+       73.09691,
+       18.94866
+      ],
+      [
+       73.10989,
+       18.94866
+      ],
+      [
+       73.12187,
+       18.95339
+      ],
+      [
+       73.13105,
+       18.96212
+      ],
+      [
+       73.13443,
+       18.96989
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "register: 99 positions"
   },
   {
    "slug": "ulwe",
@@ -218,7 +1198,171 @@
    "osm": "node/5453347548",
    "osm_kind": "place=suburb",
    "osm_name": "Ulwe, Panvel Subdistrict, Raigad, Maharashtra, 400706, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.03244,
+       18.99453
+      ],
+      [
+       73.03259,
+       18.99443
+      ],
+      [
+       73.03095,
+       18.99429
+      ],
+      [
+       73.0291,
+       18.99146
+      ],
+      [
+       73.029,
+       18.98906
+      ],
+      [
+       73.02839,
+       18.9885
+      ],
+      [
+       73.02386,
+       18.99118
+      ],
+      [
+       73.02169,
+       18.99064
+      ],
+      [
+       73.0198,
+       18.9876
+      ],
+      [
+       73.01702,
+       18.98591
+      ],
+      [
+       73.01731,
+       18.98275
+      ],
+      [
+       73.0161,
+       18.98097
+      ],
+      [
+       73.01251,
+       18.97801
+      ],
+      [
+       73.00544,
+       18.97637
+      ],
+      [
+       73.00305,
+       18.97484
+      ],
+      [
+       73.00293,
+       18.97221
+      ],
+      [
+       72.9957,
+       18.96878
+      ],
+      [
+       72.9899,
+       18.96833
+      ],
+      [
+       72.98892,
+       18.96869
+      ],
+      [
+       72.98892,
+       18.96461
+      ],
+      [
+       72.99389,
+       18.9532
+      ],
+      [
+       72.99547,
+       18.95169
+      ],
+      [
+       72.99581,
+       18.95201
+      ],
+      [
+       73.00034,
+       18.95239
+      ],
+      [
+       73,
+       18.94738
+      ],
+      [
+       73.00306,
+       18.94447
+      ],
+      [
+       73.01505,
+       18.93974
+      ],
+      [
+       73.01712,
+       18.93974
+      ],
+      [
+       73.02264,
+       18.95613
+      ],
+      [
+       73.02629,
+       18.95768
+      ],
+      [
+       73.02842,
+       18.95743
+      ],
+      [
+       73.02922,
+       18.95327
+      ],
+      [
+       73.031,
+       18.95151
+      ],
+      [
+       73.03522,
+       18.94983
+      ],
+      [
+       73.03537,
+       18.94264
+      ],
+      [
+       73.04001,
+       18.94447
+      ],
+      [
+       73.04733,
+       18.95143
+      ],
+      [
+       73.04731,
+       18.98944
+      ],
+      [
+       73.03244,
+       18.99453
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "dronagiri",
@@ -230,7 +1374,171 @@
    "osm": "node/7555912827",
    "osm_kind": "railway=station",
    "osm_name": "Dronagiri, Panvel Uran Road, Bokadvira, Uran Subdistrict, Raigad, Maharashtra, 400707, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.99735,
+       18.87516
+      ],
+      [
+       72.99735,
+       18.88751
+      ],
+      [
+       72.99238,
+       18.89891
+      ],
+      [
+       72.98321,
+       18.90765
+      ],
+      [
+       72.97122,
+       18.91237
+      ],
+      [
+       72.95824,
+       18.91237
+      ],
+      [
+       72.95649,
+       18.91168
+      ],
+      [
+       72.9566,
+       18.91128
+      ],
+      [
+       72.95551,
+       18.91124
+      ],
+      [
+       72.9571,
+       18.90895
+      ],
+      [
+       72.95229,
+       18.90884
+      ],
+      [
+       72.95103,
+       18.90952
+      ],
+      [
+       72.95231,
+       18.85264
+      ],
+      [
+       72.95739,
+       18.85063
+      ],
+      [
+       72.96011,
+       18.85191
+      ],
+      [
+       72.96514,
+       18.85612
+      ],
+      [
+       72.96552,
+       18.85526
+      ],
+      [
+       72.96685,
+       18.85591
+      ],
+      [
+       72.96789,
+       18.85385
+      ],
+      [
+       72.96339,
+       18.85099
+      ],
+      [
+       72.96388,
+       18.8503
+      ],
+      [
+       72.97082,
+       18.8503
+      ],
+      [
+       72.97087,
+       18.85033
+      ],
+      [
+       72.97096,
+       18.8503
+      ],
+      [
+       72.97122,
+       18.8503
+      ],
+      [
+       72.97164,
+       18.85046
+      ],
+      [
+       72.96816,
+       18.85406
+      ],
+      [
+       72.96684,
+       18.8571
+      ],
+      [
+       72.96841,
+       18.85819
+      ],
+      [
+       72.96786,
+       18.85675
+      ],
+      [
+       72.96852,
+       18.85639
+      ],
+      [
+       72.97801,
+       18.86325
+      ],
+      [
+       72.97995,
+       18.86351
+      ],
+      [
+       72.98493,
+       18.86516
+      ],
+      [
+       72.98655,
+       18.86662
+      ],
+      [
+       72.98846,
+       18.86557
+      ],
+      [
+       72.98429,
+       18.85605
+      ],
+      [
+       72.99238,
+       18.86375
+      ],
+      [
+       72.99735,
+       18.87516
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   },
   {
    "slug": "pushpak-nagar",
@@ -242,7 +1550,55 @@
    "osm": "node/683823330",
    "osm_kind": "place=neighbourhood",
    "osm_name": "Dapoli, Kundevahal, Panvel Subdistrict, Raigad, Maharashtra, 410206, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       73.09666,
+       18.94933
+      ],
+      [
+       73.08197,
+       18.99461
+      ],
+      [
+       73.06693,
+       19.00154
+      ],
+      [
+       73.04731,
+       18.98944
+      ],
+      [
+       73.04733,
+       18.95144
+      ],
+      [
+       73.05463,
+       18.94449
+      ],
+      [
+       73.06661,
+       18.93976
+      ],
+      [
+       73.07959,
+       18.93976
+      ],
+      [
+       73.09157,
+       18.94449
+      ],
+      [
+       73.09666,
+       18.94933
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "register: 17 positions"
   },
   {
    "slug": "uran",
@@ -254,7 +1610,152 @@
    "osm": "node/245652482",
    "osm_kind": "place=town",
    "osm_name": "Uran, Uran Subdistrict, Raigad, Maharashtra, 400702, India",
-   "boundary": null
+   "boundary": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       72.94833,
+       18.91056
+      ],
+      [
+       72.94534,
+       18.91045
+      ],
+      [
+       72.94395,
+       18.90838
+      ],
+      [
+       72.94257,
+       18.90865
+      ],
+      [
+       72.94195,
+       18.90642
+      ],
+      [
+       72.94321,
+       18.90092
+      ],
+      [
+       72.94225,
+       18.89856
+      ],
+      [
+       72.94047,
+       18.89824
+      ],
+      [
+       72.93821,
+       18.9008
+      ],
+      [
+       72.93724,
+       18.90053
+      ],
+      [
+       72.93659,
+       18.90229
+      ],
+      [
+       72.93109,
+       18.90671
+      ],
+      [
+       72.93036,
+       18.90955
+      ],
+      [
+       72.92909,
+       18.91065
+      ],
+      [
+       72.92013,
+       18.90711
+      ],
+      [
+       72.91095,
+       18.89838
+      ],
+      [
+       72.90784,
+       18.89124
+      ],
+      [
+       72.90735,
+       18.88594
+      ],
+      [
+       72.90784,
+       18.88526
+      ],
+      [
+       72.90942,
+       18.88533
+      ],
+      [
+       72.91035,
+       18.88281
+      ],
+      [
+       72.91302,
+       18.88131
+      ],
+      [
+       72.92283,
+       18.86581
+      ],
+      [
+       72.92388,
+       18.86036
+      ],
+      [
+       72.92301,
+       18.85559
+      ],
+      [
+       72.92526,
+       18.85246
+      ],
+      [
+       72.92807,
+       18.85136
+      ],
+      [
+       72.92878,
+       18.85175
+      ],
+      [
+       72.93003,
+       18.85154
+      ],
+      [
+       72.9329,
+       18.84976
+      ],
+      [
+       72.94509,
+       18.84976
+      ],
+      [
+       72.95231,
+       18.85261
+      ],
+      [
+       72.95103,
+       18.9095
+      ],
+      [
+       72.94833,
+       18.91056
+      ]
+     ]
+    ]
+   },
+   "boundary_source": "draft-voronoi",
+   "drawn_from": "the centre in this file"
   }
- ]
+ ],
+ "drafts": "boundary_source draft-voronoi: drawn by scripts/draft-outlines.mjs from area centres, inside municipal and taluka limits from OpenStreetMap (relations 13180880, 10353549, 10353552). Not real outlines. They count for nothing until confirmed in admin."
 }

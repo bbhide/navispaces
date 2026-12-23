@@ -19,3 +19,5 @@
 {"registration_no":"P99900000014","building_name":"Wing A","floors_proposed":17,"floors_sanctioned":17,"total_units":36,"residential_units":36}
 {"registration_no":"P99900000015","building_name":"Wing A","floors_proposed":22,"floors_sanctioned":21,"total_units":30,"residential_units":30}
 {"registration_no":"P99900000016","building_name":"Wing A","floors_proposed":7,"floors_sanctioned":7,"total_units":40,"residential_units":0}
+{"registration_no":"P99900000018","building_name":"Wing A","floors_proposed":17,"floors_sanctioned":17,"total_units":null,"residential_units":null}
+{"registration_no":"P99900000019","building_name":"Wing A","floors_proposed":22,"floors_sanctioned":21,"total_units":50,"residential_units":40}

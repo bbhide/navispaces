@@ -12,6 +12,7 @@ const good: PhaseFacts = {
   verified_lng: null, maharera_url: null, rera_inspector_url: null, read_at: null,
 };
 const done = { completion_evidence: "oc_document" };
+const built = { max_floors_proposed: 12 };
 
 describe("tiers", () => {
   const detail = (what: string) => `${REASON.detail}: ${what}`;
@@ -32,7 +33,12 @@ describe("tiers", () => {
     ["finished three years ago to the day", [{ ...done, current_completion_date: "2023-12-23" }], true, null],
     ["an old phase beside one being built", [{ ...done, current_completion_date: "2019-01-01" }, {}], true, null],
     ["unknown type", [{ project_type: null }], true, detail("project type")],
-    ["a type we do not recognise", [{ project_type: "Others" }], true, detail("project type")],
+    ["a type we do not recognise", [{ project_type: "Something else", ...built }], true, detail("project type")],
+    ["\"Others\", with homes counted in a filed building", [{ project_type: "Others", ...built }], true, null],
+    ["\"Others\", with homes but no building", [{ project_type: "Others" }], true, detail("project type")],
+    ["\"Others\", with only a total", [{ project_type: "Others", ...built, residential_units: null }], true, detail("project type")],
+    ["\"Others\", all shops", [{ project_type: "Others", ...built, residential_units: 0, non_residential_units: 40 }], true, REASON.commercial],
+    ["a certificate filed, with the completion date still to come", [{ ...done }], true, detail("whether it is finished")],
     ["unknown units", [{ residential_units: null, total_units: null }], true, detail("number of flats")],
     ["mixed use with only a total", [{ project_type: "Mixed", residential_units: null }], true, detail("number of flats")],
     ["cancellation not known", [{ is_deregistered: null }], true, detail("whether the registration is in force")],
@@ -44,12 +50,15 @@ describe("tiers", () => {
   });
 });
 
-test("an inferred completion with a date still to come is neither finished nor being built", () => {
+test("a filed certificate or an inferred completion with a date still to come is neither finished nor being built", () => {
   const future = { current_completion_date: "2027-01-01" };
   expect(statusOf({ ...future, completion_evidence: "materialized" }, TODAY)).toBeNull();
-  expect(statusOf({ ...future, completion_evidence: "oc_document" }, TODAY)).toBe("ready");
+  // One building's certificate, on a project whose other buildings are still going up.
+  expect(statusOf({ ...future, completion_evidence: "oc_document" }, TODAY)).toBeNull();
+  expect(statusOf({ ...future, completion_evidence: "form4" }, TODAY)).toBeNull();
+  expect(statusOf({ ...future, completion_evidence: "portal_status" }, TODAY)).toBe("ready");
   expect(statusOf({ current_completion_date: "2025-01-01", completion_evidence: "materialized" }, TODAY)).toBe("ready");
-  expect(projectStatus([{ ...good, ...done }, good], TODAY)).toBe("under-construction");
+  expect(projectStatus([{ ...good, completion_evidence: "portal_status" }, good], TODAY)).toBe("under-construction");
 });
 
 describe("positions", () => {

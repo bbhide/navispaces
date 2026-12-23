@@ -4,9 +4,11 @@ What crosses from RERA Inspector (`rerarating`) to NaviSpaces: MahaRERA register
 agreements. NaviSpaces reads these files only. It never queries RERA Inspector's tables and never crawls its site.
 
 Status: a proposal; nothing is installed in `rerarating`. The SELECTs have run read-only against a local copy of its
-database (23 Dec 2026). That copy holds almost no detail filings (`project_details`: 10 projects, none here), so
-`buildings`, `unit_mix` and `possession_revisions` came out empty and the filing-sourced fields null. Those parts
-have run only against invented rows. Re-run against production before relying on them.
+database (23 Dec 2026). That copy has been stripped of its detail filings (`project_details`: 10 projects, none here).
+A server backup of 16 June 2026 beside it holds them for 846 of our 4,206 registrations; `export-from-backup.sh` joins
+the two. The parts that read filings were compared by hand with the source rows of the 10 local projects, which found
+three faults, now fixed: unit counts of 0 that mean "not filed", homes and shops of one type counted together, and a
+certificate for one building read as the whole project finished (that one in `lib/import/rules.ts`).
 
 ## Files here
 
@@ -15,6 +17,7 @@ have run only against invented rows. Re-run against production before relying on
 | `extract_v1.sql` | The views. Apply in `rerarating` (as a new `sql/` migration). |
 | `export.sh` | The nightly dump to copy into `rerarating`. Not installed. |
 | `export-local.sh` | The same SELECTs run read-only against the local `rera-postgres` container. Creates nothing there. |
+| `export-from-backup.sh` | The same, with the detail filings of a RERA Inspector backup added, in a scratch database it drops afterwards. |
 | `fixture/` | Invented data in the export format (`"synthetic": true`), for building the import. |
 | `fixture/generate.mjs` | Rebuilds the fixture by running the real views. `node integrations/rera-inspector/fixture/generate.mjs` |
 
@@ -47,8 +50,9 @@ Inspector regroups, so match on registration numbers first.
 | `completion_evidence` | `materialized` when `project_score.is_complete` |
 | `total_units`, `sold_units`, `unsold_units` | `project_sales_velocity` |
 | `read_at` | `project_progress.as_of` |
+| `registration_date` | payload getProjectGeneralDetailsByProjectId `reraRegistrationDate` |
 
-`status`, `project_type`, `is_deregistered`, `is_in_abeyance`, `registration_date`, `residential_units` and the tower
+`status`, `project_type`, `is_deregistered`, `is_in_abeyance`, `residential_units` and the tower
 fields have no fallback and are null. A null `status` or `is_deregistered` means unknown, not "live".
 
 ## Fields and sources
@@ -67,14 +71,14 @@ fields have no fallback and are null. A null `status` or `is_deregistered` means
 | `brand_slug`, `brand_name` | `project_brand.brand_slug`, else `promoter_brand.brand_slug` (by `project_enrichment.user_profile_id`); `promoter_brand_catalog.display_name` |
 | `project_type` | payload getProjectAndAssociatedPromoterDetails `projectDetails.projectGeneralDetails.projectTypeName`, else getProjectGeneralDetailsByProjectId `projectTypeName` |
 | `status` | payload getProjectCurrentStatus `coreStatus.statusName`, else the general details status text |
-| `is_lapsed` | payload getProjectGeneralDetailsByProjectId `isProjectLapsed` |
+| `is_lapsed` | payload getProjectGeneralDetailsByProjectId `isProjectLapsed`, or `project_score.is_lapsed`: either one counts |
 | `is_deregistered`, `is_in_abeyance` | payload getProjectCurrentStatus `coreStatus` |
 | `completion_evidence` | `portal_status`, `status_text`, `oc_document`, `form4` or null. Document names from getUploadedDocuments and getMigratedDocuments |
 | `registration_date` | `projects.rera_registration_date` |
 | `original_completion_date`, `revision_count` | payload getProjectPreviousExtensionDetails. Original is null when there is no extension: use current |
 | `current_completion_date` | latest of the extension dates and `projectGeneralDetails.projectProposeComplitionDate` |
 | `tower_count`, `max_floors_proposed`, `max_floors_sanctioned`, `residential_units`, `non_residential_units` | payload getBuildingWingUnitSummary |
-| `total_units` | same, else the number of unit rows |
+| `total_units` | same, else the number of unit rows. Most older filings have no unit list and MahaRERA sends 0; that is null here, and so are the homes and shops |
 | `sold_units` (sold or booked), `unsold_units` | payload getProjectBuildingWingsFloorUnit `unitSellStatusName`. Mortgage, rehab and reserved units are in neither |
 | `locality`, `taluka`, `district`, `pincode` | `projects.locality` (filed village), `.location`, `.district`, `.pincode` |
 | `region` | `navi-mumbai-thane` or `panvel-uran`, from the filter below |
@@ -93,7 +97,7 @@ All carry `registration_no` except `locality_prices`.
 | File | Fields | Source |
 |---|---|---|
 | `buildings` | `building_name`, `floors_proposed`, `floors_sanctioned`, `total_units`, `residential_units` | payload getBuildingWingUnitSummary `advertisedBuildingNameNumber`, `noOfBuildingWingFloorProposed`, `noOfBuildingWingFloorSanctioned`, `totalUnitCount`, `residentialUnitCount` |
-| `unit_mix` | `unit_type`, `is_residential`, `total_units`, `sold_units`, `unsold_units`, `carpet_min_sqft`, `carpet_max_sqft` | payload getProjectBuildingWingsFloorUnit, grouped by `unitTypeName`; `unitCarpetAreaSqmts` |
+| `unit_mix` | `unit_type`, `is_residential`, `total_units`, `sold_units`, `unsold_units`, `carpet_min_sqft`, `carpet_max_sqft` | payload getProjectBuildingWingsFloorUnit, grouped by `unitTypeName` and `isResidential`; `unitCarpetAreaSqmts` |
 | `possession_revisions` | `seq`, `application_no`, `original_date`, `revised_date` | payload getProjectPreviousExtensionDetails |
 | `progress` | `as_of`, `total_stages`, `tracked_stages`, `completed_stages`, `avg_pct`, `furthest_stage`, `furthest_pct`, `stages` (`id`, `name`, `pct`) | `project_progress` |
 | `prices` | `quarter`, `sales_count`, `median_rate_psf`, `p25_rate_psf`, `p75_rate_psf`, `median_consideration` | `project_price_stats` (`n` is `sales_count`; 3 or more sales per quarter) |

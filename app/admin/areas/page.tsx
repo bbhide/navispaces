@@ -26,7 +26,7 @@ export default async function AreasPage() {
               <tr key={a.slug}>
                 <td><Link href={`/admin/areas/${a.slug}`} prefetch={false}><b>{a.name}</b></Link></td>
                 <td><span className={a.published ? "tag tag-ok" : "tag"}>{a.published ? "Public" : "Not public"}</span></td>
-                <td>{!a.boundary ? "None" : a.boundary_status === "confirmed" ? "Confirmed" : "Draft, not used"}</td>
+                <td>{!a.boundary ? "None" : a.boundary_status === "confirmed" ? "Confirmed" : a.boundary_source === "draft-voronoi" ? "Automatic draft, not used" : "Draft, not used"}</td>
                 <td><Link href={`/admin/projects?area=${a.slug}`} prefetch={false}>{a.projects}</Link></td>
                 <td>{ready.has(a.slug) && <Link href={`/admin/review?area=${a.slug}`} prefetch={false}>{ready.get(a.slug)!.toLocaleString("en-IN")}</Link>}</td>
               </tr>

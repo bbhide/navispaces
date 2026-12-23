@@ -38,8 +38,13 @@ export const REASON = {
 type Kind = "residential" | "plotted" | "commercial" | null;
 
 /** Null when the type is missing or is wording we do not recognise. */
-export function kindOf(p: Pick<PhaseFacts, "project_type" | "residential_units" | "non_residential_units">): Kind {
+export function kindOf(p: Pick<PhaseFacts, "project_type" | "residential_units" | "non_residential_units" | "max_floors_proposed" | "max_floors_sanctioned">): Kind {
   const t = p.project_type ?? "";
+  // A third of older filings say only "Others". Homes counted in a filed building answer it; nothing else does.
+  if (/^\s*others?\s*$/i.test(t) && ((p.max_floors_proposed ?? 0) > 0 || (p.max_floors_sanctioned ?? 0) > 0)) {
+    if ((p.residential_units ?? 0) > 0) return "residential";
+    if (p.residential_units === 0 && (p.non_residential_units ?? 0) > 0) return "commercial";
+  }
   if (/plot/i.test(t)) return "plotted";
   if (/resid|housing|mixed/i.test(t)) return p.residential_units === 0 && (p.non_residential_units ?? 0) > 0 ? "commercial" : "residential";
   if (/commerc|shop|office|industr/i.test(t)) return "commercial";
@@ -47,12 +52,14 @@ export function kindOf(p: Pick<PhaseFacts, "project_type" | "residential_units" 
 }
 
 /**
- * RERA Inspector's "materialized" is an inference, unlike an occupancy certificate. With a completion date still to
- * come the two disagree, so whether the building is finished is not known.
+ * Only the register's own status settles that a building is finished. A filed certificate may be for one building of
+ * several, and "materialized" is RERA Inspector's inference, partly from such certificates. With a completion date
+ * still to come either one disagrees with it, so whether the project is finished is not known.
  */
 export function statusOf(p: Pick<PhaseFacts, "completion_evidence" | "current_completion_date">, today: string): Status | null {
   const due = p.current_completion_date;
-  if (p.completion_evidence) return p.completion_evidence === "materialized" && (!due || due > today) ? null : "ready";
+  const settled = p.completion_evidence === "portal_status" || p.completion_evidence === "status_text";
+  if (p.completion_evidence) return !settled && (!due || due > today) ? null : "ready";
   return due && due >= today ? "under-construction" : null;
 }
 

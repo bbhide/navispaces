@@ -1,12 +1,16 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AwsClient } from "aws4fetch";
+import { Refusal } from "./admin/http";
+import { purgePaths } from "./purge";
 
 /**
  * Where uploaded pictures are kept: Cloudflare R2 when its settings are present, else a folder on this machine.
  *
  * R2 needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET and R2_PUBLIC_URL (the address the
- * bucket is served from). NOT YET TESTED AGAINST R2: written from its S3 documentation.
+ * bucket is served from). R2_ENDPOINT replaces the usual address, for a bucket kept in one jurisdiction
+ * (https://<account>.eu.r2.cloudflarestorage.com) or another S3 store. Tested against MinIO, which checks the same
+ * signatures (tests/integration/storage.test.ts), not yet against R2.
  *
  * On disk, files are in .data/media, or `media` inside DATA_DIR, or MEDIA_DIR. Their public address is /media/<key>.
  */
@@ -60,15 +64,23 @@ function webp(b: Buffer): ImageInfo | null {
 }
 
 function r2() {
-  const { R2_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_PUBLIC_URL: site } =
+  const { R2_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_PUBLIC_URL: site, R2_ENDPOINT } =
     process.env;
-  if (!account || !accessKeyId || !secretAccessKey || !bucket || !site) return null;
-  const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
+  if (!(account || R2_ENDPOINT) || !accessKeyId || !secretAccessKey || !bucket || !site) return null;
+  // Safe to repeat, because a picture's key is its own. The library's usual ten tries would outlast the time limit.
+  const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto", retries: 2 });
+  const endpoint = (R2_ENDPOINT || `https://${account}.r2.cloudflarestorage.com`).replace(/\/$/, "");
   return {
     site: site.replace(/\/$/, ""),
     send: (key: string, init: RequestInit) =>
-      client.fetch(`https://${account}.r2.cloudflarestorage.com/${bucket}/${key}`, { ...init, signal: AbortSignal.timeout(30_000) }),
+      client.fetch(`${endpoint}/${bucket}/${key}`, { ...init, signal: AbortSignal.timeout(30_000) }),
   };
+}
+
+/** The store's own word for what is wrong, such as NoSuchBucket or SignatureDoesNotMatch. The rest of its answer can name keys. */
+async function fault(res: Response): Promise<string> {
+  const code = /<Code>(\w{1,60})<\/Code>/.exec(await res.text().catch(() => ""))?.[1];
+  return `HTTP ${res.status}${code ? ` ${code}` : ""}`;
 }
 
 function mediaDir(): string {
@@ -82,12 +94,21 @@ export async function putImage(bytes: Buffer, type: ImageType): Promise<string> 
   const key = `${crypto.randomUUID().replaceAll("-", "")}.${EXTENSION[type]}`;
   const remote = r2();
   if (remote) {
-    const res = await remote.send(key, {
-      method: "PUT",
-      body: new Uint8Array(bytes),
-      headers: { "content-type": type, "cache-control": "public, max-age=31536000, immutable" },
-    });
-    if (!res.ok) throw new Error(`R2 refused the upload: ${res.status}`);
+    let problem: string | null;
+    try {
+      const res = await remote.send(key, {
+        method: "PUT",
+        body: new Uint8Array(bytes),
+        headers: { "content-type": type, "cache-control": "public, max-age=31536000, immutable" },
+      });
+      problem = res.ok ? null : await fault(res);
+    } catch (e) {
+      problem = e instanceof Error ? e.message : "no answer";
+    }
+    if (problem) {
+      console.error(`Picture storage did not take an upload: ${problem}`);
+      throw new Refusal("The picture could not be stored, so nothing was saved. Try again in a few minutes. If it keeps happening, tell the person who runs the site.", 503);
+    }
     return `${remote.site}/${key}`;
   }
   await mkdir(mediaDir(), { recursive: true });
@@ -103,7 +124,9 @@ export async function removeImage(url: string): Promise<void> {
   const remote = r2();
   if (!remote || url !== `${remote.site}/${key}`) return;
   const res = await remote.send(key, { method: "DELETE" });
-  if (!res.ok && res.status !== 404) throw new Error(`R2 refused to delete a file: ${res.status}`);
+  if (!res.ok && res.status !== 404) throw new Error(`picture storage refused: ${await fault(res)}`);
+  // Cloudflare may keep a copy for a year otherwise. This clears it when the pictures' address is in the site's zone.
+  await purgePaths([url]);
 }
 
 /** The bytes of a picture kept on this machine, or null. */

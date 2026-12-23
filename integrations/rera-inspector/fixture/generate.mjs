@@ -54,6 +54,10 @@ const PROJECTS = [
   ['sample-lotusbay', 'Sample Lotusbay Arcade', 'nerul', null, [{ units: 40, due: '2027-12-31', type: 'Commercial' }]],
   // As in a copy of the database without the filings: no type, status, towers or unit mix, only materialised facts.
   ['sample-mistvale', 'Sample Mistvale', 'ulwe', null, [{ units: 60, due: '2028-06-30', bare: true }]],
+  // As most older filings are: the type is "Others", and every unit count is 0 because the unit list was never filed.
+  ['sample-northlea', 'Sample Northlea', 'nerul', null, [{ units: 0, due: '2028-06-30', type: 'Others' }]],
+  // "Others" again, with the unit list filed: 40 homes and 10 shops, all of a type called "Other".
+  ['sample-orchidrow', 'Sample Orchidrow', 'nerul', null, [{ units: 50, shops: 10, due: '2028-06-30', type: 'Others' }]],
 ];
 
 const ins = (table, row) => {
@@ -79,7 +83,7 @@ for (const [key, name, nodeKey, brand, phases] of PROJECTS) {
       project_id: id, registration_no: reg, name: phases.length > 1 ? `${name} Phase ${i + 1}` : name,
       promoter_name: `${name} Phase ${i + 1} Example LLP`, location: node.taluka, district: node.district,
       pincode: node.pincode, locality: node.locality, detail_url: 'https://example.invalid/maharera',
-      rera_registration_date: ph.bare ? null : `${2018 + (id % 6)}-04-15`,
+      rera_registration_date: ph.bare || type === 'Others' ? null : `${2018 + (id % 6)}-04-15`,
     });
     await ins('project_enrichment', { project_id: id, user_profile_id: id, enriched_at: '2026-12-20T02:00:00Z' });
     if (phases.length > 1) await ins('project_group_member', { project_id: id, group_slug: key });
@@ -96,7 +100,7 @@ for (const [key, name, nodeKey, brand, phases] of PROJECTS) {
     }
     await detail(id, 'getProjectAndAssociatedPromoterDetails', { projectDetails: { projectGeneralDetails: {
       projectTypeName: type, projectProposeComplitionDate: ph.due, projectStatusName: 'Certificate Signed' } } });
-    await detail(id, 'getProjectGeneralDetailsByProjectId', { isProjectLapsed: ph.lapsed ? 1 : 0 });
+    await detail(id, 'getProjectGeneralDetailsByProjectId', { isProjectLapsed: ph.lapsed ? 1 : 0, reraRegistrationDate: `${2018 + (id % 6)}-04-15` });
     await detail(id, 'getProjectCurrentStatus', { coreStatus: { statusName: ph.completed && !ph.byDocument ? 'Completed' : ph.lapsed ? 'Lapsed' : 'Active' } });
     if (ph.byDocument) {
       // finished on the filed certificate alone; the part certificate beside it must not count
@@ -113,12 +117,13 @@ for (const [key, name, nodeKey, brand, phases] of PROJECTS) {
     await detail(id, 'getBuildingWingUnitSummary', Array.from({ length: towers }, (_, t) => ({
       advertisedBuildingNameNumber: `Wing ${'AB'[t]}`, noOfBuildingWingFloorProposed: floors,
       noOfBuildingWingFloorSanctioned: floors - (id % 2), totalUnitCount: ph.units / towers,
-      residentialUnitCount: commercial ? 0 : ph.units / towers, nonResidentialUnitCount: commercial ? ph.units / towers : 0 })));
+      residentialUnitCount: commercial ? 0 : (ph.units - (ph.shops ?? 0)) / towers,
+      nonResidentialUnitCount: commercial ? ph.units / towers : (ph.shops ?? 0) / towers })));
 
     const soldShare = ph.completed ? 0.95 : 0.3 + (id % 5) * 0.1;
     await detail(id, 'getProjectBuildingWingsFloorUnit', Array.from({ length: ph.units }, (_, n) => ({
-      isResidential: commercial ? 'Non-Residential' : 'Residential',
-      unitTypeName: commercial ? 'Shop' : type === 'Plotted Development' ? 'Plot' : ['1 BHK', '2 BHK', '3 BHK'][n % 3],
+      isResidential: commercial || n < (ph.shops ?? 0) ? 'Non-Residential' : 'Residential',
+      unitTypeName: commercial ? 'Shop' : type === 'Others' ? 'Other' : type === 'Plotted Development' ? 'Plot' : ['1 BHK', '2 BHK', '3 BHK'][n % 3],
       unitCarpetAreaSqmts: commercial ? 22 + (n % 5) : [38, 58, 84][n % 3] + (n % 4),
       unitSellStatusName: n < ph.units * soldShare ? 'Sold' : 'Unsold' })));
 
@@ -144,7 +149,7 @@ for (const node of Object.values(NODES)) {
 }
 
 const FILES = {
-  phases: 'registration_no', buildings: 'registration_no, building_name', unit_mix: 'registration_no, unit_type',
+  phases: 'registration_no', buildings: 'registration_no, building_name', unit_mix: 'registration_no, unit_type, is_residential',
   possession_revisions: 'registration_no, seq', progress: 'registration_no', prices: 'registration_no, quarter',
   locality_prices: 'scope_kind, scope_key, quarter',
 };

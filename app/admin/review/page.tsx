@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { listAreas } from "@/lib/admin/areas";
 import { PER_PAGE, reviewPage, STATES, trustedBatch, trustedBatches, type ReviewState } from "@/lib/import/review";
 import { TRUST, type TrustCode } from "@/lib/import/rules";
-import { adminNodes } from "@/lib/nodes";
 import { checkStaff } from "@/lib/staff";
 import { SaveButton } from "../_ui/SaveForm";
 import { BatchReview } from "./BatchReview";
@@ -20,7 +20,10 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   const state = STATES.find((s) => s === asked.state) ?? "waiting";
   const code = typeof asked.code === "string" && Object.hasOwn(TRUST, asked.code) ? (asked.code as TrustCode) : undefined;
   const page = Math.min(Math.max(1, Math.trunc(Number(asked.page)) || 1), 10_000);
-  const [{ items, total, counts }, nodes, batches] = await Promise.all([reviewPage({ state, code, page }), adminNodes(), trustedBatches()]);
+  const [{ items, total, counts }, areas, batches] = await Promise.all([reviewPage({ state, code, page }), listAreas(), trustedBatches()]);
+
+  // The map draws only what the import goes by. A draft drawn beside it would look as good as a confirmed outline.
+  const nodes = areas.map((a) => (a.boundary_status === "confirmed" ? a : { ...a, boundary: null }));
 
   const href = (s: ReviewState, c?: string, p = 1) => `/admin/review?${new URLSearchParams({ state: s, ...(c && { code: c }), ...(p > 1 && { page: String(p) }) })}`;
   const count = (s: ReviewState) => counts.filter((x) => x.state === s).reduce((n, x) => n + x.n, 0).toLocaleString("en-IN");

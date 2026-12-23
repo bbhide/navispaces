@@ -79,7 +79,11 @@ try {
   code = await start(process.execPath, [next, "build"]).done;
   if (code === 0) {
     const server = start(process.execPath, [next, "start", "-H", "localhost", "-p", PORT]);
-    code = (await ready(server)) ? await start("npx", ["--yes", "@lhci/cli@0.15.1", "autorun", "--config=lighthouserc.cjs"]).done : 1;
+    if (await ready(server)) code = await start("npx", ["--yes", "@lhci/cli@0.15.1", "autorun", "--config=lighthouserc.cjs"]).done;
+    else {
+      console.error(`The site did not answer at ${URL_} within a minute${server.exitCode === null ? "" : ` (the server stopped with code ${server.exitCode})`}. Nothing was measured.`);
+      code = 1;
+    }
   }
 } finally {
   stop();

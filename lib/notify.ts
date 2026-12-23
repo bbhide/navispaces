@@ -11,32 +11,41 @@ export interface Message {
 /** Resolves to true only when the message has really been handed over. */
 export type Sender = (m: Message) => Promise<boolean>;
 
+/**
+ * Any provider that takes a JSON post of {from, to, subject, text} with a bearer key. Resend does
+ * (https://api.resend.com/emails); MSG91's email does not. Checked against a local stand-in only.
+ * Until EMAIL_API_URL, EMAIL_API_KEY and EMAIL_FROM are set nothing is sent, the request stays marked as unsent, and
+ * the escalation job tries again on every run. After a time-out that can mean a second email to staff, which is
+ * better than none.
+ */
+export const sendEmail: Sender = async (m) => {
+  const { EMAIL_API_URL: url, EMAIL_API_KEY: key, EMAIL_FROM: from } = process.env;
+  if (!url || !key || !from) {
+    console.warn(`notify: NOT SENT, no email provider is configured: ${m.subject}`);
+    return false;
+  }
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({ from, to: m.to, subject: m.subject, text: m.text }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  // Some providers say no with a 200 and an error in the body. Some say yes with no body at all.
+  const reply = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+  const refused = Boolean(reply?.error) || reply?.success === false || reply?.hasError === true;
+  if (res.ok && !refused) return true;
+  // Resend names the error in `name`. Its message is left out: it can repeat an address.
+  const name = /^[a-z_]{1,40}$/.test(String(reply?.name)) ? `, ${reply!.name}` : "";
+  console.error(`notify: the email provider did not take the message (HTTP ${res.status}${name})`);
+  return false;
+};
+
 const senders: Record<string, Sender> = {
   async log(m) {
     console.log(`notify (not sent, development only) to ${m.to}: ${m.subject}`);
     return true;
   },
-
-  /**
-   * Any provider that takes a JSON post of {from, to, subject, text} with a bearer key.
-   * STUB until EMAIL_API_URL, EMAIL_API_KEY and EMAIL_FROM are set: nothing is sent, the request stays marked as
-   * unsent, and the escalation job tries again on every run.
-   */
-  async email(m) {
-    const { EMAIL_API_URL: url, EMAIL_API_KEY: key, EMAIL_FROM: from } = process.env;
-    if (!url || !key || !from) {
-      console.warn(`notify: NOT SENT, no email provider is configured: ${m.subject}`);
-      return false;
-    }
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ from, to: m.to, subject: m.subject, text: m.text }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) console.error(`notify: the email provider answered ${res.status}`);
-    return res.ok;
-  },
+  email: sendEmail,
 };
 
 function sender(): Sender {

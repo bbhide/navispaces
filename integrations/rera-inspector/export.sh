@@ -16,7 +16,7 @@ order() {
   case "$1" in
     phases) echo "t.registration_no" ;;
     buildings) echo "t.registration_no, t.building_name" ;;
-    unit_mix) echo "t.registration_no, t.unit_type" ;;
+    unit_mix) echo "t.registration_no, t.unit_type, t.is_residential" ;;
     possession_revisions) echo "t.registration_no, t.seq" ;;
     progress) echo "t.registration_no" ;;
     prices) echo "t.registration_no, t.quarter" ;;

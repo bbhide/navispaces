@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { q, tx } from "@/lib/db";
 import { LIMITS, clientAddress, reserveSend } from "@/lib/limits";
 import { knownChallenge, setChallenge } from "@/lib/session";
-import { NOT_SENT, getSender, hashCode, keyedHash, type Sender } from "@/lib/sms";
+import { NOT_SENT, NotSent, getSender, hashCode, keyedHash, type Sender } from "@/lib/sms";
 import { passedTurnstile } from "@/lib/turnstile";
 import { otpRequestBody, readBody, refuseOtherOrigin } from "@/lib/validate";
 
@@ -58,6 +58,9 @@ export async function POST(req: Request) {
     return Response.json({ ok: true, ...(await sender.send(phone, code)) });
   } catch (err) {
     console.error("Sign-in code was not sent", err);
+    // Nobody can say whether it went (a time-out, an unreadable answer). The code is still good and the send has
+    // counted, so open the code box: a message that arrives late can then be typed in.
+    if (err instanceof NotSent && !err.refused) return Response.json({ ok: true });
     return Response.json({ error: NOT_SENT }, { status: 502 });
   }
 }
