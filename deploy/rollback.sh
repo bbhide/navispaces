@@ -33,7 +33,8 @@ main() {
   if ! healthy "$sha"; then
     point_at "$live"
     sudo systemctl restart navispaces || true
-    die "the earlier release did not pass /api/health, so the current one is back."
+    serving_again "$live"
+    die "the earlier release did not pass /api/health, so the current one was put back."
   fi
   echo "$live" >"$RELEASES/.previous"
   purge_cache

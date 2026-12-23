@@ -84,7 +84,8 @@ build() {
   database_url=$(envget "$APP_ENV" DATABASE_URL)
   sudo rm -rf "$rel"
   mkdir -p "$rel"
-  trap 'sudo rm -rf "'"$rel"'"' EXIT
+  # Also says what happened: the last lines of a build do not say that the site was left alone.
+  trap 'sudo rm -rf "'"$rel"'"; echo "Stopped: The build of '"$sha"' failed. The reason is above. The site was not touched." >&2' EXIT
   git -C "$APP" archive HEAD | tar -x -C "$rel"
   echo "$sha" >"$rel/RELEASE"
   (
@@ -172,6 +173,9 @@ activate() {
     sudo systemctl daemon-reload
   fi
   sudo systemctl restart navispaces || true
+  if [ -n "$was" ]; then serving_again "$was"; fi
+  # Nearly a gigabyte each: a few failed tries would fill a small disk.
+  if [ "$was" != "$rel" ]; then sudo rm -rf "$rel"; fi
   die "the release was not deployed. See: sudo journalctl -u navispaces -n 100 --no-pager"
 }
 

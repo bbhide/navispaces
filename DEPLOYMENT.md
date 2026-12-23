@@ -8,8 +8,9 @@ page for page. That is set in `deploy/nginx.conf`.
 This repo is public, so the server address and every secret are left out on purpose. Commands below use `SERVER` for
 the server's IP address, which is on the instance page in the Lightsail console.
 
-**Not yet run on a server:** the releases layout, rollback, TLS, backups, the Cloudflare script, staging and the
-recovery procedure below were written and checked on a laptop only. Try each on staging first and fix this file.
+**Not yet run on a server:** the releases layout, rollback, TLS and backups have run only in the container under
+"Rehearse on a laptop". The Cloudflare script, staging and the recovery procedure have not run at all. Try each on
+staging first and fix this file.
 
 ## How it fits together
 
@@ -59,10 +60,12 @@ What `update.sh` does, in order:
    switch. The second loads what is real whatever projects there are: stations, schools, hospitals and areas. It
    writes only what differs, and removing the sample leaves it.
 5. Points `current` at the new release, restarts, and asks `/api/health` for the new commit. If that fails, it puts
-   the previous release back by itself.
+   the previous release back by itself, waits until that one answers, and deletes the failed one.
 6. Clears the Cloudflare cache, installs nginx config and timers if they changed, and removes old releases.
 
-The restart takes a few seconds, during which nginx answers 502.
+The restart takes a second or two, during which nginx answers 502. A release that builds but does not pass the health
+check costs more: the site was down for 31 and 51 seconds in two rehearsals while it was tried and the old one put
+back.
 
 After changing `/etc/navispaces.env`, run `sudo systemctl restart navispaces`. After changing a `NEXT_PUBLIC_*`
 value, `DATABASE_URL`, or anything marked "Build" below, run `REBUILD=1 /srv/navispaces/deploy/update.sh`, because they are used at build
@@ -142,6 +145,15 @@ Then revert on the laptop and push, or the next `update.sh` brings the bad commi
 git revert --no-edit HEAD && git push
 ```
 
+### Rehearse on a laptop
+
+`deploy/rehearsal/rehearse.sh` runs the set-up, release, rollback, backup and go-live steps of this file for real in a
+throwaway Ubuntu container with systemd and nginx, and prints what passed. Run it after changing this file, `deploy/`
+or `scripts/*.sh`. It takes the last commit of the branch you are on, with your working copy of `deploy/` and
+`scripts/*.sh`. It needs Docker with 6 GB of free disk, the image `minio/minio`, and a Postgres 16 container (the
+comment at its top says how to name it). It contacts neither the server nor GitHub, and cannot show how the real server,
+Cloudflare or real certificates behave.
+
 ## Check a release
 
 ```bash
@@ -188,16 +200,16 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `SMS_SENDER` | `msg91` for real SMS, `screen` to show the code on the page | Run | `screen` |
 | `ALLOW_SCREEN_OTP` | `1` allows `screen` in production, for the numbers in `SCREEN_OTP_NUMBERS`. Demo only | Run | Nobody can sign in on `screen` in production |
 | `SCREEN_OTP_NUMBERS` | The numbers `screen` serves in production, separated by commas. The team's own numbers only: anyone can sign in as them | Run | No number is served |
-| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | The SMS provider's key and DLT template | Run | `msg91` fails: no codes are sent |
+| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | The SMS provider's key, and MSG91's own id for the template (not the DLT id). See "Connect the outside services" | Run | `msg91` fails: no codes are sent |
 | `SMS_DAILY_CAP` | Ceiling on sign-in codes in 24 hours | Run | 500 |
 | `TURNSTILE_SECRET` | Cloudflare Turnstile check before a code is sent. Set with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither | Run | No check on `screen`. With `msg91` in production, no codes are sent |
 | `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) | Run | Staff pages are closed to everyone |
 | `CF_ACCESS_AUD` | Audience tag of the Access application | Run | Staff pages are closed to everyone |
 | `STAFF_DEV_EMAIL` | Local development only: signs this staff member in | Run | No effect. Ignored in production |
 | `NOTIFY_SENDER` | How sales are told of callbacks: `email`, or `log` (development) | Run | `email` in production, `log` otherwise |
-| `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | The email provider for those messages | Run | Nothing is sent; retried by the escalation job |
+| `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | The email provider for those messages, such as Resend. See "Connect the outside services" | Run | Nothing is sent; retried by the escalation job |
 | `WHATSAPP_SENDER` | `template` for real messages, `log` (development) | Run | `template` in production, `log` otherwise |
-| `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ALERT_TEMPLATE` | The WhatsApp provider and approved template for alerts | Run | Alerts stay queued and are dropped after 7 days |
+| `WHATSAPP_API_URL`, `WHATSAPP_API_TOKEN`, `WHATSAPP_ALERT_TEMPLATE` | Meta's Cloud API address, its token and the approved template for alerts. See "Connect the outside services" | Run | Alerts stay queued and are dropped after 7 days |
 | `WHATSAPP_TEMPLATE_LANG` | Language code of that template | Run | `en` |
 | `ALERTS_DAILY_CEILING` | Most alerts sent a day, to everyone | Run | 500. A value that is not a number stops sending |
 | `JOB_KEY` | Lets the escalation and alert timers call the app, and shows the detail of `/api/health` | Run | Those routes answer 503 and the timers stay off |
@@ -206,7 +218,8 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `R2_ACCOUNT_ID` | Cloudflare account that holds the picture bucket; part of the upload address | Run | See below |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | R2 token that signs uploads and deletes | Run | See below |
 | `R2_BUCKET` | Bucket the pictures are written to | Run | See below |
-| `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time; `update.sh` passes it to the build, so run `REBUILD=1 update.sh` after changing it | Run and build | Unless all five `R2_*` are set, pictures are kept on the server |
+| `R2_ENDPOINT` | Only for a bucket kept in one jurisdiction, such as `https://ACCOUNT_ID.eu.r2.cloudflarestorage.com`, or another S3 store. Used in place of the address made from `R2_ACCOUNT_ID` | Run | The usual R2 address |
+| `R2_PUBLIC_URL` | Public address the bucket is served from; picture links start with it. Its origin is also allowed in the Content-Security-Policy, which is fixed at build time; `update.sh` passes it to the build, so run `REBUILD=1 update.sh` after changing it | Run and build | Unless this, the bucket, both key settings and `R2_ACCOUNT_ID` (or `R2_ENDPOINT`) are all set, pictures are kept on the server |
 | `INDEXNOW_KEY` | Tells Bing and others which pages changed. 8 to 128 letters, digits or `-` | Run | Off. Also off before launch |
 | `RERA_EXTRACT_DIR` | Folder of the RERA Inspector extract: what `npm run import:rera` reads when none is given, and what "Run import" in `/admin` reads | Run | The script needs a folder; the admin buttons are not offered; the nightly import stays off |
 | `RERA_EXTRACT_FETCH` | A shell command that puts tonight's extract in `RERA_EXTRACT_DIR`, such as a copy from object storage. Run as the `navispaces` user before each nightly import; if it fails, nothing is imported. It sees only `PATH`, `HOME`, `RERA_EXTRACT_DIR` and settings whose names start with `RERA_FETCH_`, so put a key it needs in one of those | Run | The nightly import reads whatever is in the folder |
@@ -330,11 +343,120 @@ another order gives errors or a redirect loop.
 The shared origin-pull certificate proves a request came through Cloudflare, not through our zone. The firewall and
 the certificate together are what keep people from going around Cloudflare.
 
+## Connect the outside services
+
+None of these has an account yet. The code follows each provider's public documentation as read in December 2026 and
+is tested against local stand-ins ([docs/known-issues.md](docs/known-issues.md) says what that does and does not
+prove). When a service's keys arrive, put them in `/etc/navispaces.env`, then try it before restarting the app:
+
+```bash
+cd /srv/navispaces/current
+try() { sudo node --env-file=/etc/navispaces.env --experimental-strip-types --no-warnings scripts/try-service.mjs "$@"; }
+try sms 98XXXXXXXX            # says what it would do, and sends nothing
+try sms 98XXXXXXXX --send     # sends one
+```
+
+Each run sends one message or picture through the app's own code, to the target you give and to nobody else. It prints
+the provider's raw answer with our keys hidden, then `Result: accepted.` or `Result: NOT accepted.` It writes nothing
+to the database. Use your own phone, address or a page of the site. `purge` works on the live cache.
+
+| Service | Command | A good answer |
+|---|---|---|
+| SMS | `try sms NUMBER --send` | HTTP 200, `"type":"success"`, and the SMS arrives with the code printed |
+| WhatsApp | `try whatsapp NUMBER --send` | HTTP 200, `messages` with an `id` and `"message_status":"accepted"`, and the message arrives |
+| Email | `try email ADDRESS --send` | HTTP 200 and an `id` from Resend, and the email arrives, not in spam |
+| Pictures (R2) | `try storage BUCKET --send` | PUT 200, GET 200 at the public address with type `image/png`, DELETE 204 |
+| Cache purge | `try purge /about --send` | HTTP 200 and `"success":true` |
+
+**"Accepted" is not "delivered".** For SMS and WhatsApp, look at the handset, and at the provider's delivery log.
+
+### SMS: MSG91 and DLT
+
+India's DLT rules need three things registered on an operator's DLT portal first: the company (its entity id), the
+sender id (header), and the exact text of the message (its DLT template id). Then in MSG91:
+
+1. Add the sender id with the DLT entity id.
+2. SMS, Templates, Create template. Use the approved text word for word, the approved sender id, and the approved id in
+   "DLT Template Id". Where DLT has `{#var#}`, write `##OTP##`: the name must be `OTP`, in capitals.
+3. When it shows as approved, choose "Mark default" on that version. Copy **MSG91's own** template id to
+   `MSG91_TEMPLATE_ID`. The DLT id is not used in the app.
+4. Create an auth key for `MSG91_AUTH_KEY`. If its API security (IP list) is on, add the server's address.
+5. Set `SMS_SENDER=msg91` and the Turnstile settings. In production no SMS goes without `TURNSTILE_SECRET`.
+
+The app uses the Flow API (`/api/v5/flow`), not the OTP API, which takes the number and the code in the address. MSG91
+answers most mistakes with HTTP 200 and `"type":"error"`; the app treats those as failures and logs the code, if there
+is one:
+
+| Code | Meaning |
+|---|---|
+| 207, 418, 208 | Auth key is wrong; server address is not on their list; address is blacklisted |
+| 203, 211 | Sender id is wrong or the DLT entity id is missing; DLT template id is missing |
+| 400, 401, 403 | Template id is wrong or archived; template is not approved yet; template is switched off |
+| 301, 302, 303 | Not enough balance; account expired; account banned |
+| 202, 407 | Number is not valid; international number blocked |
+| 311 | The same message to the same number within 10 seconds |
+
+MSG91 also says a message can be accepted and still fail. So read its SMS logs after the first test, and send a
+**second** test: its real-time errors are reported from the second message on.
+
+### WhatsApp: Meta's Cloud API
+
+The app speaks to Meta's own API. MSG91's WhatsApp service and most other resellers use a different form and will not
+work without a code change.
+
+- `WHATSAPP_API_URL`: `https://graph.facebook.com/VERSION/PHONE_NUMBER_ID/messages`. Take both from the WhatsApp page of
+  the app in Meta's developer dashboard. It is the phone number **id**, not the number.
+- `WHATSAPP_API_TOKEN`: a system user's token with `whatsapp_business_messaging` and
+  `whatsapp_business_management`, the system user having access to the WhatsApp account. Choose its expiry when making
+  it and note the date: alerts stop when it ends. The temporary token on the "getting started" page lasts about a day.
+- `WHATSAPP_ALERT_TEMPLATE` and `WHATSAPP_TEMPLATE_LANG`: the name and exact language code of the approved template
+  (`en` and `en_US` are different). It has a body only, no header or button, with four **numbered** variables in this
+  order: project name, what changed, the project page, the page where alerts are turned off. For example: "Update on
+  {{1}}: {{2}}. See the project: {{3}} To stop these alerts, open {{4}} and turn them off."
+
+Common codes in the log: 190 token expired, 132001 no approved template of that name and language, 132000 wrong number
+of variables, 132015 template paused, 131042 payment problem, 131026 the number cannot receive it, 130429 too fast.
+
+### Email to sales
+
+Any provider that takes a POST of `from`, `to`, `subject` and `text` with a bearer key. Resend does: verify the sender
+domain there (it gives DNS records to add), create a key that may only send, and set
+`EMAIL_API_URL=https://api.resend.com/emails`, `EMAIL_API_KEY`, and `EMAIL_FROM`, an address on that domain. A 403
+`validation_error` usually means the domain is not verified yet.
+
+### Pictures: Cloudflare R2
+
+1. Create the bucket and connect a custom domain to it, such as `media.navispaces.com`: that is `R2_PUBLIC_URL`. Do not
+   use the `r2.dev` address, which Cloudflare limits and does not mean for real sites. Keep listing of the bucket off.
+2. Create an R2 API token with "Object Read & Write" on that bucket only. The page shows an Access Key ID and a Secret
+   Access Key: those are the two settings. (A token made through the API is different: its secret is the SHA-256 of the
+   token's value.)
+3. After `try storage` works, run `REBUILD=1 update.sh`, because the address is part of the Content-Security-Policy.
+
+`SignatureDoesNotMatch` means the secret is wrong, `NoSuchBucket` the bucket name or account. If only the GET fails,
+the public address is wrong. Set all of them or none: with one missing, pictures go to the server's own folder without
+a warning. Pictures uploaded before the change stay where they were.
+
+### Cache purge, Turnstile, IndexNow
+
+- **Purge:** `CF_ZONE_ID` is on the zone's overview page. `CF_PURGE_TOKEN` is an API token with Zone, Cache Purge, Purge
+  on this zone only. Code 10000 or HTTP 403 means the token lacks that right.
+- **Turnstile:** add a widget for the site's host names. The site key goes in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (rebuild)
+  and the secret in `TURNSTILE_SECRET`. There is no `try` command, because an answer can only come from a browser: ask
+  for a code on the site. The log names a wrong secret as `invalid-input-secret`.
+- **IndexNow:** no account. After go-live, `/indexnow-key.txt` must show the key. A 403 in the log means it does not.
+
 ## Cloudflare Access
 
 Protects the staff pages; the app also checks Cloudflare's signed header and matches the email to the staff list.
 In Zero Trust, add one self-hosted application covering `navispaces.com/desk`, `/api/desk`, `/admin` and `/api/admin`,
 with a policy that allows the named staff emails. Put its audience tag in `CF_ACCESS_AUD`.
+
+`CF_ACCESS_TEAM` is the team name alone, without `https://` or `.cloudflareaccess.com`. To check it, open
+`https://TEAM.cloudflareaccess.com/cdn-cgi/access/certs`: it must show a list of keys. The app reads the keys there and
+follows Cloudflare's changes of key by itself. Then sign in at `/desk`. "Not valid or has expired" straight after
+signing in means a wrong `CF_ACCESS_AUD` or a server clock that is off; "not on the staff list" means Access works and the
+person must be added below; "could not be checked" means the server cannot reach that address.
 
 ## Staff
 
@@ -368,6 +490,9 @@ DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)" NODE_ENV
 
 With PGlite, stop the app first and use `DATA_DIR=/var/lib/navispaces` as under "Staff", with `ALLOW_EMBEDDED_DB=1`. An import never changes what
 staff entered and never publishes a project.
+
+Then open "Areas" in `/admin`. Each area starts with a rough outline drawn by a script, which counts for nothing. Correct
+every edge and press "Save and confirm": only then are the imported positions inside it trusted.
 
 Keep `NODE_ENV=production` in these commands. With it, a script that finds neither `DATABASE_URL` nor `DATA_DIR` stops,
 instead of writing to a new, empty database in the current folder.
@@ -435,12 +560,17 @@ restore; this backup is then the second copy.
 
    ```
    BACKUP_S3_BUCKET=
-   BACKUP_S3_ENDPOINT=          # R2 or other S3-compatible store; leave the line out for AWS S3
+   # R2 or other S3-compatible store. Leave the line out for AWS S3.
+   BACKUP_S3_ENDPOINT=
    AWS_ACCESS_KEY_ID=
    AWS_SECRET_ACCESS_KEY=
-   AWS_DEFAULT_REGION=auto      # the bucket's region on AWS
-   BACKUP_AGE_RECIPIENT=        # or BACKUP_GPG_KEY_FILE=/etc/navispaces-backup.pub.asc
+   # On AWS, the bucket's region.
+   AWS_DEFAULT_REGION=auto
+   # Or BACKUP_GPG_KEY_FILE=/etc/navispaces-backup.pub.asc
+   BACKUP_AGE_RECIPIENT=
    ```
+
+   In this and the other settings files a comment needs its own line. After a value it becomes part of the value.
 
 4. Run `update.sh` (it enables the timer), then run one now and read the result:
 
@@ -520,6 +650,10 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    sudo nano /etc/navispaces.env     # see "Environment variables"
    ```
 
+   The least it needs is `OTP_KEY`, `JOB_KEY`, and either `DATABASE_URL` or, for a demo, the settings in steps 2 and 3
+   of "Before the first release of this branch". Without them the first release is refused. If any setting for
+   `/etc/navispaces-deploy.env` is wanted, make that file the same way.
+
 4. Tell nginx which addresses belong to Cloudflare, so rate limits apply per visitor. Repeat this if Cloudflare
    changes its ranges. `update.sh` stops when this file is missing, because all visitors would then share one set of
    limits. `ALLOW_NO_REALIP=1` overrides it for one run, for a server that is not behind Cloudflare.
@@ -529,7 +663,8 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    ```
 
 5. Put the certificate files in place (see "Move to https all the way", step 2), link the nginx site, and deploy.
-   `update.sh` installs the service, the site and the timers.
+   `update.sh` installs the service, the site and the timers. Without the certificate files the site is served on port
+   80 only; run `update.sh` again once they are there. For nightly backups, do "Backups" first, or run it again after.
 
    ```bash
    sudo touch /etc/nginx/sites-available/navispaces
@@ -554,7 +689,8 @@ The day before:
 1. **Back up** by hand and confirm the copy is off the server: `sudo systemctl start navispaces-backup`.
 2. **`/etc/navispaces.env`, add:** `DATABASE_URL`, `SMS_SENDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` and
    `TURNSTILE_SECRET`, `ALERT_WEBHOOK`, `INDEXNOW_KEY`, `CF_ACCESS_TEAM`, `CF_ACCESS_AUD`, the `EMAIL_*`, `WHATSAPP_*`,
-   `R2_*` and `CF_*` settings that are in use. `OTP_KEY` and `JOB_KEY` stay.
+   `R2_*` and `CF_*` settings that are in use. `OTP_KEY` and `JOB_KEY` stay. Try each service by hand before the
+   release ("Connect the outside services").
 3. **The same file, remove:** `ALLOW_EMBEDDED_DB`, `ALLOW_SAMPLE`, `ALLOW_SCREEN_OTP`, `SCREEN_OTP_NUMBERS`.
 4. **`/etc/navispaces-deploy.env`, add:** every client fact in the table below, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
    Remove `DEMO_WALKTHROUGHS` if it is there. Leave `SITE_LIVE` and `CSP_ENFORCE` out for now.
@@ -565,10 +701,15 @@ The day before:
    ```bash
    cd /srv/navispaces/current
    export NODE_ENV=production DATABASE_URL="$(sudo sed -n 's/^DATABASE_URL=//p' /etc/navispaces.env)"
-   npm run db:sample -- --remove            # says how much it would delete, and deletes nothing
-   npm run db:sample -- --remove --yes      # once those numbers look right. It cannot be undone
+   npm run db:sample -- --remove            # says how much it would delete, deletes nothing, and ends with an error
+   ```
+
+   Once those numbers look right, in the same terminal. It cannot be undone:
+
+   ```bash
+   npm run db:sample -- --remove --yes
    unset NODE_ENV DATABASE_URL
-   sudo systemctl restart navispaces
+   sudo systemctl restart navispaces && sleep 5
    curl -s http://127.0.0.1:3000/api/health      # "database":"postgres" and "sampleData":false
    ```
 
@@ -659,7 +800,7 @@ alerts below still need a tool to raise them.
 |---|---|
 | Health check failing | Open the site. `sudo systemctl status navispaces nginx`, then `sudo journalctl -u navispaces -n 100`. 503 means the database: check the provider, disk space and `DATABASE_URL`. If it began with a release, `rollback.sh` |
 | Error rate high | Read the logs for the first error. If it began with a release, `rollback.sh` |
-| SMS failures | Check the MSG91 balance, template status and service page. The log shows the HTTP status |
+| SMS failures | The log shows the HTTP status and MSG91's error code: see the list under "Connect the outside services". Then check its balance, template status and service page |
 | SMS spend near or above the ceiling | Someone is probably pumping messages. Check which addresses call `/api/otp/request`, check that Turnstile is on, lower `SMS_DAILY_CAP` and restart, block at Cloudflare |
 | Disk above 80% | `df -h`, then `sudo du -sh /srv/navispaces/releases/* /var/lib/navispaces /var/log`. Remove releases that are not live; `sudo journalctl --vacuum-time=14d` |
 | Last backup older than 26 hours | `systemctl list-timers navispaces-backup.timer`, `sudo journalctl -u navispaces-backup -n 50`, fix, then `sudo systemctl start navispaces-backup`. Confirm the app is running |

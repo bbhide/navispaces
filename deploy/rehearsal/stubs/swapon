@@ -1,0 +1,4 @@
+#!/bin/sh
+# Not in a container: it would change the machine that runs it. The file goes too, because it is 2 GB for nothing.
+rm -f "$1"
+echo "swapon: skipped" >&2

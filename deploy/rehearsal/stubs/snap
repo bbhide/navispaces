@@ -1,0 +1,9 @@
+#!/bin/sh
+# "snap install aws-cli --classic": there is no snapd in a container, so Amazon's own installer is used.
+set -e
+[ "$1 $2" = "install aws-cli" ] || { echo "snap: only aws-cli is known here" >&2; exit 1; }
+dir=$(mktemp -d)
+curl -fsS -o "$dir/aws.zip" "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip"
+unzip -q "$dir/aws.zip" -d "$dir"
+"$dir/aws/install" --update
+rm -rf "$dir"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# "sudo nano FILE" in DEPLOYMENT.md: the file is filled with what rehearse.sh prepared for it.
+[ -f "/opt/rehearsal$1" ] || { echo "nano: nothing was prepared for $1" >&2; exit 1; }
+cat "/opt/rehearsal$1" >"$1"

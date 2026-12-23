@@ -52,6 +52,17 @@ healthy() {
   return 1
 }
 
+# serving_again <release>: after putting it back, waits for it, so that the script does not end while the site is down.
+serving_again() {
+  local sha
+  sha=$(cat "$1/RELEASE" 2>/dev/null || true)
+  if [ -n "$sha" ] && healthy "$sha"; then
+    echo "$sha is serving again." >&2
+  else
+    warn "${sha:-the previous release} was put back but does not answer. The site may be down."
+  fi
+}
+
 # Pages cached at Cloudflare name the previous build's files, so they are cleared after every switch.
 purge_cache() {
   local token zone
