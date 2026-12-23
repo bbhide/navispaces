@@ -148,8 +148,11 @@ code. `lib/site.ts` is the one place that reads them.
 - TeleCRM gets facts from us and sends nothing back, so notes and statuses there and on our desk are separate. After a
   time-out the same facts go again; that is harmless, but may count as a repeat under the token's "Lead Recapture"
   setting. A timeline entry is not repeated, so one can be lost.
-- Every lead in TeleCRM is marked "do not contact" when our seven days end, even if the team has made its own
-  arrangement with the buyer there. The mark is only useful if the team, and any automation in TeleCRM, obeys it.
+- TeleCRM is told "do not contact" only when a buyer withdraws consent or deletes their data (the owner's decision,
+  23 December 2026). When our seven days end nothing more is sent and the lead stays as it was in TeleCRM; its consent
+  field says "Can be contacted until" with the date. Our own desk still refuses contact after that date, so the two
+  can disagree: the team, and any automation in TeleCRM, must read that date themselves. The consent wording buyers
+  agree to on the site still promises seven days and has not been changed.
 - When a buyer deletes their data, TeleCRM is told once not to contact them. Its documentation offers this API no way to
   delete a lead, so someone must delete it there. If that one message fails, the app's log names the lead by id.
 - **With R2, a picture's address stays readable by anyone who has it** until the picture is deleted. That includes one

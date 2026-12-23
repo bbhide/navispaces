@@ -10,7 +10,9 @@ import { CrmStopped, crmName, fieldMap, getCrmSender, indiaTime, toFields, type 
 
 /**
  * Sends leads to the customer's CRM, for a timer every two minutes. Only leads that sales may contact go. One that
- * went, and may no longer be contacted, gets one last update that says so, then nothing.
+ * went, and then withdrew their consent, gets one last update that says so, then nothing. When the seven-day window
+ * closes nothing more is sent, and the CRM is not told to stop: the owner's decision of 23 December 2026. The
+ * consent field they already hold says until when the lead may be contacted.
  */
 
 /** Refusals of one lead before it is given up. Trouble that would meet every lead does not count. */
@@ -55,8 +57,10 @@ async function claim(id: string): Promise<Claimed | null> {
       [id],
     );
     if (!c) return null;
-    if (contactRefusal(c) && (!c.first_sent_at || c.stopped)) {
-      await run("update crm_sync set status = $2, last_error = null where lead_id = $1", [id, c.stopped ? "sent" : "skipped"]);
+    // Only a withdrawal, of a lead the CRM holds and has not been told about, is still sent.
+    const refusal = contactRefusal(c);
+    if (refusal && (refusal.reason !== "no_consent" || !c.first_sent_at || c.stopped)) {
+      await run("update crm_sync set status = $2, last_error = null where lead_id = $1", [id, c.first_sent_at ? "sent" : "skipped"]);
       return null;
     }
     await run("update crm_sync set next_try_at = now() + interval '5 minutes' where lead_id = $1", [id]);
@@ -75,8 +79,8 @@ async function describe(c: Claimed): Promise<CrmLead & { upto: number }> {
     [c.lead_id],
   );
   const upto = events.at(-1)?.id ?? 0;
-  const refusal = contactRefusal(c);
-  if (refusal) return { facts: stopFacts(c.phone, refusal.reason === "no_consent" ? "They withdrew their consent." : "The seven-day window has closed."), upto };
+  // claim() lets a refused lead through only for a withdrawal.
+  if (contactRefusal(c)) return { facts: stopFacts(c.phone, "They withdrew their consent."), upto };
 
   const names: string[] = [];
   let top: string | undefined;
@@ -172,11 +176,11 @@ export async function syncCrm(sender?: CrmSender): Promise<SyncResult> {
     if (problem) console.error(`crm: STOPPED, ${problem}. The rest stay queued`);
     return { ...out, waiting: n, ...(problem && { problem }) };
   };
-  // Nothing happens on the site when a window closes, so those leads are looked for here.
+  // A withdrawal queues itself. This catches one that did not, so the CRM is always told.
   await q(
     `update crm_sync c set status = 'pending', reason = 'stop', version = version + 1, attempts = 0, next_try_at = now() from leads l
      where l.id = c.lead_id and c.first_sent_at is not null and not c.stopped and c.status <> 'pending'
-       and not (c.status = 'failed' and c.reason = 'stop') and not coalesce(${MAY_CONTACT}, false)`,
+       and not (c.status = 'failed' and c.reason = 'stop') and not coalesce(l.consent_contact, false)`,
   );
   const due = await q<{ lead_id: string; scored: boolean }>(
     `select c.lead_id, l.scored_at is not null as scored from crm_sync c join leads l on l.id = c.lead_id
@@ -294,15 +298,18 @@ export async function crmState(leadId: string, lead: ContactFacts & { is_sample:
   );
   const name = crmName();
   const refusal = contactRefusal(lead);
+  const withdrew = refusal?.reason === "no_consent";
   if (refusal && !c?.first_sent_at)
-    return { text: refusal.reason === "no_consent" ? "Not sent: do not contact" : "Not sent: the seven-day window has closed" };
+    return { text: withdrew ? "Not sent: do not contact" : "Not sent: the seven-day window has closed" };
   if (!c) return { text: `Not sent to ${name} yet` };
   const at = c.last_sent_at?.toISOString();
   if (c.status === "failed")
-    return { text: `Failed: ${name} refused ${refusal ? "the update that they must not be contacted. Mark it there by hand" : "this lead"} (${c.last_error})` };
+    return { text: `Failed: ${name} refused ${withdrew ? "the update that they must not be contacted. Mark it there by hand" : "this lead"} (${c.last_error})` };
   if (refusal && c.stopped) return { text: `${name} told not to contact them`, at };
-  if (c.status === "pending" || refusal) {
-    const waiting = refusal ? `Waiting to tell ${name} not to contact them` : "Waiting to send";
+  // Their window closed. The CRM keeps the lead as it was last sent.
+  if (refusal && !withdrew) return { text: `Sent to ${name}. No more updates: the seven-day window has closed`, at };
+  if (c.status === "pending" || withdrew) {
+    const waiting = withdrew ? `Waiting to tell ${name} not to contact them` : "Waiting to send";
     return { text: c.last_error ? `${waiting}. The last try failed: ${WHY[c.last_error] ?? `${name} refused it (${c.last_error})`}` : waiting };
   }
   return { text: `Sent to ${name}`, at };

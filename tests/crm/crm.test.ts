@@ -147,11 +147,25 @@ describe("who may not be contacted", () => {
     expect(crm.leads.get(`91${PHONE}`)).toMatchObject({ do_not_contact: false, call_back_requested: true });
   });
 
-  test("a window that closes by itself is noticed", async () => {
+  test("a window that closes sends nothing more, and does not tell the CRM to stop", async () => {
+    await signIn("sales");
     await sentLead();
     await q("update leads set last_enquiry_at = now() - interval '8 days'");
+    expect(await syncCrm()).toMatchObject({ sent: 0, stopped: 0, waiting: 0 });
+    // A change of score after the window closed is not sent either.
+    await q("insert into crm_sync (lead_id, reason, next_try_at) select id, 'score', now() from leads on conflict (lead_id) do update set status = 'pending', version = crm_sync.version + 1, next_try_at = now()");
+    expect(await syncCrm()).toMatchObject({ sent: 0, stopped: 0, waiting: 0 });
+    expect(server.seen).toHaveLength(1);
+    expect(crm.leads.get(`91${PHONE}`)?.do_not_contact).not.toBe(true);
+    expect((await state()).text).toBe("Sent to TeleCRM. No more updates: the seven-day window has closed");
+  });
+
+  test("a withdrawal after the window closed is still told", async () => {
+    await sentLead();
+    await q("update leads set last_enquiry_at = now() - interval '8 days', consent_contact = false");
     expect(await syncCrm()).toMatchObject({ sent: 1, stopped: 1 });
-    expect(server.seen[1].body.fields.contact_consent).toBe("Do not contact. The seven-day window has closed.");
+    expect(server.seen[1].body.fields.contact_consent).toBe("Do not contact. They withdrew their consent.");
+    expect(crm.leads.get(`91${PHONE}`)).toMatchObject({ do_not_contact: true });
     expect(await syncCrm()).toMatchObject({ sent: 0, waiting: 0 });
   });
 
@@ -249,7 +263,7 @@ describe("faults", () => {
   test("a refused do-not-contact update is not tried for ever, and the desk says to do it by hand", async () => {
     await signIn("sales");
     await sentLead();
-    await q("update leads set last_enquiry_at = now() - interval '8 days'");
+    await q("update leads set consent_contact = false");
     server.reply = () => ({ status: 400, text: "INVALID_AUTO_UPDATE_LEAD_BODY" });
     for (let i = 0; i < 5; i++) await sync();
     expect(server.seen).toHaveLength(4);

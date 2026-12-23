@@ -493,8 +493,9 @@ Sends each lead that sales may contact to the customer's TeleCRM workspace, thro
 **What goes, and when.** About a minute after a buyer verifies their number, asks for a call back, downloads a cost
 sheet or changes their consent, or their score or strongest interest changes, the timer sends the lead. Several events
 make one send, and a lead with nothing new is not sent again. Only a buyer who agreed to contact and enquired in the
-last seven days goes. When consent is withdrawn, the seven days end or the buyer deletes their data, one last update
-ticks "do not contact"; nothing more goes until they may be contacted again. Sample leads never go. Nothing comes back
+last seven days goes. When consent is withdrawn or the buyer deletes their data, one last update ticks "do not
+contact"; nothing more goes until they may be contacted again. When the seven days end nothing more is sent and
+TeleCRM is not told to stop: the lead's consent field there says until when it may be contacted. Sample leads never go. Nothing comes back
 from TeleCRM: a status set there does not change our desk. We hold no name or email, so none is sent, and a name the
 team types there is never overwritten.
 
