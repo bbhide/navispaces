@@ -66,6 +66,9 @@ export default function config(phase: string): NextConfig {
     // A build folder of its own, so the browser tests never touch the build in .next. Keep it inside the project.
     // Next writes the folder's name into the TypeScript settings, so those can be a separate file too.
     ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
+    // On the server each release sits in a folder below one that also holds a lockfile, and Next would otherwise
+    // take that outer folder as the project. Builds and the server always start in the project's own folder.
+    turbopack: { root: process.cwd() },
     ...(process.env.NEXT_TSCONFIG ? { typescript: { tsconfigPath: process.env.NEXT_TSCONFIG } } : {}),
     // Cache Components is left off on purpose: with it, an address that is not in the catalogue streams a
     // "not found" page with status 200. This site needs a real 404 there. Catalogue pages call notFound() before
