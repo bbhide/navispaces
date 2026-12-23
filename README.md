@@ -27,10 +27,10 @@ To use `/desk` and `/admin` locally, add yourself as staff with the server stopp
 
 | Command | What it does |
 |---|---|
-| `npm test` | Runs the 442 tests (vitest, each file on its own in-memory database) |
+| `npm test` | Runs the 444 tests (vitest, each file on its own in-memory database) |
 | `npm run test:pg` | The same tests on a real Postgres at `TEST_DATABASE_URL` (default port 5433 on this computer, password `test`). Its user must be able to create databases |
-| `npm run test:e2e` | Browser tests in Chromium. 135 of them, 2 need the internet and are skipped unless asked for |
-| `npm run test:e2e:all` | The browser tests in all four browser profiles, 297 in all |
+| `npm run test:e2e` | Browser tests in Chromium. 136 of them, 2 need the internet and are skipped unless asked for |
+| `npm run test:e2e:all` | The browser tests in all four browser profiles, about 300 in all |
 | `npm run typecheck`, `npm run lint` | Type check and lint |
 | `npm run build && npm start` | The production build. `npm start` needs `OTP_KEY`, and `DATABASE_URL` or `ALLOW_EMBEDDED_DB=1` |
 | `npm run db:migrate` | Applies `db/migrations/` to the Postgres at `DATABASE_URL` |
