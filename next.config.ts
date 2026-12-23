@@ -87,8 +87,11 @@ export default function config(phase: string): NextConfig {
       const has = [{ type: "query" as const, key: "page", value: "(?<page>[2-9]|[1-9]\\d+)" }];
       return {
         beforeFiles: [
-          // The walkthrough files are in public/, which no page guards. Without the switch they are not there.
-          ...(process.env.DEMO_WALKTHROUGHS === "1" ? [] : [{ source: "/tours/:path*", destination: "/withheld" }]),
+          // The walkthrough files are in public/, which no page guards. They follow the rule in lib/site.ts
+          // (showDemoWalkthroughs): there on a demo, gone from a live build unless it asks for them.
+          ...(process.env.DEMO_WALKTHROUGHS === "1" || (process.env.DEMO_WALKTHROUGHS !== "0" && process.env.SITE_LIVE !== "1")
+            ? []
+            : [{ source: "/tours/:path*", destination: "/withheld" }]),
           { source: "/navi-mumbai/:node", has, destination: "/navi-mumbai/:node/page/:page" },
           { source: "/navi-mumbai/:node/:filter", has, destination: "/navi-mumbai/:node/:filter/page/:page" },
         ],

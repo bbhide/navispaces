@@ -306,7 +306,7 @@ and `TEST_DB_TEMPLATE` from it) and `NEXT_DIST_DIR` (another build folder, so tw
 | `SITE_URL` | Public address: links, sitemap, the same-site check on writes. Analytics load only for `https://navispaces.com` | Build | `https://navispaces.com` (`http://localhost:3000` outside `update.sh`) |
 | `SITE_LIVE` | `1` opens the site to search engines and removes the prototype banner | Build | Closed |
 | `CSP_ENFORCE` | `1` sends the Content-Security-Policy as a rule browsers obey | Build | Report-only: browsers log what it would block, and block nothing |
-| `DEMO_WALKTHROUGHS` | `1` shows the walkthrough made from a developer's plans. Staging only until permission is in writing | Build | Those pages and `/tours/` answer 404 |
+| `DEMO_WALKTHROUGHS` | The walkthrough made from a developer's plans, reachable by its link only. A demo build (no `SITE_LIVE`) has it unless this is `0`; a live build has it only with `1`, and only once permission is in writing | Build | There on a demo; on a live build those pages and `/tours/` answer 404 |
 | `NEXT_PUBLIC_*` | Public values compiled into pages. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` shows the Turnstile widget. May also be in `navispaces.env` | Build | No widget |
 | `DOMAIN` | Host name put into the nginx config | Deploy | `navispaces.com` |
 | `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) | Deploy | Port 80 serves the site |

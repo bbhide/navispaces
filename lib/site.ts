@@ -48,10 +48,13 @@ export const SITE = {
    */
   live: process.env.SITE_LIVE === "1",
   /**
-   * The walkthrough made from a real developer's plans stays off the public site until permission is in writing.
-   * Build with DEMO_WALKTHROUGHS=1 (staging) to show it. next.config.ts closes its file under /tours/ the same way.
+   * The walkthrough made from a real developer's plans. While the site is a demo (not built with SITE_LIVE=1) it is
+   * there, reachable by its link only, to show to developers: the owner's decision of 23 December 2026. A live build
+   * leaves it out until permission is in writing, unless it is built with DEMO_WALKTHROUGHS=1. DEMO_WALKTHROUGHS=0
+   * hides it on a demo too. next.config.ts closes its file under /tours/ by the same rule.
    */
-  showDemoWalkthroughs: process.env.DEMO_WALKTHROUGHS === "1",
+  showDemoWalkthroughs:
+    process.env.DEMO_WALKTHROUGHS === "1" || (process.env.DEMO_WALKTHROUGHS !== "0" && process.env.SITE_LIVE !== "1"),
   /** The agent registration number, or null until it is issued and set. */
   agentNumber,
   /** Shown at the foot of every page. */

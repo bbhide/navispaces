@@ -58,7 +58,7 @@ code. `lib/site.ts` is the one place that reads them.
 | Authors of the guides | Both guides say "author to be confirmed". They are drafts, so they are not on the site. Their worked example is a sample project and needs a real one before they are published (`content/guides`) |
 | Lawyer's review of the privacy notice, terms and consent wording (`LEGAL_APPROVED=1` once done) | The first two say "Draft, awaiting legal review" |
 | Lawyer's view on a contact button on projects the team has no mandate for | Project pages |
-| Written permission for developer images, plans, brochures and walkthroughs | Pictures stay hidden without it. The Kalpataru walkthrough is off the public site |
+| Written permission for developer images, plans, brochures and walkthroughs | Pictures stay hidden without it. The Kalpataru walkthrough is on the demo site by its link only (owner's decision, 23 December 2026) and is left out of a live build |
 | Names and phone numbers for on call, data owner and lawyer | Runbook in `DEPLOYMENT.md` |
 | A contact for reporting faults | `HANDOVER.md` |
 | Staff names, work emails and roles | Staff list and Cloudflare Access |
