@@ -52,11 +52,52 @@ healthy() {
   return 1
 }
 
+# A release made from the code that ran inside /srv/navispaces before there were releases (update.sh, adopt_old_build).
+# That code has no /api/health and does not know what the migrations changed.
+is_old_code() { [ -f "$1/.before-releases" ]; }
+
+# answers <release>: it is up, as far as that release can say.
+answers() {
+  if ! is_old_code "$1"; then healthy "$(cat "$1/RELEASE" 2>/dev/null)"; return; fi
+  for _ in $(seq "$HEALTH_TRIES"); do
+    if curl -fsS -m 10 -o /dev/null "$LOCAL/" 2>/dev/null; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+# Restarts the app on whatever `current` points to. The migrations took away the column in which the old code keeps
+# sign-in codes, so without this nobody could sign in or ask for a call back on it. Nothing is deleted, and the new
+# code does not use that table, so going forward again needs nothing.
+restart_app() {
+  local data
+  if is_old_code "$CURRENT"; then
+    data=$(envget "$APP_ENV" DATA_DIR)
+    data="${data:-/var/lib/navispaces}/pg"
+    # Only one process can open the built-in database.
+    sudo systemctl stop navispaces || true
+    if sudo test -d "$data"; then
+      (cd / && sudo -u navispaces node --input-type=module -e '
+        const { PGlite } = await import(process.argv[1]);
+        const pg = new PGlite(process.argv[2]);
+        await pg.exec(`do $$ begin
+          if exists (select 1 from information_schema.columns where table_name = $t$otps$t$ and column_name = $t$code_hash$t$) then
+            alter table otps add column if not exists code text;
+            alter table otps alter column code_hash drop not null;
+          end if;
+        end $$`);
+        await pg.close();' "$(readlink -f "$CURRENT")/node_modules/@electric-sql/pglite/dist/index.js" "$data") ||
+        warn "the database could not be prepared for the old code. Sign-in may fail on it."
+    fi
+  fi
+  sudo systemctl restart navispaces || true
+}
+
 # serving_again <release>: after putting it back, waits for it, so that the script does not end while the site is down.
 serving_again() {
   local sha
   sha=$(cat "$1/RELEASE" 2>/dev/null || true)
-  if [ -n "$sha" ] && healthy "$sha"; then
+  if [ -n "$sha" ] && answers "$1"; then
     echo "$sha is serving again." >&2
   else
     warn "${sha:-the previous release} was put back but does not answer. The site may be down."

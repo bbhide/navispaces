@@ -13,7 +13,7 @@ set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 WORK="${WORK:-${TMPDIR:-/tmp}/nsx-deploy}"
-SERVER=nsx-deploy-server
+SERVER="${SERVER:-nsx-deploy-server}"
 STORE=nsx-deploy-minio
 NET=nsx-deploy-net
 IMAGE=nsx-deploy-image
@@ -69,7 +69,7 @@ change() {
 }
 undo() { commit revert --no-edit HEAD >/dev/null && git -C "$WORK/code" push -q origin main; }
 
-# doc_steps <heading> <folder>: the bash blocks under a heading of DEPLOYMENT.md, as 1.sh, 2.sh and so on.
+# doc_steps <heading> <folder> [file]: the bash blocks under a heading of DEPLOYMENT.md, as 1.sh, 2.sh and so on.
 doc_steps() {
   rm -rf "$2"
   mkdir -p "$2"
@@ -78,7 +78,7 @@ doc_steps() {
     !on { next }
     /^ *```bash/ { n++; block = 1; match($0, /^ */); indent = RLENGTH; next }
     /^ *```/ { block = !block; next }
-    block && n { print substr($0, indent + 1) > (dir "/" n ".sh") }' "$REPO/DEPLOYMENT.md"
+    block && n { print substr($0, indent + 1) > (dir "/" n ".sh") }' "${3:-$REPO/DEPLOYMENT.md}"
 }
 doc_step() { docker exec -i -u ubuntu -w /home/ubuntu "$SERVER" bash -c 'cat >/tmp/step.sh; bash -e /tmp/step.sh </dev/null' <"$1"; }
 prepare() { docker exec -i "$SERVER" bash -c "mkdir -p '/opt/rehearsal$(dirname "$1")'; cat >'/opt/rehearsal$1'"; }
@@ -191,10 +191,10 @@ step_jobs() {
 }
 serving_soon() { for _ in $(seq 30); do if through_nginx; then return 0; fi; sleep 1; done; return 1; }
 
-# polled <command...>: asks nginx for /api/health once a second meanwhile and says how long it did not answer.
+# polled <command...>: asks nginx for /api/health (or $POLL) five times a second meanwhile and says when it did not answer.
 polled() {
   local code
-  docker exec -d "$SERVER" bash -c 'rm -f /tmp/poll; while [ ! -e /tmp/poll-stop ]; do echo "$(date +%T) $(curl -s -m 1 -o /dev/null -w "%{http_code}" http://navispaces.com/api/health)" >>/tmp/poll; sleep 1; done; rm /tmp/poll-stop'
+  docker exec -d "$SERVER" bash -c 'rm -f /tmp/poll; while [ ! -e /tmp/poll-stop ]; do echo "$(date +%s.%N) $(curl -s -m 5 -o /dev/null -w "%{http_code}" http://navispaces.com'"${POLL:-/api/health}"')" >>/tmp/poll; sleep 0.2; done; rm /tmp/poll-stop'
   "$@"
   code=$?
   sleep 3
@@ -208,8 +208,9 @@ polled() {
 # gap <most seconds> <when>: the longest time without an answer in the last polled run.
 gap() {
   local n
-  n=$(awk '$2 != 200 { n++; if (n > max) max = n; next } { n = 0 } END { print max + 0 }' "$WORK/logs/poll")
-  if [ "$n" -le "$1" ]; then result pass "no answer for $n seconds $2"; else result FAIL "no answer for $n seconds $2"; fi
+  # From the first question without an answer to the next one with, or to the end.
+  n=$(awk '$2 != 200 { if (!from) from = $1; if ($1 - from > max) max = $1 - from; next } from { if ($1 - from > max) max = $1 - from; from = 0 } END { printf "%.1f", max }' "$WORK/logs/poll")
+  if awk -v n="$n" -v most="$1" 'BEGIN { exit !(n <= most) }'; then result pass "no answer for $n seconds $2"; else result FAIL "no answer for $n seconds $2"; fi
 }
 step_second() {
   say "A second release"
@@ -376,6 +377,9 @@ step_down() {
   printf 'drop database if exists %s with (force);\ndrop database if exists %s_restored with (force);\n' "$DB" "$DB" | psql_on postgres >/dev/null 2>&1
   return 0
 }
+
+# upgrade.sh reads this file for the helpers above and has its own steps.
+if [ "${BASH_SOURCE[0]}" != "$0" ]; then return 0; fi
 
 # Two at once would change the same server under each other.
 mkdir "$WORK/running" 2>/dev/null || { echo "another rehearsal is running. If not, remove $WORK/running" >&2; exit 1; }

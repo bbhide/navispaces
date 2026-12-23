@@ -8,9 +8,9 @@ page for page. That is set in `deploy/nginx.conf`.
 This repo is public, so the server address and every secret are left out on purpose. Commands below use `SERVER` for
 the server's IP address, which is on the instance page in the Lightsail console.
 
-**Not yet run on a server:** the releases layout, rollback, TLS and backups have run only in the container under
-"Rehearse on a laptop". The Cloudflare script, staging and the recovery procedure have not run at all. Try each on
-staging first and fix this file.
+**Not yet run on a server:** the releases layout, the first release, rollback, TLS and backups have run only in the
+container under "Rehearse on a laptop". The Cloudflare script, staging and the recovery procedure have not run at all.
+Try each on staging first and fix this file.
 
 ## How it fits together
 
@@ -76,33 +76,93 @@ working: add first, remove in a later release.
 
 ### The first release with this layout
 
-The server as it is today builds and runs inside `/srv/navispaces`. The next ordinary `update.sh` moves it: the old
-script pulls, hands over to the new one, which builds under `releases/` while the old build keeps serving, then
-changes the service to run from `current`. If the new release does not pass the health check, the old service file is
-put back and the old build serves again. The old `.next` and `node_modules` are removed on the release after that.
+The server as it is today builds and runs inside `/srv/navispaces`. The next ordinary `update.sh` moves it, with no
+extra step: the old script pulls and hands over to the new one, which
+
+1. keeps the running build, with its own code, as a release (`releases/<old commit>`), so that it can be gone back to;
+2. builds the new release while the old one keeps serving;
+3. switches, and installs the new service file, nginx config and timers;
+4. removes the old `.next` and `node_modules` from the clone.
+
+If the new release does not pass its checks, the old code is put back by itself.
 
 ### Before the first release of this branch
 
-The release changes what the app needs, so do these **before** it, in this order:
+Rehearsed in a container on 23 December 2026, not on the server. The release changes what the app needs, so do these
+**before** it, in this order:
 
-1. Take a backup by hand and copy it off the server (the database changes are not undone by the fallback):
+1. Take a backup by hand. The database is changed as the new code first opens it, and no rollback undoes that:
 
    ```bash
    sudo systemctl stop navispaces; sudo tar -czf ~/navispaces-$(date +%F).tar.gz -C /var/lib navispaces; sudo systemctl start navispaces
    ```
 
-2. Add to `/etc/navispaces.env`: `OTP_KEY` (`openssl rand -hex 32`), `JOB_KEY` (`openssl rand -hex 16`), and either
-   the `MSG91_*` and Turnstile settings with `SMS_SENDER=msg91`, or, only while the site is a demo, `ALLOW_SCREEN_OTP=1`
-   with `SCREEN_OTP_NUMBERS`. Without one of these, nobody can sign in. See "Sign-in while the site is a demo".
-3. While the site is a demo on the built-in database, add `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1` to the same file.
-   Without the first the app **refuses to start** unless `DATABASE_URL` is set, and `update.sh` puts the old release
-   back. Without the second an empty database stays empty instead of filling with the invented projects, and `update.sh`
-   puts the old release back for that too, naming the setting. Remove both
+   Copy it off the server, from the laptop. It contains phone numbers, so store it somewhere private:
+
+   ```bash
+   scp "ubuntu@SERVER:navispaces-*.tar.gz" .
+   ```
+
+2. Check the server:
+
+   ```bash
+   git -C /srv/navispaces status --short                              # prints nothing
+   node --version                                                     # v22 or newer
+   grep -c set_real_ip_from /etc/nginx/conf.d/cloudflare-realip.conf   # about 20
+   df -h /srv                                                         # at least 4 GB available. Each release takes about 1 GB
+   ```
+
+   If the third says the file is missing, make it: "Set up a new server", step 4.
+
+3. Add to `/etc/navispaces.env` (`sudo nano /etc/navispaces.env`): `OTP_KEY` (`openssl rand -hex 32`), `JOB_KEY`
+   (`openssl rand -hex 16`), and either the `MSG91_*` and Turnstile settings with `SMS_SENDER=msg91`, or, only while the
+   site is a demo, `ALLOW_SCREEN_OTP=1` with `SCREEN_OTP_NUMBERS`. Without one of these, nobody can sign in. See
+   "Sign-in while the site is a demo". **Leave `DESK_KEY` there**: the new code ignores it, but the old code needs it if
+   you go back. Remove it a few releases later.
+4. While the site is a demo on the built-in database, add `ALLOW_EMBEDDED_DB=1` and `ALLOW_SAMPLE=1` to the same file.
+   Without the first, or without `OTP_KEY`, `update.sh` stops before building and names what is missing. Without the
+   second there are no projects, so `update.sh` puts the old release back and names the setting. Remove both
    lines on the day `DATABASE_URL` is set: with them gone, a lost `DATABASE_URL` stops the site instead of moving it,
-   unnoticed, to an empty local database.
-4. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
-   closed to everyone.
-5. Release, then add the first admin ("Staff").
+   unnoticed, to an empty local database. **Do not set `DATABASE_URL` for this release:** the leads are in the built-in
+   database, and nothing copies them to Postgres.
+5. Set up Cloudflare Access (below) and add `CF_ACCESS_TEAM` and `CF_ACCESS_AUD`. Until then `/desk` and `/admin` are
+   closed to everyone: the old desk key no longer opens them.
+6. Bring this branch into `main`, push, wait for GitHub Actions to go green, and release as always:
+
+   ```bash
+   ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
+   ```
+
+   Among the output, in this order:
+
+   ```
+   the running build is kept as release <old commit>
+   nginx config updated
+   deployed <new commit and its message>
+   ```
+
+   Warnings that the Cloudflare cache was not cleared, that CI was not checked, and that backups, the import or
+   `ALERT_WEBHOOK` are not set up are expected until those are. A line starting `Stopped:` means the old site is still
+   the one being served, unless it says otherwise. Correct what it names and run the same command again.
+7. Check, on the server:
+
+   ```bash
+   curl -s http://127.0.0.1:3000/api/health             # "ok":true, the new commit, "database":"pglite"
+   /srv/navispaces/deploy/rollback.sh --list             # two releases, the new one marked (live)
+   systemctl list-timers 'navispaces-*' --no-pager       # retention, monitor, escalate, alerts; backup and import once set up
+   ```
+
+   Then "Check a release", with `--expect blocked`.
+8. Add the first admin ("Staff"), and set up nightly backups ("Backups").
+
+What to expect: leads, visits, events and the consent record all carry over. Everyone is signed out once, because
+sign-ins are now stored in another form. The site keeps serving during the build and does not answer for a second or so
+at the switch. When the first release was made to fail, the site was down for about a second with `ALLOW_SAMPLE`
+missing, and for 31 seconds with an app that would not start. The old code was then back with its data.
+
+**To go back to the old code** after this release: `/srv/navispaces/deploy/rollback.sh`. It keeps everything that came in
+meanwhile, and prepares the database so that sign-in works on the old code. People sign in once more, and the scheduled
+jobs fail until a newer release is live. `update.sh` goes forward again.
 
 ### Sign-in while the site is a demo
 
@@ -148,11 +208,12 @@ git revert --no-edit HEAD && git push
 ### Rehearse on a laptop
 
 `deploy/rehearsal/rehearse.sh` runs the set-up, release, rollback, backup and go-live steps of this file for real in a
-throwaway Ubuntu container with systemd and nginx, and prints what passed. Run it after changing this file, `deploy/`
-or `scripts/*.sh`. It takes the last commit of the branch you are on, with your working copy of `deploy/` and
-`scripts/*.sh`. It needs Docker with 6 GB of free disk, the image `minio/minio`, and a Postgres 16 container (the
-comment at its top says how to name it). It contacts neither the server nor GitHub, and cannot show how the real server,
-Cloudflare or real certificates behave.
+throwaway Ubuntu container with systemd and nginx, and prints what passed. Run it after changing this file, `deploy/` or
+`scripts/*.sh`. `deploy/rehearsal/upgrade.sh` does the same for the first release onto a server that runs the old code
+(`OLD=<commit>` names that code once `main` has moved on). It takes the last commit of the branch you are on, with your
+working copy of `deploy/` and `scripts/*.sh`. It needs Docker with 6 GB of free disk, the image `minio/minio`, and a
+Postgres 16 container (the comment at its top says how to name it). It contacts neither the server nor GitHub, and
+cannot show how the real server, Cloudflare or real certificates behave.
 
 ## Check a release
 
@@ -637,7 +698,7 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    sudo install -d -m 755 /etc/apt/keyrings
    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-   sudo apt-get update && sudo apt-get install -y nodejs nginx rsync
+   sudo apt-get update && sudo apt-get install -y nodejs nginx
    ```
 
 3. Get the code and create the app's user and settings file.
@@ -650,7 +711,7 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
    sudo nano /etc/navispaces.env     # see "Environment variables"
    ```
 
-   The least it needs is `OTP_KEY`, `JOB_KEY`, and either `DATABASE_URL` or, for a demo, the settings in steps 2 and 3
+   The least it needs is `OTP_KEY`, `JOB_KEY`, and either `DATABASE_URL` or, for a demo, the settings in steps 3 and 4
    of "Before the first release of this branch". Without them the first release is refused. If any setting for
    `/etc/navispaces-deploy.env` is wanted, make that file the same way.
 
@@ -677,7 +738,7 @@ For a clean Ubuntu 24.04 server, as `ubuntu`.
 6. Open ports 443 (and 80, until `HTTPS_ONLY=1`) in the Lightsail firewall, then point the Cloudflare A record at the
    server.
 
-To move existing leads, restore a backup (above).
+To move existing leads, restore a backup (above). A backup of the built-in database does not go into Postgres.
 
 ## Go-live day
 
@@ -689,8 +750,9 @@ The day before:
 1. **Back up** by hand and confirm the copy is off the server: `sudo systemctl start navispaces-backup`.
 2. **`/etc/navispaces.env`, add:** `DATABASE_URL`, `SMS_SENDER=msg91` with `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` and
    `TURNSTILE_SECRET`, `ALERT_WEBHOOK`, `INDEXNOW_KEY`, `CF_ACCESS_TEAM`, `CF_ACCESS_AUD`, the `EMAIL_*`, `WHATSAPP_*`,
-   `R2_*` and `CF_*` settings that are in use. `OTP_KEY` and `JOB_KEY` stay. Try each service by hand before the
-   release ("Connect the outside services").
+   `R2_*` and `CF_*` settings that are in use. **Real leads in the built-in database are not copied to Postgres.** They
+   stay in `/var/lib/navispaces`, unseen by the site. There is no script for moving them yet, so settle that first.
+   `OTP_KEY` and `JOB_KEY` stay. Try each service by hand before the release ("Connect the outside services").
 3. **The same file, remove:** `ALLOW_EMBEDDED_DB`, `ALLOW_SAMPLE`, `ALLOW_SCREEN_OTP`, `SCREEN_OTP_NUMBERS`.
 4. **`/etc/navispaces-deploy.env`, add:** every client fact in the table below, and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`.
    Remove `DEMO_WALKTHROUGHS` if it is there. Leave `SITE_LIVE` and `CSP_ENFORCE` out for now.

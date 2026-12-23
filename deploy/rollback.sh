@@ -29,15 +29,16 @@ main() {
   sha=$(cat "$target/RELEASE")
 
   point_at "$target"
-  sudo systemctl restart navispaces || true
-  if ! healthy "$sha"; then
+  restart_app
+  if ! answers "$target"; then
     point_at "$live"
-    sudo systemctl restart navispaces || true
+    restart_app
     serving_again "$live"
-    die "the earlier release did not pass /api/health, so the current one was put back."
+    die "the earlier release did not answer, so the current one was put back."
   fi
   echo "$live" >"$RELEASES/.previous"
   purge_cache
+  if is_old_code "$target"; then warn "this is the code from before there were releases. Everyone signs in again, and the scheduled jobs fail until a newer release is live."; fi
   echo "rolled back to $sha"
 }
 

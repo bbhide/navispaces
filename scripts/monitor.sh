@@ -73,7 +73,7 @@ mode = parse_qs(u.query).get("sslmode")
 if mode: v["PGSSLMODE"] = mode[0]
 for k, x in v.items():
     if x: print("export %s=%s" % (k, shlex.quote(str(x))))') || { fault sms "sign-in codes could not be counted."; return 0; }
-  sent=$(eval "$pgenv" && PGCONNECT_TIMEOUT=10 psql -XtAc "select count(*) from otp_sends where created_at > now() - interval '24 hours'")
+  sent=$(eval "$pgenv" && PGCONNECT_TIMEOUT=10 psql -XtAc "select count(*) from otp_sends where refused_at is null and created_at > now() - interval '24 hours'")
   if ! [[ "$sent" =~ ^[0-9]+$ ]]; then fault sms "sign-in codes could not be counted."; return 0; fi
   if [ $((sent * 5)) -ge $((cap * 4)) ]; then fault sms "$sent sign-in codes in 24 hours, against a ceiling of $cap."; fi
 }

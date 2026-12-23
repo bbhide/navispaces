@@ -77,6 +77,44 @@ check_ci() {
   esac
 }
 
+# Without these the app refuses to start. Asked before anything is built or restarted.
+check_app_settings() {
+  local missing=""
+  [ -n "$(envget "$APP_ENV" OTP_KEY)" ] || missing=" OTP_KEY"
+  if [ -z "$(envget "$APP_ENV" DATABASE_URL)" ] && [ "$(envget "$APP_ENV" ALLOW_EMBEDDED_DB)" != 1 ]; then
+    missing="$missing DATABASE_URL (or, for a demo only, ALLOW_EMBEDDED_DB=1)"
+  fi
+  if [ -n "$missing" ]; then die "the app cannot start without these in $APP_ENV:$missing. See DEPLOYMENT.md, \"Before the first release of this branch\". The site was not touched."; fi
+}
+
+# Before there were releases the app was built and run inside the clone itself. By now git has replaced the code around
+# that build, and it would not start in the new code. So on the first run it becomes a release like any other, with its
+# own code beside it, which a failed release or rollback.sh can go back to.
+adopt_old_build() {
+  local commit sha="" rel
+  if [ -n "$(live_release)" ] || [ ! -f "$APP/.next/BUILD_ID" ] || [ ! -d "$APP/node_modules" ]; then return 0; fi
+  # The last commit this clone was on that did not have releases yet.
+  for commit in $(git log -g --format=%H HEAD); do
+    if ! git cat-file -e "$commit:deploy/lib.sh" 2>/dev/null; then sha=$(git rev-parse --short=12 "$commit"); break; fi
+  done
+  if [ -z "$sha" ]; then warn "the code of the running build was not found, so there is no going back to it."; return 0; fi
+  rel="$RELEASES/$sha"
+  sudo rm -rf "$rel"
+  mkdir -p "$rel"
+  git archive "$sha" | tar -x -C "$rel"
+  # Links, not copies: it is most of a gigabyte.
+  cp -al "$APP/node_modules" "$rel/node_modules"
+  if [ -d "$APP/public/maplibre" ]; then cp -a "$APP/public/maplibre" "$rel/public/"; fi
+  sudo cp -a "$APP/.next" "$rel/.next"
+  echo "$sha" >"$rel/RELEASE"
+  touch "$rel/.before-releases" "$rel/.built"
+  point_at "$rel"
+  # The running app is left alone. If it restarts from now on, it starts from here.
+  sudo install -m 644 "$APP/deploy/navispaces.service" "$UNIT"
+  sudo systemctl daemon-reload
+  echo "the running build is kept as release $sha"
+}
+
 # Builds in its own folder. The running app is not touched, and a failure leaves nothing behind.
 build() {
   local rel=$1 sha=$2 site_url database_url line name value
@@ -119,7 +157,8 @@ build() {
   trap - EXIT
   # Pages cached or left open from the previous release still ask for its scripts for a while.
   if [ -d "$CURRENT/.next/static" ]; then
-    rsync -a --ignore-existing "$CURRENT/.next/static/" "$rel/.next/static/"
+    # Not rsync: a server set up before releases does not have it.
+    tar -C "$CURRENT/.next/static" -cf - . | tar -C "$rel/.next/static" --skip-old-files -xpf -
     find "$rel/.next/static" -type f -mtime +14 -delete
   fi
   touch "$rel/.built"
@@ -143,8 +182,7 @@ has_projects() {
 }
 
 # Switches to a release and restarts. If it does not come up healthy, puts back the link and the
-# service file as they were. On the first run after the move to releases, "as they were" is the old
-# service file, which runs the old build still sitting in /srv/navispaces, so the site comes back.
+# service file as they were.
 activate() {
   local rel=$1 sha=$2 was old_unit=""
   was=$(live_release)
@@ -172,7 +210,7 @@ activate() {
     sudo install -m 644 "$old_unit" "$UNIT"
     sudo systemctl daemon-reload
   fi
-  sudo systemctl restart navispaces || true
+  restart_app
   if [ -n "$was" ]; then serving_again "$was"; fi
   # Nearly a gigabyte each: a few failed tries would fill a small disk.
   if [ "$was" != "$rel" ]; then sudo rm -rf "$rel"; fi
@@ -296,7 +334,7 @@ prune() {
 }
 
 main() {
-  local sha full rel live had_releases=0
+  local sha full rel live
   cd "$APP"
   exclude_releases
   if [ "${1:-}" != "--pulled" ]; then
@@ -309,13 +347,15 @@ main() {
     exec "$APP/deploy/update.sh" --pulled
   fi
 
-  check_realip
-  check_required_facts
   lock
+  # First, because git has just replaced the code around the running build: even a restart would fail.
+  adopt_old_build
+  check_realip
+  check_app_settings
+  check_required_facts
   full=$(git rev-parse HEAD)
   sha=$(git rev-parse --short=12 HEAD)
   live=$(live_release)
-  if grep -q '^WorkingDirectory=.*/current$' "$UNIT" 2>/dev/null; then had_releases=1; fi
 
   if [ -n "$live" ] && [ "$(cat "$live/RELEASE" 2>/dev/null)" = "$sha" ] && [ "${REBUILD:-}" != 1 ]; then
     # Nothing to build. Server settings and config may still have changed, so carry on.
@@ -338,8 +378,8 @@ main() {
   check_sign_in
   check_facts
   prune
-  # The old in-place build is the fallback for the first switch only. Remove it on a later run.
-  if [ "$had_releases" = 1 ]; then sudo rm -rf "$APP/.next" "$APP/node_modules"; fi
+  # What was built here before there were releases. adopt_old_build kept its own copy.
+  sudo rm -rf "$APP/.next" "$APP/node_modules"
   echo "deployed $(git log --oneline -1)"
 }
 
