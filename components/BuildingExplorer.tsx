@@ -58,7 +58,7 @@ export function BuildingExplorer({ project: p }: { project: Project & Charges })
   const chosen = flat === null ? null : plate.flats[flat];
 
   return (
-    <div className="tour">
+    <div className="tour" data-tool="building">
       <div className="tour-stage">
         <div className="tour-bar">
           <div className="seg" role="group" aria-label="What to show">

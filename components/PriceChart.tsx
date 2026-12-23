@@ -29,7 +29,7 @@ export function PriceChart({ project, locality, localityName, label = "This proj
   const first = project[0], last = project[project.length - 1];
   const change = Math.round((last.rate / first.rate - 1) * 100);
   return (
-    <figure className="chart">
+    <figure className="chart" data-tool="price_history">
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Price per square foot from ${month(first.date)} to ${month(last.date)}`}>
         {ticks.map((y) => (
           <g key={y}>

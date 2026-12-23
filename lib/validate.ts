@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { normalisePhone } from "./session";
+import { isTool } from "./interest";
 import { SITE } from "./site";
 
 const PHONE_ERROR = "Enter a 10-digit Indian mobile number.";
@@ -32,11 +33,18 @@ export const consentBody = z.object({ contact: z.boolean().optional(), alerts: z
 
 export const callbackBody = z.object({ slug, channel: z.enum(["call", "whatsapp"]).default("call") });
 
-export const eventBody = z.object({
-  type: z.enum(["project_view", "long_view", "dwell", "compare", "investor_view", "search"]),
-  slug,
-  meta: z.record(z.string(), z.unknown()).nullish(),
-});
+/** Seconds of reading since the last piece. The page sends about 30 at a time. */
+const readingPiece = z.object({ seconds: z.number().int().min(1).max(60) });
+
+export const eventBody = z
+  .object({
+    type: z.enum(["project_view", "long_view", "dwell", "tool", "compare", "investor_view", "search"]),
+    slug,
+    meta: z.record(z.string(), z.unknown()).nullish(),
+  })
+  .refine((e) => e.type !== "dwell" || (e.slug && readingPiece.safeParse(e.meta).success))
+  // The walkthroughs are not pages of a project in the catalogue.
+  .refine((e) => e.type !== "tool" || (isTool(e.meta?.tool) && (e.slug || e.meta?.tool === "walkthrough")));
 
 type Parsed<T> = { data: T; error?: undefined } | { data?: undefined; error: Response };
 

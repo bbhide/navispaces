@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { q, type Query as Q } from "./db";
+import { q, tx, type Query as Q } from "./db";
+import { indiaDay } from "./format";
+import { READING_CAP_SECONDS } from "./interest";
 import { rescoreLead } from "./score";
 
 const DAY = 60 * 60 * 24;
@@ -141,6 +143,29 @@ export async function record(
   leadId: string | null = null,
 ) {
   const lead = await insertEvent(q, visitor, type, slug, meta, leadId);
+  if (lead) await rescore(lead);
+}
+
+/**
+ * Adds reading time. One browser's day on one project is one row that grows, up to the cap, so a long read neither
+ * fills the timeline nor uses up the day's events. The row carries the time of the latest piece.
+ */
+export async function recordReading(visitor: string, slug: string, seconds: number) {
+  const lead = await tx(async (run) => {
+    // Two tabs sending at once must not both start the day's row.
+    await run("select pg_advisory_xact_lock(hashtext($1))", [`${visitor} ${slug}`]);
+    const [today] = await run<{ id: number; seconds: number; lead_id: string | null }>(
+      `select e.id, (e.meta->>'seconds')::int as seconds, v.lead_id from events e join visitors v on v.id = e.visitor_id
+       where e.visitor_id = $1 and e.type = 'dwell' and e.slug = $2 and e.created_at >= $3::timestamptz
+       order by e.id desc limit 1`,
+      [visitor, slug, `${indiaDay()}T00:00:00+05:30`],
+    );
+    if (!today) return insertEvent(run, visitor, "dwell", slug, { seconds }, null);
+    if (today.seconds >= READING_CAP_SECONDS) return null;
+    const total = Math.min(READING_CAP_SECONDS, today.seconds + seconds);
+    await run("update events set meta = $2, created_at = now() where id = $1", [today.id, JSON.stringify({ seconds: total })]);
+    return today.lead_id;
+  });
   if (lead) await rescore(lead);
 }
 

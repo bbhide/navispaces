@@ -117,6 +117,13 @@ code. `lib/site.ts` is the one place that reads them.
 - A change made by the import can take about a minute to show, and Cloudflare may keep a page for 10 minutes.
 - A real project's page is hidden when it has not been checked for 45 days. For a Register page that means the date its
   record was read, so the import must keep running.
+- **Interest by project** starts with visits made after this release: earlier visits have no reading time or tools, and the
+  desk says "Not recorded". Reading time is what one browser reports, at most 30 minutes a day for each project. The levels
+  and points are first guesses, to be tuned against real bookings. Looking at a list or a picture without pressing it is not
+  seen, and nor is a QR code scanned with another phone. There is no share button to record. Demo walkthroughs count as a
+  tool in the score but are not in the table, because they do not belong to a project in the catalogue.
+- Reading time is sent every 30 seconds, and each piece counts towards the limit of 5,000 events a day from one network
+  address. If many buyers share one address (an office, a mobile network), some of their activity can go unrecorded.
 - No alerts are sent between 21:00 and 09:00 India time, and at most 2 a day to one buyer.
 - No result of the load test on staging, the recovery rehearsal or the outside security review is recorded yet.
 - The browser tests do not run against the live site. `scripts/check-release.sh --expect live` checks it with plain

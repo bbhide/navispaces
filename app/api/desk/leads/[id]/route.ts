@@ -6,7 +6,7 @@ import { rescoreLead } from "@/lib/score";
 import { requireStaff } from "@/lib/staff";
 import { refuseOtherOrigin } from "@/lib/validate";
 import { STATUSES, type DeskDetail, type DeskEvent, type DeskNote } from "@/components/desk/types";
-import { fail, findLead, NO_STORE, readBody, toDeskLeads } from "../../_lib";
+import { fail, findLead, interestFor, NO_STORE, readBody, toDeskLeads } from "../../_lib";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -35,8 +35,10 @@ export async function GET(_req: Request, ctx: Ctx) {
     "select n.id, s.name, n.body, n.created_at from lead_notes n join staff s on s.id = n.staff_id where n.lead_id = $1 order by n.id desc",
     [id],
   );
+  const interest = await interestFor([id]);
   const out: DeskDetail = {
-    lead: (await toDeskLeads([row]))[0],
+    lead: (await toDeskLeads([row], interest))[0],
+    interest: interest.get(id) ?? [],
     timeline,
     notes: notes.map((n): DeskNote => ({ id: n.id, author: n.name, text: n.body, at: n.created_at.toISOString() })),
   };

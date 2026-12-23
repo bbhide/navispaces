@@ -204,7 +204,7 @@ export default async function ProjectPage({ params }: Params) {
           <h2>What is nearby</h2>
           <div className="where">
             <ProjectMap project={{ slug: p.slug, name: p.name, lat: p.lat, lon: p.lon, towers: p.towers, floors: p.floors }} places={mapPlaces} />
-            <div className="near">
+            <div className="near" data-tool="nearby">
               <h3>Stations</h3>
               {near.stations.length === 0 && <p className="small muted">No station within range.</p>}
               <ul>{near.stations.map((s) => <li key={s.name + s.km}><span>{stationName(s.name)}{s.mode === "metro" ? " (metro)" : ""}</span><span>{distance(s.km)}</span></li>)}</ul>
@@ -232,7 +232,7 @@ export default async function ProjectPage({ params }: Params) {
 
         <section className="section" id="rera">
           <h2>MahaRERA registration</h2>
-          <div className="rera-list">
+          <div className="rera-list" data-tool="rera">
             {registrations.map((h) => (
               <div className="rera" key={h.id}>
                 {h.qr && <div dangerouslySetInnerHTML={{ __html: h.qr }} />}

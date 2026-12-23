@@ -14,8 +14,22 @@
 .desk-h { margin: 1.25rem 0 0.6rem; }
 .desk-foot { margin-top: 1rem; }
 
+.desk-interest { margin-bottom: 1.5rem; }
+.desk-interest th small { display: block; font-weight: 400; }
+.desk-interest td { white-space: normal; font-size: 0.9rem; }
+
 /* Phones: the lead is below the list, so there is a way back up. */
 .desk-back { display: none; }
 @media (max-width: 860px) {
   .desk-back { display: block; margin: 0 0 0.75rem; font-size: 0.875rem; }
+}
+/* Each project becomes a block, with the heading of each figure beside it. */
+@media (max-width: 560px) {
+  .desk-interest thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .desk-interest, .desk-interest tbody, .desk-interest tr, .desk-interest tbody th { display: block; }
+  .desk-interest tr { padding: 0.5rem 0; border-bottom: 1px solid var(--line); }
+  .desk-interest tr:last-child { border-bottom: 0; }
+  .desk-interest tbody th, .desk-interest td { border: 0; padding: 0.2rem 0.8rem; }
+  .desk-interest td { display: grid; grid-template-columns: 7rem 1fr; gap: 0.6rem; }
+  .desk-interest td::before { content: attr(data-label); color: var(--slate); }
 }

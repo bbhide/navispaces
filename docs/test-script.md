@@ -134,6 +134,9 @@ Open the test site address with `/desk` at the end.
 | 7.5 | Change "Status" to "Contacted" and "Owner" to yourself. | The list shows the new status and owner. | |
 | 7.6 | Type in "Add a note" and press "Save note". | The note appears with your name and the time. There is no way to edit or remove it. | |
 | 7.7 | Filter by "Status" and by "Owner". Then type the last 4 digits of the number in "Last digits or project name" and press "Search". | The list shows only matching leads. | |
+| 7.7a | In a private window that is signed in, open Karnala Heights and scroll through it for three minutes. Move the floor slider, then press "Neighbourhood" on the map. Close the tab. On the desk, open that lead. | "Interest by project" has Karnala Heights with about 3 minutes, and "cost calculator" and "nearby places" under "Tools used". The list says "Most interested in: Karnala Heights". | |
+| 7.7b | Look at "Why this score" and "What they did, newest first" for that lead. | Reasons like "Read Karnala Heights for 3 minutes" and "Used 2 tools". One line for the reading and one for the tools, not many. | |
+| 7.7c | Open a project page and leave it alone for five minutes without touching anything. Look at the lead again. | At most about a minute was added for that project. | |
 | 7.8 | Keep the desk open. On another phone or a private window, sign in with number B (with the first box **not** ticked). | The new lead appears within about 15 seconds with the tag "New". | |
 | 7.9 | Press that new lead. | "Do not contact. They did not agree to calls or WhatsApp." There is no "Show the number" button. | |
 | 7.10 | Look for an export button. | There is none for `sales`. | |

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Footer } from "@/components/Footer";
+import { TrackOnce } from "@/components/Tracker";
 import { WalkthroughExplorer } from "@/components/WalkthroughExplorer";
 import { walkthroughs } from "@/data/walkthroughs";
 import { SITE } from "@/lib/site";
@@ -55,6 +56,7 @@ export default async function WalkthroughPage(props: Params) {
           Developer&rsquo;s originals:{" "}
           {w.sources.map((s, i) => <span key={s.url}>{i > 0 && ", "}<a href={s.url} rel="noopener">{s.name}</a></span>)}
         </p>
+        <TrackOnce type="tool" meta={{ tool: "walkthrough" }} />
         <WalkthroughExplorer project={w} />
         <section className="section" style={{ marginTop: "2rem" }}>
           <h2>From the documents</h2>

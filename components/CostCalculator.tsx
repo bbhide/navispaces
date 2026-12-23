@@ -36,7 +36,7 @@ export function CostCalculator({ project: p }: { project: P }) {
 
   return (
     <div className="calc">
-      <div className="calc-controls">
+      <div className="calc-controls" data-tool="calculator">
         <fieldset className="configs" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="small muted" style={{ padding: 0, marginBottom: "0.4rem" }}>Choose a flat</legend>
           {p.configs.map((c, i) => (

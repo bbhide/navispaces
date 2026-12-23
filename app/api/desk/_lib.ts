@@ -1,8 +1,9 @@
 import { projectName } from "@/lib/catalog";
 import { q } from "@/lib/db";
+import { interestByProject, type Activity } from "@/lib/interest";
 import { contactRefusal, contactWindow } from "@/lib/score";
 import { maskPhone } from "@/lib/session";
-import type { DeskLead, LeadStatus } from "@/components/desk/types";
+import type { DeskInterest, DeskLead, LeadStatus } from "@/components/desk/types";
 import { STATUSES } from "@/components/desk/types";
 
 export const PAGE_SIZE = 50;
@@ -83,26 +84,39 @@ export function leadWhere(f: Filters): { where: string; params: unknown[] } | { 
   return { where: parts.join(" and "), params };
 }
 
-/** The projects each of these leads opened, most viewed first. */
-async function projectsFor(ids: string[]): Promise<Map<string, string[]>> {
-  const out = new Map<string, string[]>();
-  if (!ids.length) return out;
-  const rows = await q<{ lead_id: string; slug: string }>(
-    `select v.lead_id, e.slug from events e join visitors v on v.id = e.visitor_id
-     where v.lead_id = any($1::text[]) and e.slug is not null
-     group by v.lead_id, e.slug order by count(*) desc, e.slug`,
-    [ids],
-  );
-  for (const r of rows) {
-    const name = await projectName(r.slug);
-    if (name) out.set(r.lead_id, [...(out.get(r.lead_id) ?? []), name]);
+const LEADS_AT_ONCE = 200;
+
+/** What each of these leads makes of each project they touched, most interested first. */
+export async function interestFor(ids: string[]): Promise<Map<string, DeskInterest[]>> {
+  const out = new Map<string, DeskInterest[]>();
+  // An export can cover every lead, so their events are not all held at once.
+  for (let i = 0; i < ids.length; i += LEADS_AT_ONCE) {
+    const rows = await q<{ lead_id: string; type: string; slug: string; meta: Record<string, unknown> | null; created_at: Date }>(
+      `select v.lead_id, e.type, e.slug, e.meta, e.created_at from events e join visitors v on v.id = e.visitor_id
+       where v.lead_id = any($1::text[]) and e.slug is not null`,
+      [ids.slice(i, i + LEADS_AT_ONCE)],
+    );
+    const byLead = new Map<string, Activity[]>();
+    for (const r of rows) {
+      const list = byLead.get(r.lead_id) ?? [];
+      list.push({ type: r.type, slug: r.slug, meta: r.meta, at: r.created_at.toISOString() });
+      byLead.set(r.lead_id, list);
+    }
+    for (const [lead, events] of byLead) {
+      const named: DeskInterest[] = [];
+      for (const one of interestByProject(events)) {
+        const project = await projectName(one.slug);
+        if (project) named.push({ ...one, project });
+      }
+      out.set(lead, named);
+    }
   }
   return out;
 }
 
 /** What the page is given for each lead. The full number is never part of it. */
-export async function toDeskLeads(rows: LeadRow[]): Promise<DeskLead[]> {
-  const projects = await projectsFor(rows.map((r) => r.id));
+export async function toDeskLeads(rows: LeadRow[], known?: Map<string, DeskInterest[]>): Promise<DeskLead[]> {
+  const interest = known ?? (await interestFor(rows.map((r) => r.id)));
   return rows.map((r) => {
     const refusal = contactRefusal(r);
     const window = contactWindow(r.last_enquiry_at?.toISOString() ?? null);
@@ -119,7 +133,8 @@ export async function toDeskLeads(rows: LeadRow[]): Promise<DeskLead[]> {
         : { ok: true, text: `Can be contacted. ${window.daysLeft} ${window.daysLeft === 1 ? "day" : "days"} left in the seven-day window.` },
       score: r.score,
       reasons: r.score_reasons,
-      projects: projects.get(r.id) ?? [],
+      projects: interest.get(r.id)?.map((i) => i.project) ?? [],
+      interest: interest.get(r.id)?.[0]?.level ?? null,
       status: r.status,
       ownerId: r.owner_id,
       ownerName: r.owner_name,

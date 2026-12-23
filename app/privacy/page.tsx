@@ -68,6 +68,14 @@ export default function PrivacyPage() {
       </p>
       <ul>
         <li>project pages you open, and whether one stays on screen for a minute</li>
+        <li>
+          how long you spend reading a project page. We count only while the page is in front of you and you are using it,
+          up to 30 minutes a day for each project
+        </li>
+        <li>
+          which tools you use on a project page: the cost calculator, building explorer, map, price history, pictures,
+          nearby places, MahaRERA record and walkthrough
+        </li>
         <li>projects you compare</li>
         <li>projects you save</li>
         <li>search filters you choose, including words you type in the search box</li>
@@ -77,7 +85,8 @@ export default function PrivacyPage() {
       </ul>
       <p>
         We use this to see which projects and features are useful, and so that our sales team knows what you were looking
-        at when you ask them to call. <b>When you sign in, the activity from this browser is joined to your number,
+        at when you ask them to call. They also use it, including your reading time and the tools you used, to judge how
+        interested you are in each project and to decide who to contact. <b>When you sign in, the activity from this browser is joined to your number,
         including what you did before you signed in.</b> Our sales team can see it.
       </p>
 

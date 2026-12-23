@@ -1,5 +1,7 @@
+import { projectName } from "./catalog";
 import { q, tx } from "./db";
 import { indiaDay } from "./format";
+import { interestByProject, readingSeconds, readTime, toolsUsed, type Activity } from "./interest";
 
 /**
  * Lead score. Starting weights, to be tuned against real bookings.
@@ -13,15 +15,17 @@ export const WEIGHTS = {
   save: 10,
   return_visit: 10,
   long_view: 5, // per project viewed for over a minute
+  reading: 1, // per 2 minutes of reading, on all projects together
+  tool: 2, // per different tool used
 };
+/** Both stay well below a call back or a cost sheet, however much is read or tried. */
+export const MOST_POINTS = { reading: 10, tools: 10 };
+const READING_STEP_SECONDS = 120;
 
-export interface ScoredEvent {
-  type: string;
-  slug: string | null;
-  at: string;
-}
+export type ScoredEvent = Activity;
 
-export function scoreLead(events: ScoredEvent[]) {
+/** `names` gives each project's name by its slug, for the reasons. */
+export function scoreLead(events: ScoredEvent[], names: Map<string, string> = new Map()) {
   const reasons: { label: string; points: number }[] = [];
   const has = (t: string) => events.some((e) => e.type === t);
   if (has("callback")) reasons.push({ label: "Asked to be contacted", points: WEIGHTS.callback });
@@ -37,6 +41,18 @@ export function scoreLead(events: ScoredEvent[]) {
       label: `Spent over a minute on ${long.size} project${long.size > 1 ? "s" : ""}`,
       points: WEIGHTS.long_view * long.size,
     });
+  const seconds = readingSeconds(events);
+  const readPoints = Math.min(MOST_POINTS.reading, Math.floor(seconds / READING_STEP_SECONDS) * WEIGHTS.reading);
+  if (readPoints) {
+    const read = interestByProject(events).filter((i) => i.seconds > 0).sort((a, b) => b.seconds - a.seconds);
+    const most = names.get(read[0].slug) ?? "a project";
+    reasons.push({
+      label: read.length > 1 ? `Read ${read.length} projects for ${readTime(seconds)}, mostly ${most}` : `Read ${most} for ${readTime(seconds)}`,
+      points: readPoints,
+    });
+  }
+  const tools = toolsUsed(events).length;
+  if (tools) reasons.push({ label: `Used ${tools} ${tools === 1 ? "tool" : "tools"}`, points: Math.min(MOST_POINTS.tools, tools * WEIGHTS.tool) });
   return { score: reasons.reduce((s, r) => s + r.points, 0), reasons };
 }
 
@@ -66,16 +82,27 @@ export function contactRefusal(lead: ContactFacts, now = Date.now()): { reason: 
 
 /** Works out one lead's score from its events and stores it. Call it after recording an event. */
 export async function rescoreLead(leadId: string): Promise<void> {
+  // Before the transaction: the catalogue reads on a connection of its own, which an embedded database does not have.
+  const read = await q<{ slug: string }>(
+    `select distinct e.slug from events e join visitors v on v.id = e.visitor_id
+     where v.lead_id = $1 and e.type = 'dwell' and e.slug is not null`,
+    [leadId],
+  );
+  const names = new Map<string, string>();
+  for (const { slug } of read) names.set(slug, (await projectName(slug)) ?? "a project");
   await tx(async (run) => {
     // The lock makes two events arriving together score one after the other, so the later one counts both.
     const [lead] = await run<{ id: string }>("select id from leads where id = $1 for update", [leadId]);
     if (!lead) return;
-    const events = await run<{ type: string; slug: string | null; created_at: Date }>(
-      `select e.type, e.slug, e.created_at from events e join visitors v on v.id = e.visitor_id
+    const events = await run<{ type: string; slug: string | null; meta: Record<string, unknown> | null; created_at: Date }>(
+      `select e.type, e.slug, e.meta, e.created_at from events e join visitors v on v.id = e.visitor_id
        where v.lead_id = $1 order by e.created_at`,
       [leadId],
     );
-    const { score, reasons } = scoreLead(events.map((e) => ({ type: e.type, slug: e.slug, at: e.created_at.toISOString() })));
+    const { score, reasons } = scoreLead(
+      events.map((e) => ({ type: e.type, slug: e.slug, meta: e.meta, at: e.created_at.toISOString() })),
+      names,
+    );
     await run(
       `update leads set score = $2, score_reasons = $3, scored_at = now(), last_seen_at = coalesce($4::timestamptz, created_at)
        where id = $1`,

@@ -179,3 +179,24 @@ test.each([
   for (const write of [reveal, addNote, exportCsv]) expect((await call(write, send)).status).toBe(403);
   expect(await q("select status from leads")).toEqual([{ status: "new" }]);
 });
+
+test("a sales user sees interest by project, and the list names the top one", async () => {
+  await addLead("a", "9000000001", { events: [["project_view", "hillcrest-kharghar"], ["project_view", "hillcrest-kharghar"], ["project_view", "karnala-heights-panvel"]] });
+  await addEvent("a", "dwell", "karnala-heights-panvel", { seconds: 420 });
+  await addEvent("a", "tool", "karnala-heights-panvel", { tool: "calculator" });
+  await addEvent("a", "tool", "karnala-heights-panvel", { tool: "map" });
+  const { interest, lead } = (await call(detail, { params: { id: "a" } })).json;
+  expect(interest).toMatchObject([
+    { project: "Karnala Heights", level: "High", visits: 1, days: 1, seconds: 420, tools: [{ tool: "calculator", count: 1 }, { tool: "map", count: 1 }] },
+    { project: expect.stringContaining("Hillcrest"), level: "Low", visits: 2, days: 1, seconds: 0, tools: [] },
+  ]);
+  expect(Number.isNaN(Date.parse(interest[0].lastSeen))).toBe(false);
+  expect(lead.reasons).toEqual([{ label: "Read Karnala Heights for 7 minutes", points: 3 }, { label: "Used 2 tools", points: 4 }]);
+  const [first] = (await call(desk)).json.leads;
+  expect([first.projects[0], first.interest]).toEqual(["Karnala Heights", "High"]);
+
+  await addLead("b", "9000000002");
+  expect((await call(detail, { params: { id: "b" } })).json.interest).toEqual([]);
+  await signIn("data");
+  expect((await call(detail, { params: { id: "a" } })).status).toBe(403);
+});

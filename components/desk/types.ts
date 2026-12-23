@@ -1,4 +1,6 @@
 /** Shapes shared by the desk page and its API. Safe to import in the browser. */
+import type { Interest, Level } from "@/lib/interest";
+
 export const STATUSES = [
   { key: "new", label: "New" },
   { key: "contacted", label: "Contacted" },
@@ -21,7 +23,10 @@ export interface DeskLead {
   contact: { ok: boolean; text: string };
   score: number;
   reasons: { label: string; points: number }[];
+  /** Names of the projects they touched, the most interesting to them first. */
   projects: string[];
+  /** How interested they are in the first of those. */
+  interest: Level | null;
   status: LeadStatus;
   ownerId: number | null;
   ownerName: string | null;
@@ -42,8 +47,13 @@ export interface DeskNote {
   text: string;
   at: string;
 }
+/** One line of "Interest by project". */
+export interface DeskInterest extends Interest {
+  project: string;
+}
 export interface DeskDetail {
   lead: DeskLead;
+  interest: DeskInterest[];
   timeline: DeskEvent[];
   notes: DeskNote[];
 }

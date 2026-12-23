@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { readTime } from "@/lib/interest";
 import { STATUSES, type DeskDetail, type DeskLead, type DeskPerson } from "./types";
-import { describe, deskFetch, when } from "./words";
+import { deskFetch, timelineLines, toolList, when } from "./words";
 
 const KEY_EVENTS = new Set(["login", "cost_sheet", "callback"]);
 
@@ -56,7 +57,7 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
     });
 
   if (!detail) return <div className="desk-detail"><p className="muted">{error || "Loading the lead."}</p></div>;
-  const { lead, timeline, notes } = detail;
+  const { lead, interest, timeline, notes } = detail;
   const shown = number && lead.contact.ok ? number : "";
 
   return (
@@ -125,14 +126,38 @@ export function LeadDetail({ id, version, staff, onChange }: { id: string; versi
         <li><span>Score</span><span>{lead.score}</span></li>
       </ul>
 
-      {lead.projects.length > 0 && <p><b>Projects viewed:</b> {lead.projects.join(", ")}</p>}
+      {interest.length > 0 && (
+        <>
+          <h3 className="desk-h">Interest by project</h3>
+          <table className="conn-table desk-interest">
+            <thead>
+              <tr><th scope="col">Project</th><th scope="col">Interest</th><th scope="col">Time reading</th><th scope="col">Visits</th><th scope="col">Tools used</th><th scope="col">Last seen</th></tr>
+            </thead>
+            <tbody>
+              {interest.map((i) => {
+                const asked = [i.callback && "asked for a call back", i.costSheet && "opened the cost sheet", i.saved && "saved it"].filter(Boolean).join(", ");
+                return (
+                  <tr key={i.slug}>
+                    <th scope="row">{i.project}{asked && <small className="muted">{asked[0].toUpperCase() + asked.slice(1)}</small>}</th>
+                    <td data-label="Interest"><b>{i.level}</b></td>
+                    <td data-label="Time reading">{i.seconds ? readTime(i.seconds) : "Not recorded"}</td>
+                    <td data-label="Visits">{i.visits}, on {i.days} {i.days === 1 ? "day" : "days"}</td>
+                    <td data-label="Tools used">{toolList(i) || "None"}</td>
+                    <td data-label="Last seen">{when(i.lastSeen)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </>
+      )}
 
       <h3 className="desk-h">What they did, newest first</h3>
       <ol className="timeline">
-        {timeline.map((e, i) => (
+        {timelineLines(timeline).map((e, i) => (
           <li key={i} className={KEY_EVENTS.has(e.type) ? "is-key" : undefined}>
             <time dateTime={e.at}>{when(e.at)}</time>
-            {describe(e)}
+            {e.text}
           </li>
         ))}
       </ol>

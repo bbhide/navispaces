@@ -145,7 +145,7 @@ export function Desk({ initialLead }: { initialLead?: string }) {
                   {l.waiting && <span className="tag tag-stop">Call back</span>}
                 </span>
                 <span className="lead-why">{statusName(l.status)}, {l.ownerName ?? "nobody owns it yet"}</span>
-                <span className="lead-why">{l.reasons[0]?.label ?? "Signed in, nothing else yet"}{l.projects[0] ? `. Most viewed: ${l.projects[0]}` : ""}</span>
+                <span className="lead-why">{l.reasons[0]?.label ?? "Signed in, nothing else yet"}{l.projects[0] ? `. Most interested in: ${l.projects[0]} (${l.interest})` : ""}</span>
                 <span className="lead-why">{l.contact.ok ? "Can contact" : "Do not contact"}. Last seen {ago(l.lastSeen, now)}</span>
               </span>
             </button>

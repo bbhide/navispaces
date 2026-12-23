@@ -10,7 +10,7 @@ export function Pictures({ media }: { media: Media[] }) {
   return (
     <section className="section" id="pictures">
       <h2>Pictures</h2>
-      <ul className="pictures">
+      <ul className="pictures" data-tool="pictures">
         {pictures.map((m) => (
           <li key={m.id}>
             <figure>
