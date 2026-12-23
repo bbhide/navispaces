@@ -174,10 +174,32 @@ test.describe("admin", () => {
     await map.click({ position: { x: 400, y: 380 } });
     await expect(page.locator(".outline-count")).toContainText("inside");
     await expect(save).toBeEnabled();
+    await expect(page.locator(".outline-count")).toContainText(/About [\d.]+ sq km\./);
+    // Far too large: it says its size, and why it cannot be saved.
+    await page.getByText("Use a GeoJSON file or text instead").click();
+    await page.getByLabel("Or paste the shape here").fill(JSON.stringify({ type: "Polygon", coordinates: [[[73, 19], [73.1, 19], [73.1, 19.1], [73, 19.1], [73, 19]]] }));
+    await expect(page.locator(".outline-count")).toContainText(/About 1\d\d sq km\./);
+    await expect(page.getByRole("alert").filter({ hasText: "This outline cannot be saved." })).toContainText("limit for one area is");
+    await expect(save).toBeDisabled();
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(save).toBeEnabled();
     const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PATCH"), save.click()]);
     const ring = JSON.parse(sent.postDataJSON().boundary).coordinates[0];
     expect(ring).toHaveLength(5); // four corners, and the first again to close it
     await expect(page.getByText("Saved and confirmed.")).toBeVisible();
+  });
+
+  test("asks before a pin outside its area's outline takes the project off the site", async () => {
+    await page.goto(PROJECT);
+    const position = part("Position");
+    await position.getByLabel("Latitude").fill("18.975");
+    await position.getByLabel("Longitude").fill("73.12");
+    await position.getByLabel("Position checked").check();
+    await position.getByRole("button", { name: "Save position" }).click();
+    await expect(position.getByRole("alert")).toContainText("This pin is outside the outline of Kharghar.");
+    await expect(position).toContainText("A project with no area is not shown to the public.");
+    await position.getByRole("button", { name: "Save anyway and move it to no area" }).click();
+    await expect(position.getByText("Saved.")).toBeVisible();
   });
 
   test("runs an import and shows what it brought in for review", async () => {

@@ -15,7 +15,7 @@ const at = (lat: string, lon: string) => {
 
 /** The pin: typed, clicked or dragged. Moving it takes the "checked" tick off, because that said the old place was right. */
 export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, centre }: Props) {
-  const { save, busy, said } = useSave();
+  const { save, busy, said, problem, setProblem } = useSave();
   const [lat, setLat] = useState(lat0 === null ? "" : String(lat0));
   const [lon, setLon] = useState(lon0 === null ? "" : String(lon0));
   const [checked, setChecked] = useState(checked0);
@@ -35,6 +35,7 @@ export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, cen
         setLat(p.lat.toFixed(6));
         setLon(p.lng.toFixed(6));
         setChecked(false);
+        setProblem(null); // a confirmation is for the pin that was refused, not this one
       };
       const pin = new ml.Marker({ color: "#10261f", draggable: true });
       pin.on("dragend", () => move(pin.getLngLat()));
@@ -60,6 +61,7 @@ export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, cen
   function typed(set: (v: string) => void, v: string) {
     set(v);
     setChecked(false);
+    setProblem(null);
   }
   function find() {
     const p = at(lat, lon);
@@ -74,13 +76,21 @@ export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, cen
         <label className="field">Longitude<input type="text" inputMode="decimal" value={lon} onChange={(e) => typed(setLon, e.target.value)} onBlur={find} /></label>
       </div>
       <label className="admin-tick">
-        <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
+        <input type="checkbox" checked={checked} onChange={(e) => { setChecked(e.target.checked); setProblem(null); }} />
         <span>Position checked. I have confirmed that the pin is on the project&apos;s site. Your name and the time are recorded.</span>
       </label>
       <div className="admin-actions">
         <button className="btn btn-small" disabled={busy}>{busy ? "Saving…" : "Save position"}</button>
         {said}
       </div>
+      {problem?.confirm && (
+        <div>
+          <p>Saving anyway moves the project to {problem.confirm.moveTo ?? "no area"}. A project with no area is not shown to the public.</p>
+          <button type="button" className="btn btn-small btn-quiet" disabled={busy} onClick={() => void save(url, "PUT", { lat, lon, checked, confirmed: true })}>
+            Save anyway and move it to {problem.confirm.moveTo ?? "no area"}
+          </button>
+        </div>
+      )}
     </form>
   );
 }

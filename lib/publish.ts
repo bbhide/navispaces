@@ -81,7 +81,8 @@ export function publishCheck(p: PublishInput, now = new Date()): PublishCheck {
   const no = (code: ReasonCode, text: string) => reasons.push({ code, text });
 
   if (p.tier === "held") no("held", p.heldReason ? `Held: ${p.heldReason}` : "Held. Move it to the Full or Register tier first.");
-  if (!p.name?.trim() || !p.status) no("facts", "The name or status is missing.");
+  const unnamed = !p.name?.trim();
+  if (unnamed || !p.status) no("facts", unnamed && !p.status ? "The name and status are missing." : `The ${unnamed ? "name" : "status"} is missing.`);
   if (!p.developer?.trim() && !promotersOf(p.phases).length) no("developer", "There is neither a developer nor a registered promoter.");
   if (!p.node) no("node", "It is not in a published node.");
   if (p.lat === null || p.lon === null || !p.positionChecked) no("position", "Its position on the map has not been checked.");

@@ -27,6 +27,10 @@ describe("publishCheck", () => {
     expect(codes({ lat: null })).toEqual(["position"]);
     expect(codes({ node: null })).toEqual(["node"]);
     expect(codes({ name: null })).toEqual(["facts"]);
+    const said = (o: object) => publishCheck({ ...good, ...o }, now).reasons.find((r) => r.code === "facts")?.text;
+    expect(said({ name: " " })).toBe("The name is missing.");
+    expect(said({ status: null })).toBe("The status is missing.");
+    expect(said({ name: null, status: null })).toBe("The name and status are missing.");
   });
 
   test("a Full page needs every part of the cost; 0 is an answer, except for floors", () => {

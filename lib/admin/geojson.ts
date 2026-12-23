@@ -11,6 +11,13 @@ const MAX_POINTS = 20_000;
 export const MAX_KM2 = 60;
 const MIN_KM2 = 0.05;
 
+/** Refused only for its size, which the area page then shows. */
+export class OverLimit extends Error {
+  constructor(readonly km2: number) {
+    super(`This outline cannot be saved. It covers about ${Math.ceil(km2)} sq km, and the limit for one area is ${MAX_KM2}.`);
+  }
+}
+
 function geometry(v: unknown): unknown {
   const o = v as { type?: string; geometry?: unknown; features?: unknown[] } | null;
   if (o?.type === "Feature") return o.geometry;
@@ -57,7 +64,7 @@ export function readBoundary(source: string): Boundary {
   const b: Boundary = g.type === "Polygon" ? { type: "Polygon", coordinates: clean[0] } : { type: "MultiPolygon", coordinates: clean };
   if (crossesItself(clean.flat())) throw new Error("The outline crosses itself. Move or remove the points where it does.");
   const km2 = areaKm2(b);
-  if (km2 > MAX_KM2) throw new Error(`The outline covers ${Math.round(km2)} sq km. The limit for one area is ${MAX_KM2}.`);
+  if (km2 > MAX_KM2) throw new OverLimit(km2);
   if (km2 < MIN_KM2) throw new Error("The outline is too small to be an area.");
   return b;
 }

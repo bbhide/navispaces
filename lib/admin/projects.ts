@@ -104,6 +104,8 @@ export const positionBody = z.object({
   lat: number("Latitude", 18, 20, false).refine((v) => v !== null, "Latitude is needed."),
   lon: number("Longitude", 72, 74, false).refine((v) => v !== null, "Longitude is needed."),
   checked: tick,
+  /** Staff have seen that the pin is outside its area's outline, and where the project will go. */
+  confirmed: tick.optional(),
 });
 
 export const tierBody = z.object({ tier: z.enum(TIERS, { error: "Choose a tier." }), reason: text("The reason", 300).optional() });
@@ -316,17 +318,27 @@ export const saveConfigs = (staff: Who, slug: string, list: ConfigInput) =>
 export const savePhases = (staff: Who, slug: string, list: PhaseInput[]) =>
   changeProject(staff, slug, "project_registrations", (run, p) => setPhases(run, p, list));
 
-/** The pin. Ticking "position checked" records who and when, and files the project under the area the pin falls in. */
-export const savePosition = (staff: Who, slug: string, at: z.output<typeof positionBody>) =>
-  changeProject(staff, slug, "project_position", async (run, p) => {
+/** The pin. Ticking "position checked" records who and when, and files the project under the area the pin falls in.
+ * One outside the confirmed outline of its area needs `confirmed`, because that can take the project off the public site.
+ */
+export function savePosition(staff: Who, slug: string, at: z.output<typeof positionBody>) {
+  const detail: Record<string, unknown> = {}; // filled in by the work, and read by the audit after it
+  return changeProject(staff, slug, "project_position", async (run, p) => {
     const point = { lat: at.lat!, lon: at.lon! };
     let node = p.node;
     if (at.checked) {
-      const areas = await run<Outline>("select slug, boundary, true as confirmed from nodes where boundary is not null and boundary_status = 'confirmed' order by sort, slug");
+      const areas = await run<Outline & { name: string }>("select slug, name, boundary, true as confirmed from nodes where boundary is not null and boundary_status = 'confirmed' order by sort, slug");
       // Where outlines overlap, the smallest, as the import decides it.
       const inside = outlineFor(point, areas);
       // Outside the drawn boundary of its area, it is in no known area. Never guess the nearest.
-      node = inside?.slug ?? (areas.some((a) => a.slug === p.node) ? null : p.node);
+      const own = areas.find((a) => a.slug === p.node);
+      node = inside?.slug ?? (own ? null : p.node);
+      if (own && !inBoundary(point, own.boundary!)) {
+        if (!at.confirmed)
+          throw new Refusal(`This pin is outside the outline of ${own.name}. Move the pin, or change the area first.`, 409, [],
+            { confirm: { moveTo: areas.find((a) => a.slug === node)?.name ?? null } });
+        detail.confirmed_outside_outline = own.name;
+      }
     }
     const already = at.checked && p.position_checked && p.lat === point.lat && p.lon === point.lon;
     await run(
@@ -337,7 +349,8 @@ export const savePosition = (staff: Who, slug: string, at: z.output<typeof posit
       [p.id, point.lat, point.lon, at.checked, node, already, staff.email],
     );
     return { node };
-  });
+  }, detail);
+}
 
 export async function setPublished(staff: Who, slug: string, published: boolean) {
   if (published) {

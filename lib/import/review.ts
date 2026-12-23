@@ -88,9 +88,9 @@ interface Pin { lat: number; lon: number; node: string | null }
 
 async function accept(run: Query, staff: Who, id: number, pin: Pin): Promise<Touched> {
   if (pin.node) {
-    const [area] = await run<{ boundary: Boundary | null; status: string }>("select boundary, boundary_status as status from nodes where slug = $1", [pin.node]);
+    const [area] = await run<{ name: string; boundary: Boundary | null; status: string }>("select name, boundary, boundary_status as status from nodes where slug = $1", [pin.node]);
     if (!area) throw new Refusal("There is no such area.");
-    if (area.boundary && area.status === "confirmed" && !inBoundary(pin, area.boundary)) throw new Refusal("The pin is outside that area's confirmed outline.");
+    if (area.boundary && area.status === "confirmed" && !inBoundary(pin, area.boundary)) throw new Refusal(`This pin is outside the outline of ${area.name}. Move the pin, or change the area first.`);
   }
   const { touched } = await changeWithin(run, staff, { id }, "position_accept", (t) =>
     t(

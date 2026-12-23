@@ -308,6 +308,7 @@ describe("in admin", () => {
     await run(fixture());
     const r = await post(decideRoute, { action: "accept", lat: 18.9, lon: 73.06, node: "kharghar" }, { id: String((await project(NEW)).id) });
     expect(r.status).toBe(400);
+    expect(r.json.error).toBe("This pin is outside the outline of Kharghar. Move the pin, or change the area first.");
   });
 
   test("one area's trusted positions are accepted together, as one action, without touching what staff set", async () => {

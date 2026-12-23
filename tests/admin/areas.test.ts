@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PATCH as editArea } from "@/app/api/admin/areas/[slug]/route";
 import { POST as addArea } from "@/app/api/admin/areas/route";
 import { areaDots } from "@/lib/admin/areas";
-import { addPoint, areaKm2, editable, overlaps, readBoundary } from "@/lib/admin/geojson";
+import { addPoint, areaKm2, editable, MAX_KM2, overlaps, readBoundary } from "@/lib/admin/geojson";
 import { adminProject } from "@/lib/catalog";
 import { q, tx, type Query } from "@/lib/db";
 import { loadAreas } from "@/lib/import/areas";
@@ -40,7 +40,7 @@ describe("an outline", () => {
     // Meets itself at one point, like a figure of eight.
     expect(read([[73.05, 19.03], [73.07, 19.05], [73.09, 19.03], [73.09, 19.07], [73.07, 19.05], [73.05, 19.07], [73.05, 19.03]])).toThrow(/crosses itself/);
     expect(read([[73.05, 19.03], [73.09, 19.03], [73.09, 19.07], [73.05, 19.03]])).toThrow(/at least four points/);
-    expect(read(box(73.0, 18.9, 73.2, 19.1).coordinates[0] as number[][])).toThrow(/limit for one area is 60/);
+    expect(read(box(73.0, 18.9, 73.2, 19.1).coordinates[0] as number[][])).toThrow(new RegExp(`cannot be saved\\. It covers about \\d+ sq km, and the limit for one area is ${MAX_KM2}\\.`));
     expect(read(box(73.05, 19.03, 73.0501, 19.0301).coordinates[0] as number[][])).toThrow(/too small/);
     expect(read(box(72.5, 19.03, 72.55, 19.07).coordinates[0] as number[][])).toThrow(/not near Navi Mumbai/);
     expect(read([[73.05, 19.03], [73.09, 19.03], [73.09, 19.07], [73.05, 19.07]])).toThrow(/end where it starts/);

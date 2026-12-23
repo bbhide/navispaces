@@ -36,7 +36,7 @@ export function useSave() {
     router.refresh();
     return r.data;
   }
-  return { save, busy, said: <Said problem={problem} done={done} />, router, setProblem };
+  return { save, busy, said: <Said problem={problem} done={done} />, router, problem, setProblem };
 }
 
 /** The fields of a form as an object. A tick box is true or false, and a name such as "prices.12" goes inside `prices`. */

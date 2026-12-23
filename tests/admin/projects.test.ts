@@ -236,3 +236,33 @@ test("facts override the register and clearing them brings it back; the register
   expect((await send(registrations, { method: "PUT", params: { slug }, body: [{ ...phase, name: "Phase 1", qr_url: "" }] })).status).toBe(200);
   expect(await importOwned()).toBe(register);
 });
+
+test("a checked pin outside its area's outline is saved only when staff confirm it, and the audit says so", async () => {
+  const box = (w: number, s: number, e: number, n: number) => JSON.stringify({ type: "Polygon", coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]] });
+  const outline = "update nodes set boundary = $2, boundary_status = 'confirmed' where slug = $1";
+  await q(outline, ["panvel", box(73.08, 18.97, 73.14, 19.01)]);
+  await q(outline, ["ulwe", box(73.0, 18.95, 73.05, 18.99)]);
+  const params = { slug };
+  const put = (lat: number, lon: number, confirmed?: boolean) => send(position, { method: "PUT", params, body: { lat, lon, checked: true, confirmed } });
+  const stored = async () => (await q<{ node: string | null; lat: number }>("select node, lat from projects where slug = $1", [slug]))[0];
+  const before = await stored();
+  expect(before.node).toBe("panvel");
+
+  for (const [lat, lon, moveTo] of [[19.2, 73.2, null], [18.97, 73.02, "Ulwe"]] as const) {
+    const refused = await put(lat, lon);
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ error: "This pin is outside the outline of Panvel. Move the pin, or change the area first.", confirm: { moveTo } });
+  }
+  expect(await stored()).toEqual(before);
+  expect(await q("select 1 from audit where action = 'project_position'")).toEqual([]);
+
+  expect((await put(19.2, 73.2, true)).json).toEqual({ node: null });
+  expect(await publicSlugs()).not.toContain(slug);
+  const [{ detail }] = await q<{ detail: Record<string, unknown> }>("select detail from audit where action = 'project_position'");
+  expect(detail.confirmed_outside_outline).toBe("Panvel");
+});
+
+test("a project that is missing only its status is told exactly that", async () => {
+  await send(create, { body: { name: "Test Towers", developer: "Test Homes", node: "ulwe" } });
+  expect((await adminProject("test-towers-ulwe"))!.reasons.map((r) => r.text)).toContain("The status is missing.");
+});

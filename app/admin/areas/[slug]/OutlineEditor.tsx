@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { GeoJSONSource, Map as MlMap, MapMouseEvent, MapTouchEvent } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { AreaSaved, Dot } from "@/lib/admin/areas";
-import { addPoint, areaKm2, editable, outlineOf, overlaps, readBoundary } from "@/lib/admin/geojson";
+import { addPoint, areaKm2, editable, outlineOf, overlaps, OverLimit, readBoundary } from "@/lib/admin/geojson";
 import { inBoundary } from "@/lib/geo";
 import { createMap } from "@/lib/mapkit";
 import type { Boundary } from "@/lib/types";
@@ -37,16 +37,25 @@ const start = (b: Boundary | null): Work => {
   return points ? { points } : b ? { text: JSON.stringify(b) } : { points: [] };
 };
 
-/** What the work amounts to: a shape that may be saved, or what is wrong with it. */
-function check(work: Work): { shape: Boundary | null; error: string } {
-  if ("points" in work && work.points.length < 4) return { shape: null, error: "" };
-  if ("text" in work && !work.text.trim()) return { shape: null, error: "" };
+/**
+ * What the work amounts to: a shape that may be saved, or what is wrong with it. `km2` is its size, also while three
+ * points are down or when it is too large to save.
+ */
+function check(work: Work): { shape: Boundary | null; error: string; km2: number | null; over: boolean } {
+  const none = { shape: null, error: "", km2: null, over: false };
+  if ("points" in work && work.points.length < 4) return work.points.length === 3 ? { ...none, km2: areaKm2(outlineOf(work.points)) } : none;
+  if ("text" in work && !work.text.trim()) return none;
   try {
-    return { shape: readBoundary("text" in work ? work.text : JSON.stringify(outlineOf(work.points))), error: "" };
+    const shape = readBoundary("text" in work ? work.text : JSON.stringify(outlineOf(work.points)));
+    return { ...none, shape, km2: areaKm2(shape) };
   } catch (e) {
-    return { shape: null, error: (e as Error).message };
+    const over = e instanceof OverLimit;
+    return { ...none, error: (e as Error).message, km2: over ? e.km2 : null, over };
   }
 }
+
+/** Rounded up when too large, so that it never reads as being at the limit. */
+const about = (km2: number, over: boolean) => `About ${over ? Math.ceil(km2) : km2 < 10 ? km2.toFixed(1) : Math.round(km2)} sq km.`;
 
 /** Which side of the drawn outline is within a few pixels of the click. */
 function sideNear(map: MlMap, points: number[][], at: { x: number; y: number }): number | null {
@@ -73,7 +82,7 @@ export function OutlineEditor({ url, slug, name, boundary, confirmed, centre, do
   const map = useRef<MlMap | null>(null);
 
   const shown = useMemo<Work>(() => (drag ? { points: drag } : work), [drag, work]);
-  const { shape, error } = useMemo(() => check(shown), [shown]);
+  const { shape, error, km2, over } = useMemo(() => check(shown), [shown]);
   const inside = useMemo(() => {
     const n = { u: 0, x: 0, c: 0, here: 0, hereOut: 0 };
     for (const d of dots) {
@@ -227,21 +236,28 @@ export function OutlineEditor({ url, slug, name, boundary, confirmed, centre, do
         <button type="button" className="btn btn-small btn-quiet" disabled={busy || empty} onClick={() => change({ points: [] })}>Clear</button>
       </div>
       <div role="status">
-        {shape ? (
+        {(km2 !== null || (drawing && work.points.length > 0)) && (
           <p className="outline-count">
-            <b>{count(total)} imported {total === 1 ? "position" : "positions"} inside</b>, in {areaKm2(shape).toFixed(1)} sq km.{" "}
-            {count(inside.u)} can be trusted, {count(inside.x)} cannot, {count(inside.c)} already checked.{" "}
-            {inside.here + inside.hereOut > 0 && `Of the ${count(inside.here + inside.hereOut)} filed under ${name}, ${count(inside.here)} are inside.`}
+            {!shape && !error && drawing && `${work.points.length} of at least 4 points. `}
+            {km2 !== null && <b>{about(km2, over)}</b>}
+            {shape && (
+              <>
+                {" "}{count(total)} imported {total === 1 ? "position" : "positions"} inside.{" "}
+                {count(inside.u)} can be trusted, {count(inside.x)} cannot, {count(inside.c)} already checked.{" "}
+                {inside.here + inside.hereOut > 0 && `Of the ${count(inside.here + inside.hereOut)} filed under ${name}, ${count(inside.here)} are inside.`}
+              </>
+            )}
           </p>
-        ) : !error && drawing && work.points.length > 0 && <p className="outline-count">{work.points.length} of at least 4 points.</p>}
+        )}
       </div>
       {unplaced > 0 && <p className="small muted">{count(unplaced)} more projects are filed under {name} but have no pin, mostly because only their pincode is known. They are placed one at a time in position review.</p>}
       {crossing.length > 0 && <p className="outline-warn">It overlaps {crossing.join(", ")}. You can still save it. A pin in both goes to the smaller area.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && !over && <p className="error" role="alert">{error}</p>}
       <div className="admin-actions">
         <button type="button" className="btn btn-small" disabled={busy || drag !== null || (!shape && !(empty && boundary))} onClick={() => void submit()}>
           {busy ? "Saving…" : empty && boundary ? "Remove the outline" : "Save and confirm"}
         </button>
+        {over && <span className="error" role="alert">{error}</span>}
         {said}
       </div>
       {saved && saved.trusted !== null && (

@@ -4,7 +4,8 @@ import { refuseOtherOrigin } from "@/lib/validate";
 
 /** Something staff can put right. The message is shown to them as it is. */
 export class Refusal extends Error {
-  constructor(message: string, readonly status = 400, readonly reasons: string[] = []) {
+  /** `extra` goes into the answer as it is, for a form that can do more than show the message. */
+  constructor(message: string, readonly status = 400, readonly reasons: string[] = [], readonly extra: object = {}) {
     super(message);
   }
 }
@@ -32,7 +33,7 @@ export function adminRoute(role: Role, run: (c: Call) => Promise<Response | obje
       return out instanceof Response ? out : Response.json(out ?? { ok: true }, { headers: NO_STORE });
     } catch (e) {
       if (e instanceof Refusal)
-        return Response.json({ error: e.message, reasons: e.reasons }, { status: e.status, headers: NO_STORE });
+        return Response.json({ error: e.message, reasons: e.reasons, ...e.extra }, { status: e.status, headers: NO_STORE });
       if ((e as { code?: unknown })?.code === "23505")
         return Response.json({ error: "Someone else has just saved the same thing. Reload the page and look again." }, { status: 409, headers: NO_STORE });
       throw e;
