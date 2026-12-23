@@ -12,6 +12,8 @@ import { purgePaths } from "./purge";
  * (https://<account>.eu.r2.cloudflarestorage.com) or another S3 store. Tested against MinIO, which checks the same
  * signatures (tests/integration/storage.test.ts), not yet against R2.
  *
+ * With only some of them, production refuses pictures.
+ *
  * On disk, files are in .data/media, or `media` inside DATA_DIR, or MEDIA_DIR. Their public address is /media/<key>.
  */
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -66,7 +68,14 @@ function webp(b: Buffer): ImageInfo | null {
 function r2() {
   const { R2_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_PUBLIC_URL: site, R2_ENDPOINT } =
     process.env;
-  if (!(account || R2_ENDPOINT) || !accessKeyId || !secretAccessKey || !bucket || !site) return null;
+  if (!(account || R2_ENDPOINT) || !accessKeyId || !secretAccessKey || !bucket || !site) {
+    const needed = { R2_ACCOUNT_ID: account || R2_ENDPOINT, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_PUBLIC_URL: site };
+    const missing = Object.entries(needed).filter(([, v]) => !v).map(([k]) => k);
+    // Half set up, the server's own folder would quietly take the pictures and nobody would notice.
+    if (process.env.NODE_ENV === "production" && missing.length < Object.keys(needed).length)
+      throw new Refusal(`Picture storage is only partly set up, so nothing was changed. Tell the person who runs the site. Not set: ${missing.join(", ")}.`, 503);
+    return null;
+  }
   // Safe to repeat, because a picture's key is its own. The library's usual ten tries would outlast the time limit.
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto", retries: 2 });
   const endpoint = (R2_ENDPOINT || `https://${account}.r2.cloudflarestorage.com`).replace(/\/$/, "");
@@ -116,15 +125,26 @@ export async function putImage(bytes: Buffer, type: ImageType): Promise<string> 
   return `/media/${key}`;
 }
 
-/** Removes a picture. An address that is not ours is left alone. */
+const notDeleted = (why: string) => new Refusal(`The picture was not deleted. ${why} If it keeps happening, tell the person who runs the site.`, 503);
+
+/** Removes a picture. A path on this site that is not an upload is left alone; any other file it cannot remove is an error. */
 export async function removeImage(url: string): Promise<void> {
   const key = url.slice(url.lastIndexOf("/") + 1);
-  if (!KEY.test(key)) return;
-  if (url === `/media/${key}`) return rm(path.join(mediaDir(), key), { force: true });
+  if (KEY.test(key) && url === `/media/${key}`) return rm(path.join(mediaDir(), key), { force: true });
+  if (url.startsWith("/") && !url.startsWith("//")) return;
   const remote = r2();
-  if (!remote || url !== `${remote.site}/${key}`) return;
-  const res = await remote.send(key, { method: "DELETE" });
-  if (!res.ok && res.status !== 404) throw new Error(`picture storage refused: ${await fault(res)}`);
+  if (!remote || !KEY.test(key) || url !== `${remote.site}/${key}`) throw notDeleted("It is kept somewhere this site cannot reach with its present settings.");
+  let problem: string | null;
+  try {
+    const res = await remote.send(key, { method: "DELETE" });
+    problem = res.ok || res.status === 404 ? null : await fault(res);
+  } catch (e) {
+    problem = e instanceof Error ? e.message : "no answer";
+  }
+  if (problem) {
+    console.error(`Picture storage did not delete a picture: ${problem}`);
+    throw notDeleted("The picture store did not answer as it should. Try again in a few minutes.");
+  }
   // Cloudflare may keep a copy for a year otherwise. This clears it when the pictures' address is in the site's zone.
   await purgePaths([url]);
 }

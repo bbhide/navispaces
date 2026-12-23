@@ -208,7 +208,7 @@ describe("codes", () => {
     expect(getSender().serves(PHONE)).toBe(false);
     vi.stubEnv("SCREEN_OTP_NUMBERS", " +91 90000 00001, 09000000003,,nonsense");
     expect(["9000000001", "9000000003", "9000000002"].map((p) => getSender().serves(p))).toEqual([true, true, false]);
-    expect(await getSender().send(PHONE, "123456")).toEqual({ demoCode: "123456" });
+    expect(await getSender().send(PHONE, "123456", 1)).toEqual({ demoCode: "123456" });
     const { hashCode } = await import("@/lib/sms");
     expect(() => hashCode(PHONE, "123456")).toThrow(/OTP_KEY/);
     const { default: config } = await import("@/next.config");

@@ -75,6 +75,23 @@ test("with R2 set up, pictures go there under its public address", async () => {
   expect(sent[0].headers.get("authorization")).toMatch(/^AWS4-HMAC-SHA256 .*\/auto\/s3\/aws4_request/);
 });
 
+test("in production, half of R2's settings is an error that names the rest", async () => {
+  vi.stubEnv("R2_BUCKET", "pics");
+  vi.stubEnv("R2_ACCOUNT_ID", "acc");
+  expect(await putImage(png(), "image/png")).toMatch(/^\/media\//); // elsewhere, the folder is used
+  vi.stubEnv("NODE_ENV", "production");
+  await expect(putImage(png(), "image/png")).rejects.toThrow("Not set: R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_PUBLIC_URL.");
+  expect(readdirSync(dir)).toHaveLength(1);
+});
+
+test("a picture in a store we cannot reach is not said to be deleted", async () => {
+  await q("insert into media (project_id, kind, url, alt) select id, 'photo', $1, 'The site' from projects where slug = $2", [`https://media.example/${"a".repeat(32)}.png`, slug]);
+  const [{ id }] = await q<{ id: number }>("select id from media");
+  const r = await send(removeMedia, { method: "DELETE", params: { id: String(id) } });
+  expect(r).toMatchObject({ status: 503, json: { error: expect.stringContaining("was not deleted") } });
+  expect(await q("select 1 from media")).toHaveLength(1);
+});
+
 test("clearing Cloudflare's cache does nothing until set up, and never throws", async () => {
   const fetched = vi.fn(async (...args: unknown[]) => { void args; throw new Error("down"); });
   vi.stubGlobal("fetch", fetched);

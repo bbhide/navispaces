@@ -129,12 +129,12 @@ describe("when the store is down", () => {
     }
   });
 
-  test("a delete that fails leaves no row, and is logged", async () => {
+  test("a delete that fails says so and keeps the picture listed", async () => {
     vi.stubEnv("R2_ENDPOINT", "http://127.0.0.1:9");
     await q("insert into media (project_id, kind, url, alt) select id, 'photo', $1, 'The site' from projects where slug = $2", [`${site}/${"a".repeat(32)}.png`, slug]);
     const [{ id }] = await rows();
-    expect((await send(removeMedia, { method: "DELETE", params: { id: String(id) } })).status).toBe(200);
-    expect(await rows()).toEqual([]);
-    expect(log()).toContain("Could not delete a picture");
+    expect((await send(removeMedia, { method: "DELETE", params: { id: String(id) } }))).toMatchObject({ status: 503, json: { error: expect.stringContaining("was not deleted") } });
+    expect(await rows()).toHaveLength(1);
+    expect(log()).toContain("did not delete a picture");
   });
 });

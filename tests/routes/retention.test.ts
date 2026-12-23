@@ -20,14 +20,15 @@ test("deletes what is past its date and keeps the rest", async () => {
   await q(`insert into otps (phone, code_hash, expires_at, locked_until) values
     ('9000000004', 'h', now() - interval '1 minute', null),
     ('9000000005', 'h', now() - interval '1 minute', now() + interval '4 minutes')`);
-  await q(`insert into otp_sends (phone_hash, ip_hash, created_at) values ('p', 'i', now() - interval '3 days'), ('p', 'i', now())`);
+  await q(`insert into otp_sends (phone_hash, ip_hash, created_at, refused_at) values
+    ('p', 'i', now() - interval '3 days', null), ('p', 'i', now() - interval '3 days', now() - interval '3 days'), ('p', 'i', now(), now())`);
   await q(`insert into otp_codes (phone_hash, challenge_hash, code_hash, expires_at) values
     ('p', 'old', 'h', now() - interval '2 hours'), ('p', 'recent', 'h', now() - interval '30 minutes')`);
   await q(`insert into address_use (day, ip_hash, kind, n) values
     ((now() at time zone 'utc')::date - 3, 'i', 'event', 1), ((now() at time zone 'utc')::date, 'i', 'event', 1)`);
 
   expect(await tx(purge)).toEqual({
-    sessions: 1, codes: 1, browserCodes: 1, sendRecords: 1, addressCounts: 1, anonymousEvents: 2, anonymousVisitors: 1, idleLeads: 1,
+    sessions: 1, codes: 1, browserCodes: 1, sendRecords: 2, addressCounts: 1, anonymousEvents: 2, anonymousVisitors: 1, idleLeads: 1,
   });
   expect((await q("select id from leads order by id")).map((r) => r.id)).toEqual(["back", "new"]);
   expect((await q("select id from visitors order by id")).map((r) => r.id)).toEqual(["v-back", "v-mixed"]);

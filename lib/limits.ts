@@ -59,11 +59,13 @@ export interface Refusal {
 }
 
 /**
- * Decides whether a code may be sent now, and if so counts it. Must run inside `tx()`.
+ * Decides whether a code may be sent now, and if so counts it and returns the id of its row. Must run inside `tx()`.
  * One lock covers all senders, so requests arriving together cannot each see room for one more.
+ * A send the provider refused (refused_at) reached nobody and cost nothing, so it counts only towards the 30 seconds
+ * and the limits per address, which keep anyone from hammering a provider that is in trouble.
  * `challenge` is this browser's, hashed: a lock belongs to the browser that typed the wrong codes.
  */
-export async function reserveSend(q: Q, phone: string, address: string, challenge: string): Promise<Refusal | null> {
+export async function reserveSend(q: Q, phone: string, address: string, challenge: string): Promise<Refusal | { id: number }> {
   await q("select pg_advisory_xact_lock(20260101)");
   const phoneHash = keyedHash("phone", phone);
   const [lock] = await q<{ minutes: number }>(
@@ -77,17 +79,17 @@ export async function reserveSend(q: Q, phone: string, address: string, challeng
   const [n] = await q<{ just_now: number; hour: number; day: number; hour_all: number; day_all: number; address: number; address_day: number; total: number }>(
     `select
        (count(*) filter (where phone_hash = $1 and ip_hash = $2 and created_at > now() - interval '30 seconds'))::int as just_now,
-       (count(*) filter (where phone_hash = $1 and ip_hash = $2 and created_at > now() - interval '1 hour'))::int as hour,
-       (count(*) filter (where phone_hash = $1 and ip_hash = $2))::int as day,
-       (count(*) filter (where phone_hash = $1 and created_at > now() - interval '1 hour'))::int as hour_all,
-       (count(*) filter (where phone_hash = $1))::int as day_all,
+       (count(*) filter (where phone_hash = $1 and ip_hash = $2 and created_at > now() - interval '1 hour' and refused_at is null))::int as hour,
+       (count(*) filter (where phone_hash = $1 and ip_hash = $2 and refused_at is null))::int as day,
+       (count(*) filter (where phone_hash = $1 and created_at > now() - interval '1 hour' and refused_at is null))::int as hour_all,
+       (count(*) filter (where phone_hash = $1 and refused_at is null))::int as day_all,
        (count(*) filter (where ip_hash = $2 and created_at > now() - interval '1 hour'))::int as address,
        (count(*) filter (where ip_hash = $2))::int as address_day,
-       count(*)::int as total
+       (count(*) filter (where refused_at is null))::int as total
      from otp_sends where created_at > now() - interval '24 hours'`,
     [phoneHash, ipHash],
   );
-  if (n.just_now) return { status: 429, error: "A code was just sent. Wait 30 seconds before asking for another." };
+  if (n.just_now) return { status: 429, error: "A code was just asked for. Wait 30 seconds before asking for another." };
   if (n.hour >= LIMITS.perNumberHour || n.hour_all >= LIMITS.perNumberHourAll) {
     return { status: 429, error: "Too many codes for this number. Try again in an hour." };
   }
@@ -104,8 +106,8 @@ export async function reserveSend(q: Q, phone: string, address: string, challeng
     console.error(`ALERT sign-in codes: daily ceiling of ${dailyCap()} reached, no more are being sent`);
     return { status: 503, error: "We cannot send codes right now. Try again later." };
   }
-  await q("insert into otp_sends (phone_hash, ip_hash) values ($1, $2)", [phoneHash, ipHash]);
-  return null;
+  const [row] = await q<{ id: number }>("insert into otp_sends (phone_hash, ip_hash) values ($1, $2) returning id", [phoneHash, ipHash]);
+  return row;
 }
 
 export function lockedMessage(minutes: number): string {

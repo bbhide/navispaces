@@ -114,7 +114,14 @@ select
     -- filings not held in this copy: the completion flag RERA Inspector had already worked out from them
     when g.general is null and ps.is_complete then 'materialized'
   end as completion_evidence,
-  coalesce(p.rera_registration_date::text, left(gd.payload->>'reraRegistrationDate', 10)) as registration_date,
+  -- A date, as this view has always had: `create or replace` cannot change a column's type. The filing's text is
+  -- cast only when it is a real day of the calendar, else it is null.
+  coalesce(p.rera_registration_date,
+           case when gd.payload->>'reraRegistrationDate' ~ '^[12][0-9]{3}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])' then
+             case when substr(gd.payload->>'reraRegistrationDate', 9, 2)::int
+                       <= extract(day from (left(gd.payload->>'reraRegistrationDate', 7) || '-01')::date + interval '1 month - 1 day')
+                  then left(gd.payload->>'reraRegistrationDate', 10)::date end
+           end) as registration_date,
   -- project_score also carries plain register facts; they stand in where the filings are not held.
   coalesce(poss.original_completion_date, ps.original_completion::text) as original_completion_date,
   coalesce(poss.current_completion_date, ps.possession_date::text) as current_completion_date,

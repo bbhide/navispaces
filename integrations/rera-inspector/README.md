@@ -50,7 +50,7 @@ Inspector regroups, so match on registration numbers first.
 | `completion_evidence` | `materialized` when `project_score.is_complete` |
 | `total_units`, `sold_units`, `unsold_units` | `project_sales_velocity` |
 | `read_at` | `project_progress.as_of` |
-| `registration_date` | payload getProjectGeneralDetailsByProjectId `reraRegistrationDate` |
+| `registration_date` | payload getProjectGeneralDetailsByProjectId `reraRegistrationDate`, null when it is not a real date |
 
 `status`, `project_type`, `is_deregistered`, `is_in_abeyance`, `residential_units` and the tower
 fields have no fallback and are null. A null `status` or `is_deregistered` means unknown, not "live".

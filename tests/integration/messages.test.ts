@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { sendEmail } from "@/lib/notify";
-import { getSender, stopUrl } from "@/lib/whatsapp";
+import { CannotSend, getSender, stopUrl } from "@/lib/whatsapp";
 import { shortTimeouts, standIn, watchLog, type Answer, type Seen } from "./stand-in";
 
 let provider: Awaited<ReturnType<typeof standIn>>;
@@ -69,32 +69,65 @@ describe("WhatsApp, Meta's Cloud API", () => {
 
   test.each<[string, Answer, RegExp]>([
     ["an expired token", meta(190, "Access token has expired", 401), /HTTP 401, code 190/],
+    ["no permission", { status: 403, text: "" }, /HTTP 403/],
     ["a template that is not approved", meta(132001, "Template does not exist", 404), /code 132001/],
     ["a paused template", meta(132015, "Template is paused"), /code 132015/],
     ["a payment problem", meta(131042, "Business eligibility payment issue"), /code 131042/],
     ["too fast", meta(130429, "Rate limit hit", 429), /HTTP 429, code 130429/],
     ["Meta is down and says so", meta(131016, "Service unavailable", 503), /HTTP 503, code 131016/],
-    ["an error with a 200", { json: { error: { code: 131026, message: "Message undeliverable" } } }, /HTTP 200, code 131026/],
-    ["a 200 from something that is not WhatsApp", { text: "<h1>Hello</h1>" }, /HTTP 200\)/],
-    ["another provider's kind of yes", { json: { status: "success", hasError: false } }, /HTTP 200\)/],
-  ])("not sent: %s", async (_name, answer, reason) => {
+    ["a code we do not know", meta(999999, "New"), /code 999999/],
+  ])("nothing can go to anyone: %s", async (_name, answer, reason) => {
     provider.reply = () => answer;
-    expect(await send()).toBe(false);
+    const error = await send().catch((e) => e);
+    expect(error).toBeInstanceOf(CannotSend);
+    expect(error.message).toMatch(reason);
+    for (const secret of ["9000000001", TOKEN]) expect(error.message).not.toContain(secret);
     expect(provider.seen).toHaveLength(1);
-    expect(cleanLog()).toMatch(reason);
+    cleanLog();
   });
 
-  test("no connection is not sent; no answer may have gone, so it is not tried again", async () => {
-    const limits = shortTimeouts();
-    for (const answer of ["hang", "drop", { status: 504, text: "Gateway time-out" }] as Answer[]) {
-      provider.reply = () => answer;
-      expect(await send()).toBe(true);
-    }
-    expect(provider.seen).toHaveLength(3);
-    expect(limits).toEqual([10_000, 10_000, 10_000]);
-    await provider.close();
+  test.each<[string, Answer]>([
+    ["not on WhatsApp", meta(131026, "Message undeliverable")],
+    ["the same with a 200", { json: { error: { code: 131026, message: "Message undeliverable" } } }],
+    ["opted out", meta(131050, "User has stopped marketing messages")],
+  ])("refused for this buyer only: %s", async (_name, answer) => {
+    provider.reply = () => answer;
     expect(await send()).toBe(false);
+    expect(cleanLog()).toMatch(/refused for one buyer/);
+  });
+
+  test("no answer, or one we cannot read, may have gone", async () => {
+    const limits = shortTimeouts();
+    const unclear: Answer[] = ["hang", "drop", { status: 504, text: "Gateway time-out" }, { status: 503, text: "Busy" }, { text: "<h1>Hello</h1>" }, { json: { status: "success" } }];
+    for (const answer of unclear) {
+      provider.reply = () => answer;
+      expect(await send()).toBe("unsure");
+    }
+    expect(provider.seen).toHaveLength(unclear.length);
+    expect(limits).toEqual(unclear.map(() => 10_000));
     cleanLog();
+  });
+
+  test("a 200 whose body never ends may have gone", async () => {
+    vi.stubGlobal("fetch", async () => new Response(new ReadableStream({ start: (c) => c.error(new DOMException("late", "TimeoutError")) }), { status: 200 }));
+    expect(await send()).toBe("unsure");
+  });
+
+  test("no connection, no such name, or a bad certificate is not sent", async () => {
+    await provider.close();
+    await expect(send()).rejects.toThrow("could not be reached");
+    for (const code of ["ENOTFOUND", "ERR_INVALID_URL", "CERT_HAS_EXPIRED", "DEPTH_ZERO_SELF_SIGNED_CERT", "ERR_TLS_CERT_ALTNAME_INVALID", "UNABLE_TO_VERIFY_LEAF_SIGNATURE"]) {
+      vi.stubGlobal("fetch", async () => { throw new TypeError("fetch failed", { cause: Object.assign(new Error(), { code }) }); });
+      await expect(send()).rejects.toThrow(CannotSend);
+    }
+  });
+
+  test("an address without https:// is refused before anything is sent", () => {
+    for (const url of ["graph.facebook.com/v23.0/1234567/messages", "http://graph.facebook.com/v23.0/1/messages"]) {
+      vi.stubEnv("WHATSAPP_API_URL", url);
+      expect(() => getSender()).toThrow("WHATSAPP_API_URL");
+    }
+    expect(provider.seen).toEqual([]);
   });
 });
 

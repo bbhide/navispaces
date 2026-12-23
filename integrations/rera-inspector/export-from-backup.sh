@@ -2,7 +2,7 @@
 # The extract from the local RERA Inspector database plus the detail filings in one of its backups, for when the local
 # copy has been stripped of them. Reads both and writes to neither: they meet in a scratch database in another
 # container, which is dropped at the end. Filings are kept only for registrations inside the extract's filter.
-# Where both hold a filing, the local one wins. `read_at` is the backup's date for a filing taken from it.
+# Where both hold a filing, the local one wins, unless reading it had failed (ok = false). `read_at` is the backup's date for a filing taken from it.
 #   ./export-from-backup.sh <backup.dump> <output-dir>
 #   SCRATCH=<container> SCRATCH_USER=postgres   where to build it: any Postgres 16 container of your own
 set -euo pipefail
@@ -41,7 +41,7 @@ rows project_details "$details" "$apis" | run -c "\\copy old_details($details) f
 rows project_enrichment "$enriched" "" | run -c "\\copy old_enrichment($enriched) from pstdin"
 run <<'SQL'
 insert into project_details select * from old_details o
- where not exists (select 1 from project_details d where d.project_id = o.project_id and d.api_name = o.api_name);
+ where not exists (select 1 from project_details d where d.project_id = o.project_id and d.api_name = o.api_name and d.ok);
 insert into project_enrichment select * from old_enrichment o
  where not exists (select 1 from project_enrichment e where e.project_id = o.project_id);
 create index on project_details (project_id, api_name);

@@ -5,7 +5,7 @@ import { allProjects, invalidateCatalogue } from "@/lib/catalog";
 import { q, tx } from "@/lib/db";
 import { saveProject } from "@/lib/saved";
 import { changeConsent } from "@/lib/session";
-import type { AlertMessage } from "@/lib/whatsapp";
+import { CannotSend, type AlertMessage } from "@/lib/whatsapp";
 import { savedList } from "@/lib/saved";
 import { call, freshDb } from "../helpers";
 
@@ -36,6 +36,7 @@ beforeEach(async () => {
   sent = [];
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
 
@@ -135,7 +136,39 @@ describe("alerts", () => {
     expect((await rows()).map((r) => r.reason).sort()).toEqual(["changed back", "no longer saved"]);
   });
 
-  test("a failed send is tried again, then given up; no sender keeps it waiting", async () => {
+  test("trouble that would meet everyone stops the run and uses up nobody's attempts", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const id of ["1", "2", "3"]) await buyer(id, true, 0);
+    await change(0, "possession", "2027-06", "2027-12");
+    let calls = 0;
+    const down = async () => { calls++; throw new CannotSend("HTTP 401, code 190"); };
+    await queueAlerts();
+    for (let i = 0; i < 5; i++) expect(await sendAlerts(noon(), down)).toEqual({ sent: 0, skipped: 0, held: 3, problem: "HTTP 401, code 190" });
+    expect(calls).toBe(5);
+    expect(await q("select distinct status, attempts, sent_at from alerts")).toEqual([{ status: "pending", attempts: 0, sent_at: null }]);
+    expect(await sendAlerts(noon(), send)).toMatchObject({ sent: 3 });
+  });
+
+  test("three unclear answers in a row stop the run, and the rest stay queued", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const id of ["1", "2", "3", "4", "5", "6", "7"]) await buyer(id, true, 0);
+    await change(0, "possession", "2027-06", "2027-12");
+    const answers: (true | "unsure")[] = ["unsure", "unsure", true, "unsure", "unsure", "unsure"];
+    const r = await runAlerts(noon(), async () => answers.shift()!);
+    expect(r).toMatchObject({ sent: 6, held: 1, problem: expect.stringContaining("3 times in a row") });
+    expect((await rows()).filter((a) => a.status === "pending")).toHaveLength(1);
+  });
+
+  test("a wrong address in the settings sends nothing and says so", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await buyer("1", true, 0);
+    await change(0, "possession", "2027-06", "2027-12");
+    for (const [k, v] of Object.entries({ WHATSAPP_SENDER: "template", WHATSAPP_API_URL: "graph.facebook.com/x", WHATSAPP_API_TOKEN: "t", WHATSAPP_ALERT_TEMPLATE: "a" })) vi.stubEnv(k, v);
+    expect(await runAlerts(noon())).toEqual({ queued: 1, sent: 0, skipped: 0, held: 1, problem: expect.stringContaining("WHATSAPP_API_URL") });
+    expect((await rows())[0].status).toBe("pending");
+  });
+
+  test("a refused buyer is tried again, then given up; no sender keeps it waiting", async () => {
     await buyer("1", true, 0);
     await change(0, "possession", "2027-06", "2027-12");
     expect(await runAlerts(noon(), null)).toMatchObject({ held: 1 });

@@ -12,8 +12,8 @@ import { normalisePhone } from "./session";
 export interface Sender {
   /** False when this sender may not be used for this number. Asked before a code is made. */
   serves(phone: string): boolean;
-  /** Delivers the code. `demoCode` is present only when the page itself must show it. */
-  send(phone: string, code: string): Promise<{ demoCode?: string }>;
+  /** Delivers the code. `sendId` is its row in otp_sends. `demoCode` is present only when the page itself must show it. */
+  send(phone: string, code: string, sendId: number): Promise<{ demoCode?: string }>;
 }
 
 /** What a buyer is told when no code went out, whatever the reason. */
@@ -69,10 +69,13 @@ export class NotSent extends Error {
   }
 }
 
-const NO_CONNECTION = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+const NO_CONNECTION = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EAI_FAIL", "ERR_INVALID_URL", "EHOSTUNREACH", "ENETUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+/** The other side's certificate was not accepted, so nothing was said to it. */
+const BAD_CERTIFICATE = /^(CERT_|ERR_TLS_CERT_|UNABLE_TO_|SELF_SIGNED_CERT|DEPTH_ZERO_SELF_SIGNED_CERT|ERR_SSL_WRONG_VERSION_NUMBER$)/;
 /** Whether a failed fetch() never reached the other side. A time-out or a dropped connection may have. */
 export function neverReached(e: unknown): boolean {
-  return NO_CONNECTION.has(String(((e as Error)?.cause as { code?: unknown } | undefined)?.code));
+  const code = String(((e as Error)?.cause as { code?: unknown } | undefined)?.code);
+  return NO_CONNECTION.has(code) || BAD_CERTIFICATE.test(code);
 }
 
 const MSG91_URL = "https://control.msg91.com/api/v5/flow";
@@ -115,12 +118,14 @@ export async function sendMsg91(phone: string, code: string): Promise<void> {
   throw new NotSent(`MSG91 ${refused ? "refused the message" : "gave an answer we cannot read"} (HTTP ${res.status}${reason})`, refused);
 }
 
-/** Undoes what asking for a code used up, when it certainly did not go: the code, and its place in the limits. */
-async function forget(phone: string, code: string): Promise<void> {
-  const number = keyedHash("phone", phone);
+/**
+ * When a code certainly did not go: drops it, and marks its send as refused, which gives the number its allowance back.
+ * The row stays, so that asking again and again during a fault still meets the limits per address (lib/limits.ts).
+ */
+async function forget(phone: string, code: string, sendId: number): Promise<void> {
   await tx(async (q) => {
-    await q("delete from otp_codes where phone_hash = $1 and code_hash = $2", [number, hashCode(phone, code)]);
-    await q("delete from otp_sends where id = (select max(id) from otp_sends where phone_hash = $1)", [number]);
+    await q("delete from otp_codes where phone_hash = $1 and code_hash = $2", [keyedHash("phone", phone), hashCode(phone, code)]);
+    await q("update otp_sends set refused_at = now() where id = $1", [sendId]);
   });
 }
 
@@ -132,13 +137,13 @@ function msg91Sender(): Sender {
   }
   return {
     serves: () => true,
-    async send(phone, code) {
+    async send(phone, code, sendId) {
       try {
         await sendMsg91(phone, code);
       } catch (e) {
         // When it may have gone, the code must stay good and the message must count.
         if (e instanceof NotSent && e.refused) {
-          await forget(phone, code).catch((err) => console.error("An unsent code could not be cleared", err instanceof Error ? err.message : ""));
+          await forget(phone, code, sendId).catch((err) => console.error("An unsent code could not be cleared", err instanceof Error ? err.message : ""));
         }
         throw e;
       }

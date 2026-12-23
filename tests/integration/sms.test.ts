@@ -65,7 +65,12 @@ function cleanLog() {
   return text;
 }
 
-describe("a refusal is a failure, whatever its HTTP status, and uses up nothing", () => {
+/** Moves every send back in time, as if the buyer had waited. */
+const wait = (span: string) => q("update otp_sends set created_at = created_at - $1::interval", [span]);
+/** Sends that were not refused. */
+const counted = async () => (await q("select 1 from otp_sends where refused_at is null")).length;
+
+describe("a refusal is a failure, whatever its HTTP status, and uses up none of the number's allowance", () => {
   test.each<[string, Answer, RegExp]>([
     ["no balance", no(`No balance to send to 91${PHONE}`, "301"), /HTTP 200, code 301/],
     ["a template not approved yet", no("Flow Not Yet Approved", "401"), /HTTP 200, code 401/],
@@ -80,9 +85,11 @@ describe("a refusal is a failure, whatever its HTTP status, and uses up nothing"
     // More often than one number may be sent codes in an hour.
     for (let i = 0; i <= LIMITS.perNumberHour; i++) {
       expect(await post(request, { phone: PHONE })).toMatchObject({ status: 502, json: { error: "The code could not be sent. Try again in a minute." } });
+      expect((await post(request, { phone: PHONE })).status).toBe(429); // the 30 seconds still hold
+      await wait("1 minute");
     }
     expect(provider.seen).toHaveLength(LIMITS.perNumberHour + 1);
-    expect([await count("otp_codes"), await count("otp_sends")]).toEqual([0, 0]);
+    expect([await count("otp_codes"), await count("otp_sends"), await counted()]).toEqual([0, LIMITS.perNumberHour + 1, 0]);
     expect(cleanLog()).toMatch(reason);
     // The same buyer gets a code as soon as it works again.
     provider.reply = msg91;
@@ -93,18 +100,42 @@ describe("a refusal is a failure, whatever its HTTP status, and uses up nothing"
   test("a wrong key or template id in our settings", async () => {
     vi.stubEnv("MSG91_AUTH_KEY", "somethingElse");
     expect((await post(request, { phone: PHONE })).status).toBe(502);
+    await wait("1 minute");
     vi.stubEnv("MSG91_AUTH_KEY", KEY);
     vi.stubEnv("MSG91_TEMPLATE_ID", "other");
     expect((await post(request, { phone: PHONE })).status).toBe(502);
-    expect(await count("otp_sends")).toBe(0);
+    expect(await counted()).toBe(0);
   });
 
   test("MSG91 cannot be reached at all", async () => {
     await post(request, { phone: "9000000002" });
     await provider.close();
     expect((await post(request, { phone: PHONE })).status).toBe(502);
-    expect([await count("otp_codes"), await count("otp_sends")]).toEqual([1, 1]); // the first buyer's only
+    expect([await count("otp_codes"), await counted()]).toEqual([1, 1]); // the first buyer's only
     expect(log()).toContain("could not be reached");
+  });
+
+  test("refusals still count for the address, so a fault does not open the provider to a flood", async () => {
+    provider.reply = () => no("No balance", "301");
+    for (let i = 0; i < LIMITS.perAddressHour; i++) expect((await post(request, { phone: `90000001${String(i).padStart(2, "0")}` })).status).toBe(502);
+    expect((await post(request, { phone: PHONE })).status).toBe(429);
+    expect(provider.seen).toHaveLength(LIMITS.perAddressHour);
+  });
+
+  test("two browsers at once: a refusal marks its own send, not the other's", async () => {
+    // The first request is refused only after the second, for the same number from another address, has been taken.
+    const other = browser();
+    let second: Promise<{ status: number }> | undefined;
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (...a: Parameters<typeof fetch>) => {
+      if (second) return real(...a);
+      second = other.call(request, { method: "POST", body: { phone: PHONE }, headers: { origin: "http://localhost:3000", "user-agent": "Mozilla/5.0 (test) Safari/605", "x-forwarded-for": "203.0.113.9" } });
+      expect((await second).status).toBe(200);
+      return Response.json({ type: "error", message: "no", code: "301" });
+    });
+    expect((await post(request, { phone: PHONE })).status).toBe(502);
+    expect(await q("select refused_at is not null as refused from otp_sends order by id")).toEqual([{ refused: true }, { refused: false }]);
+    expect(await count("otp_codes")).toBe(1);
   });
 });
 

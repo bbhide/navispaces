@@ -11,6 +11,7 @@ try {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `The app answered ${res.status}.`);
   if (body.queued || body.sent || body.skipped) console.log(`Alerts: ${body.queued} queued, ${body.sent} sent, ${body.skipped} skipped, ${body.held} waiting.`);
+  if (body.problem) throw new Error(`Alerts stopped: ${body.problem}. ${body.held} waiting; the next run tries again.`);
 } catch (e) {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 1;

@@ -127,8 +127,11 @@ code. `lib/site.ts` is the one place that reads them.
 - After a time-out at MSG91 the page says the code could not be sent, though it may still arrive. The
   server would accept it, but the page does not open the box to type it in. The buyer can ask again after 30 seconds. After a time-out at WhatsApp the alert is recorded as sent and is
   not repeated. A time-out at the email provider can mean two emails to staff.
+- WhatsApp alerts: a refusal that is not about one buyer (an expired token, a paused template, a rate limit, a code we do
+  not know) stops the run, and the timer's job fails with the reason. Nothing is lost, but nothing else goes either until
+  it is put right or the alert is 7 days old. One alert that Meta refuses for its own wording holds the rest the same way.
 - **With R2, a picture's address stays readable by anyone who has it** until the picture is deleted. That includes one
   uploaded without a permission, or whose permission was withdrawn: the site stops showing it, but the file stays.
-  Delete the picture to remove it. If R2 is down at that moment, the file stays behind and only the log says so. A
+  Delete the picture to remove it. If R2 is down at that moment, staff are told it was not deleted and it stays listed, so they can try again. A
   browser that has seen a picture may keep it for a year. On the server's own folder none of this applies.
 - Admin spreadsheets take 500 rows and 1 MB at most. Pictures are JPEG, PNG or WebP up to 8 MB.

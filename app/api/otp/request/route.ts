@@ -34,9 +34,9 @@ export async function POST(req: Request) {
   const challenge = (await knownChallenge()) ?? randomBytes(32).toString("base64url");
   const challengeHash = keyedHash("challenge", challenge);
   const code = String(randomInt(100000, 1000000));
-  const refusal = await tx(async (q) => {
-    const no = await reserveSend(q, phone, clientAddress(req), challengeHash);
-    if (no) return no;
+  const reserved = await tx(async (q) => {
+    const place = await reserveSend(q, phone, clientAddress(req), challengeHash);
+    if ("error" in place) return place;
     // Long past the end of any lock.
     await q("delete from otp_codes where expires_at < now() - interval '1 hour'");
     // While the last code is still live its wrong tries carry over, so a resend does not buy more guesses.
@@ -48,14 +48,14 @@ export async function POST(req: Request) {
          locked_until = null`,
       [keyedHash("phone", phone), challengeHash, hashCode(phone, code), LIMITS.codeMinutes],
     );
-    return null;
+    return place;
   });
-  if (refusal) return Response.json({ error: refusal.error }, { status: refusal.status });
+  if ("error" in reserved) return Response.json({ error: reserved.error }, { status: reserved.status });
 
   await setChallenge(challenge);
   try {
     // `demoCode` is in the reply only when the on-screen sender put it there.
-    return Response.json({ ok: true, ...(await sender.send(phone, code)) });
+    return Response.json({ ok: true, ...(await sender.send(phone, code, reserved.id)) });
   } catch (err) {
     console.error("Sign-in code was not sent", err);
     // Nobody can say whether it went (a time-out, an unreadable answer). The code is still good and the send has

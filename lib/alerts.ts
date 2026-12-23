@@ -3,7 +3,7 @@ import { q, tx, type Query } from "./db";
 import { month, price, rupees, statusLabel } from "./format";
 import { SITE } from "./site";
 import type { Status, Tier } from "./types";
-import { getSender, type Sender } from "./whatsapp";
+import { CannotSend, getSender, type Sender } from "./whatsapp";
 
 /**
  * Price and possession alerts. Changes logged in catalogue_changes become rows in `alerts` for the buyers who
@@ -19,7 +19,10 @@ const ceiling = () => {
   const n = Number(process.env.ALERTS_DAILY_CEILING || 500);
   return Number.isFinite(n) ? n : 0; // a mistyped limit stops sending rather than removing the limit
 };
+/** Refusals for one buyer before an alert is dropped. Trouble that would meet everyone does not count. */
 const MAX_ATTEMPTS = 3;
+/** Sends in a row that may or may not have gone. Each is lost if it did not, so a run stops here. */
+const MAX_UNSURE = 3;
 const STALE_DAYS = 7;
 
 const IST = 330 * 60_000;
@@ -137,10 +140,12 @@ export interface SendResult {
   skipped: number;
   /** Still waiting: quiet hours, a daily limit, a failed send or no sender. */
   held: number;
+  /** Why the run stopped early, for the timer's output. */
+  problem?: string;
 }
 
 /** `now` is asked again before each message, because a long run can go on into the quiet hours. A fixed time is for tests. */
-export async function sendAlerts(now: Date | (() => Date) = () => new Date(), send: Sender | null = getSender()): Promise<SendResult> {
+export async function sendAlerts(now: Date | (() => Date) = () => new Date(), sender?: Sender | null): Promise<SendResult> {
   const clock = typeof now === "function" ? now : () => now;
   const pending = await q<Pending>(
     `select a.id, a.lead_id, a.project_id, a.changes, a.attempts, a.created_at, l.phone,
@@ -150,10 +155,24 @@ export async function sendAlerts(now: Date | (() => Date) = () => new Date(), se
   );
   const out: SendResult = { sent: 0, skipped: 0, held: 0 };
   if (!pending.length) return out;
+  const stop = (problem: string, held: number) => {
+    console.error(`alerts: STOPPED, ${problem}. The rest stay queued`);
+    out.held += held;
+    out.problem = problem;
+    return out;
+  };
+  let send: Sender | null;
+  try {
+    send = sender === undefined ? getSender() : sender;
+  } catch (e) {
+    if (e instanceof CannotSend) return stop(e.message, pending.length);
+    throw e;
+  }
   const projects = new Map((await allProjects()).map((p) => [p.id, p]));
   if (!send) console.warn("alerts: NOT SENT, no WhatsApp sender is configured.");
 
-  for (const a of pending) {
+  let unsure = 0;
+  for (const [i, a] of pending.entries()) {
     const project = projects.get(a.project_id);
     const at = clock();
     const lines = project ? describeChanges(a.changes, project.tier) : [];
@@ -172,29 +191,38 @@ export async function sendAlerts(now: Date | (() => Date) = () => new Date(), se
       out.held++;
       continue;
     }
-    const ok = await send({ phone: a.phone, project: project!.name, changes: lines.join("; "), url: `${SITE.url}/projects/${project!.slug}` })
-      .catch((e) => {
-        console.error("alerts: sending failed", e instanceof Error ? e.name : "");
-        return false;
-      });
-    if (ok) {
+    let answer: Awaited<ReturnType<Sender>>;
+    try {
+      answer = await send({ phone: a.phone, project: project!.name, changes: lines.join("; "), url: `${SITE.url}/projects/${project!.slug}` });
+    } catch (e) {
+      await putBack(a, false, false);
+      return stop(e instanceof CannotSend ? e.message : `sending failed (${e instanceof Error ? e.name : "unknown"})`, pending.length - i);
+    }
+    unsure = answer === "unsure" ? unsure + 1 : 0;
+    if (answer) {
       out.sent++;
+      if (unsure >= MAX_UNSURE) return stop(`no clear answer from the provider ${MAX_UNSURE} times in a row`, pending.length - i - 1);
       continue;
     }
     const give = a.attempts + 1 >= MAX_ATTEMPTS;
-    // A newer alert may have been queued for this project meanwhile; then this one is not put back.
-    await q(
-      `update alerts a set attempts = attempts + 1, sent_at = null,
-         status = case when $2 or newer then 'skipped' else 'pending' end,
-         reason = case when $2 or newer then 'send failed' end
-       from (select exists (select 1 from alerts n where n.lead_id = $3 and n.project_id = $4 and n.status = 'pending') as newer) x
-       where a.id = $1`,
-      [a.id, give, a.lead_id, a.project_id],
-    );
+    await putBack(a, true, give);
     if (give) out.skipped++;
     else out.held++;
   }
   return out;
+}
+
+/** Undoes a claim. `counts` uses up one attempt; `give` drops the alert. */
+async function putBack(a: Pending, counts: boolean, give: boolean): Promise<void> {
+  // A newer alert may have been queued for this project meanwhile; then this one is not put back.
+  await q(
+    `update alerts a set attempts = attempts + $5::int, sent_at = null,
+       status = case when $2 or newer then 'skipped' else 'pending' end,
+       reason = case when $2 or newer then 'send failed' end
+     from (select exists (select 1 from alerts n where n.lead_id = $3 and n.project_id = $4 and n.status = 'pending') as newer) x
+     where a.id = $1`,
+    [a.id, give, a.lead_id, a.project_id, counts ? 1 : 0],
+  );
 }
 
 /**
@@ -225,7 +253,7 @@ async function claim(a: Pending, now: Date): Promise<boolean> {
 }
 
 /** For the scheduled job. */
-export async function runAlerts(now: Date | (() => Date) = () => new Date(), send: Sender | null = getSender()): Promise<SendResult & { queued: number }> {
+export async function runAlerts(now: Date | (() => Date) = () => new Date(), send?: Sender | null): Promise<SendResult & { queued: number }> {
   const queued = await queueAlerts();
   return { queued, ...(await sendAlerts(now, send)) };
 }
