@@ -74,7 +74,7 @@ jobs:
       # The budget is measured in the browser the lockfile names, not in whatever Chrome the runner has that week.
       - run: npx playwright install --with-deps chromium
       - run: node --experimental-strip-types --no-warnings scripts/speed-check.mjs
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lighthouse
@@ -94,7 +94,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces
@@ -116,7 +116,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: npm run test:e2e:all
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces-all-browsers
