@@ -1,6 +1,15 @@
 version: 2
 updates:
+  # One pull request a month with every update in it.
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      all:
+        patterns: ["*"]
+    ignore:
+      # eslint-config-next does not accept TypeScript 7 yet, and one package that cannot be installed would block the rest.
+      # Remove this once it does.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
