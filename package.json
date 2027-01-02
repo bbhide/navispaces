@@ -34,7 +34,7 @@
     "@electric-sql/pglite": "^0.6.4",
     "aws4fetch": "^1.0.20",
     "jose": "^6.3.1",
-    "maplibre-gl": "^6.23.0",
+    "maplibre-gl": "^6.23.1",
     "marked": "^18.4.4",
     "next": "16.5.3",
     "pg": "^8.23.1",
