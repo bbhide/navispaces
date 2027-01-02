@@ -1,9 +1,14 @@
 import { daysSince } from "./format";
-import type { Tier } from "./types";
+import type { Media, Tier } from "./types";
 
 /** Days since the last check after which a project is flagged to staff, and after which its page is hidden. */
 export const STALE_AFTER_DAYS = 30;
 export const HIDE_AFTER_DAYS = 45;
+
+/** Whether the public may see a picture: a permission on file, or a credit and where it came from, and not withdrawn. */
+export function mayShow(m: Pick<Media, "permission" | "credit" | "source_url" | "withdrawn">): boolean {
+  return !m.withdrawn && Boolean(m.permission?.trim() || (m.credit?.trim() && m.source_url));
+}
 
 export type ReasonCode =
   | "held" | "facts" | "developer" | "node" | "position" | "rera" | "qr" | "price-source" | "costs" | "flats" | "last-checked" | "future-check" | "unchecked-45-days";

@@ -31,7 +31,10 @@ export default async function AreasPage({ searchParams }: { searchParams: Search
     <>
       <div className="admin-head">
         <p>An imported pin is trusted only inside an outline someone here has drawn or confirmed. Draw one for each area to bring its projects in.</p>
-        <Link className="btn btn-small" href="/admin/areas/new" prefetch={false}><Icon name="plus" size={18} />Add an area</Link>
+        <div className="admin-actions">
+          <Link className="btn btn-small btn-quiet" href="/admin/areas/map" prefetch={false}>All on one map</Link>
+          <Link className="btn btn-small" href="/admin/areas/new" prefetch={false}><Icon name="plus" size={18} />Add an area</Link>
+        </div>
       </div>
       <Filters path="/admin/areas" values={values} keep={{ sort }} fields={[
         { name: "search", label: "Search", type: "search", placeholder: "Name of an area" },

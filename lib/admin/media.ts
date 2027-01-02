@@ -76,7 +76,8 @@ export async function editMedia(staff: Who, id: number, body: z.output<typeof me
   const allowed = permissionText(body);
   await changeProject(staff, slug, "media_edit", (run) =>
     run(
-      `update media set alt = $2, sort = coalesce($3, sort), permission = case when $4 then null else coalesce($5, permission) end where id = $1`,
+      `update media set alt = $2, sort = coalesce($3, sort), permission = case when $4 then null else coalesce($5, permission) end,
+         withdrawn = $4 or (withdrawn and $5::text is null) where id = $1`,
       [id, body.alt, body.sort ?? null, body.withdraw ?? false, allowed],
     ), { id, alt: body.alt, ...(allowed && { permission: allowed }), ...(body.withdraw && { withdrawn: true }) });
 }
@@ -88,11 +89,12 @@ export async function deleteMedia(staff: Who, id: number) {
   await removeImage(url).catch((e) => console.error("Could not delete a picture:", e instanceof Error ? e.message : e));
 }
 
-/** Whether the public may be sent this locally kept file: its permission is on file and its project is switched on. */
+/** Whether the public may be sent this locally kept file: it may be shown (mayShow in lib/publish.ts) and its project is switched on. */
 export async function mayServe(url: string): Promise<boolean> {
   const [row] = await q(
     `select 1 from media m join projects p on p.id = m.project_id
-     where m.url = $1 and btrim(coalesce(m.permission, '')) <> '' and p.published and p.tier <> 'held'`,
+     where m.url = $1 and not m.withdrawn and p.published and p.tier <> 'held'
+       and (btrim(coalesce(m.permission, '')) <> '' or (btrim(coalesce(m.credit, '')) <> '' and m.source_url is not null))`,
     [url],
   );
   return row !== undefined;

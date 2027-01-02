@@ -4,9 +4,17 @@ import { refuseOtherOrigin } from "@/lib/validate";
 
 /** Something staff can put right. The message is shown to them as it is. */
 export class Refusal extends Error {
+  // Written out in full: Node, which runs some scripts over these files, does not take the short form.
+  readonly status: number;
+  readonly reasons: string[];
+  readonly extra: object;
+
   /** `extra` goes into the answer as it is, for a form that can do more than show the message. */
-  constructor(message: string, readonly status = 400, readonly reasons: string[] = [], readonly extra: object = {}) {
+  constructor(message: string, status = 400, reasons: string[] = [], extra: object = {}) {
     super(message);
+    this.status = status;
+    this.reasons = reasons;
+    this.extra = extra;
   }
 }
 

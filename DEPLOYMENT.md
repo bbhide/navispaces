@@ -653,6 +653,14 @@ A run is refused when the registrations fell by more than 10% since the last goo
 extract. If the fall is real, an admin presses "Accept the fall" under "Imports", or add `--accept-fall` to
 the command. The button accepts only the number it shows: if the extract has changed since, the run is refused again. Who accepted it is kept with the run and in the audit list. The next runs compare with the new number.
 
+The import brings in only homes still being built: a registration in force, residential, 20 flats or more
+(`inScope` in `lib/import/rules.ts`). A project it already holds is kept up to date whatever becomes of it. To clear
+out what an older import brought in, stop the app, copy the database, and run `npm run import:prune` (it only counts)
+and then `npm run import:prune -- --yes`. It never deletes a project that is public or that staff or a buyer touched.
+
+Area outlines start as drafts. `/admin/areas/map` shows them all on one map with every imported position, and has
+one button to confirm the drafts together.
+
 ## Load and size tests
 
 Run on staging or a laptop, never on the live site. `scripts/scale-seed.mjs` fills a test Postgres with 4,000 invented

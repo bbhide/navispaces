@@ -225,7 +225,12 @@ test.describe("admin", () => {
     await expect(page.locator(".admin-jump").first()).toContainText(/\([1-9]\d*\)/);
   });
 
-  test("the list is filtered, put in order and paged from its address", async () => {
+  test("the list is filtered, put in order and paged from its address", async ({ baseURL }) => {
+    // Enough for a second page, however many the import brought.
+    for (let i = 1; i <= 8; i++) {
+      const res = await page.request.post("/api/admin/projects", { data: { name: `Test Filler ${i}`, developer: "Test Builders", rera_no: `P5200008888${i}` }, headers: { origin: baseURL! } });
+      expect(res.ok(), await res.text()).toBe(true);
+    }
     await page.goto("/admin/projects?size=25");
     const rows = page.locator(".admin-table tbody tr");
     await expect(rows).toHaveCount(25);

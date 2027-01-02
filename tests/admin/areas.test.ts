@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { PATCH as editArea } from "@/app/api/admin/areas/[slug]/route";
+import { POST as confirmAll } from "@/app/api/admin/areas/confirm/route";
 import { POST as addArea } from "@/app/api/admin/areas/route";
 import { areaDots } from "@/lib/admin/areas";
 import { addPoint, areaKm2, editable, MAX_KM2, overlaps, readBoundary } from "@/lib/admin/geojson";
@@ -76,9 +77,29 @@ describe("in admin", () => {
     "select p.* from projects p join phases h on h.project_id = p.id where h.rera_no = $1", [NEW]))[0];
   const state = async () => (await q<{ state: string; code: string | null }>("select state, code from position_reviews where project_id = $1", [(await project()).id]))[0];
 
+  test("every draft can be confirmed together, once; outlines already confirmed and areas with none are left alone", async () => {
+    await q("update nodes set boundary = $1, boundary_source = 'staff:y@example.com', centre_approximate = true where slug = 'kharghar'", [JSON.stringify(KHARGHAR)]);
+    await q("update nodes set boundary = $1, boundary_status = 'confirmed', boundary_source = 'staff:x@example.com' where slug = 'ulwe'", [JSON.stringify(box(73.0, 18.95, 73.04, 18.99))]);
+    await runImport({ dir: folder(fixture()), startedBy: "test", everything: true, today: "2026-12-23" });
+    expect(await state()).toEqual({ state: "waiting", code: "draft-boundary" });
+
+    const r = await send(confirmAll, { method: "POST", body: {} });
+    expect(r.status).toBe(200);
+    expect(r.json.confirmed).toContain("kharghar");
+    expect(r.json.confirmed).not.toContain("ulwe");
+    expect(r.json.trusted).toBeGreaterThan(0);
+    expect(await state()).toEqual({ state: "trusted", code: null });
+    expect(await q("select boundary_status, lat, lon, centre_approximate, boundary_source from nodes where slug = 'kharghar'"))
+      .toEqual([{ boundary_status: "confirmed", lat: 19.05, lon: 73.07, centre_approximate: false, boundary_source: "staff:y@example.com" }]);
+    expect(await q("select boundary_source from nodes where slug = 'ulwe'")).toEqual([{ boundary_source: "staff:x@example.com" }]);
+    expect(await q("select 1 from nodes where boundary is not null and boundary_status = 'draft'")).toEqual([]);
+    expect(await q("select 1 from audit where action = 'areas_confirm'")).toHaveLength(1);
+    expect((await send(confirmAll, { method: "POST", body: {} })).status).toBe(400);
+  });
+
   test("a draft trusts nothing; saving an outline works everything out again; removing it undoes that", async () => {
     await q("update nodes set boundary = $1 where slug = 'kharghar'", [JSON.stringify(KHARGHAR)]);
-    await runImport({ dir: folder(fixture()), startedBy: "test", today: "2026-12-23" });
+    await runImport({ dir: folder(fixture()), startedBy: "test", everything: true, today: "2026-12-23" });
     expect(await state()).toEqual({ state: "waiting", code: "draft-boundary" });
     expect((await project()).tier).toBe("held");
 
@@ -126,7 +147,7 @@ describe("in admin", () => {
 
   // On the embedded database these two only queue. On Postgres (`npm run test:pg`) the wrong order is a deadlock.
   test("saving an outline and an import that files a project in that area do not lock each other out", async () => {
-    await runImport({ dir: folder(fixture()), startedBy: "test", today: "2026-12-23" });
+    await runImport({ dir: folder(fixture()), startedBy: "test", everything: true, today: "2026-12-23" });
     const { id } = await project();
     const r = await whileImporting(() => save("kharghar", KHARGHAR), (t) => t("update projects set node = 'kharghar' where id = $1", [id]));
     expect(r.status).toBe(200);
@@ -134,7 +155,7 @@ describe("in admin", () => {
 
   test("nor do a dry run and a change to an area", async () => {
     const r = await whileImporting(
-      () => runImport({ dir: folder(fixture()), startedBy: "test", today: "2026-12-23", dryRun: true }),
+      () => runImport({ dir: folder(fixture()), startedBy: "test", everything: true, today: "2026-12-23", dryRun: true }),
       (t) => t("update nodes set sort = sort where slug = 'kharghar'"));
     expect(r.status).toBe("done");
   });
@@ -165,7 +186,7 @@ describe("in admin", () => {
     const files = fixture();
     const one = files.phases.find((p) => p.registration_no === NEW)!;
     Object.assign(one, { geo_source: "pinloc-centroid", geo_confidence: "low" });
-    await runImport({ dir: folder(files), startedBy: "test", today: "2026-12-23" });
+    await runImport({ dir: folder(files), startedBy: "test", everything: true, today: "2026-12-23" });
     const { dots } = await areaDots("kharghar");
     expect(dots.find((d) => d.lat === one.lat && d.lon === one.lng)).toMatchObject({ kind: "x" });
     expect(dots.some((d) => d.kind === "u")).toBe(true);
