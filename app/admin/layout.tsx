@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { checkStaff } from "@/lib/staff";
+import { StaffSignIn, StaffSignOut } from "@/components/StaffSignIn";
+import { checkStaff, usesAccess } from "@/lib/staff";
 import { AdminNav } from "./_ui/AdminNav";
 import "../desk/desk.css";
 import "./admin.css";
@@ -13,12 +14,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return (
       <main className="page" data-clarity-mask="true">
         <h1>Admin</h1>
-        <p className="error desk-foot" role="alert">{check.error}</p>
+        {check.form ? <StaffSignIn /> : <p className="error desk-foot" role="alert">{check.error}</p>}
+        {check.status === 403 && !usesAccess() && <StaffSignOut />}
       </main>
     );
   return (
     <div className="admin" data-clarity-mask="true">
-      <AdminNav admin={check.staff.role === "admin"} name={check.staff.name} />
+      <AdminNav admin={check.staff.role === "admin"} name={check.staff.name} signOut={!usesAccess()} />
       <main className="admin-main">{children}</main>
     </div>
   );

@@ -264,8 +264,8 @@ where `update.sh` reads it and run `REBUILD=1 update.sh`.
 | `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` | The SMS provider's key, and MSG91's own id for the template (not the DLT id). See "Connect the outside services" | Run | `msg91` fails: no codes are sent |
 | `SMS_DAILY_CAP` | Ceiling on sign-in codes in 24 hours | Run | 500 |
 | `TURNSTILE_SECRET` | Cloudflare Turnstile check before a code is sent. Set with `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, or neither | Run | No check on `screen`. With `msg91` in production, no codes are sent |
-| `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) | Run | Staff pages are closed to everyone |
-| `CF_ACCESS_AUD` | Audience tag of the Access application | Run | Staff pages are closed to everyone |
+| `CF_ACCESS_TEAM` | Cloudflare Access team name (the part before `.cloudflareaccess.com`) | Run | Without both, staff sign in with an email and a password. With only one, staff pages are closed to everyone |
+| `CF_ACCESS_AUD` | Audience tag of the Access application | Run | As above |
 | `STAFF_DEV_EMAIL` | Local development only: signs this staff member in | Run | No effect. Ignored in production |
 | `NOTIFY_SENDER` | How sales are told of callbacks: `email`, or `log` (development) | Run | `email` in production, `log` otherwise |
 | `EMAIL_API_URL`, `EMAIL_API_KEY`, `EMAIL_FROM` | The email provider for those messages, such as Resend. See "Connect the outside services" | Run | Nothing is sent; retried by the escalation job |
@@ -589,6 +589,9 @@ a warning. Pictures uploaded before the change stay where they were.
 
 ## Cloudflare Access
 
+Optional. Without it staff sign in with an email and a password (see "Staff"). Once either setting below is present,
+Access is the only way in and passwords stop working.
+
 Protects the staff pages; the app also checks Cloudflare's signed header and matches the email to the staff list.
 In Zero Trust, add one self-hosted application covering `navispaces.com/desk`, `/api/desk`, `/admin` and `/api/admin`,
 with a policy that allows the named staff emails. Put its audience tag in `CF_ACCESS_AUD`.
@@ -601,7 +604,12 @@ person must be added below; "could not be checked" means the server cannot reach
 
 ## Staff
 
-Staff are added with `scripts/staff.mjs` (`add`, `off`, `list`). On the server with PGlite (only one process can open the
+Staff sign in at `/admin` or `/desk` with their email and a password they chose themselves. An admin adds people under
+"Staff" in `/admin` and presses "Make a password link": the link works once, for 24 hours, and is shown once. Send it only
+to that person. The same link is the answer to a forgotten password. A session lasts 12 hours. Choosing a new password or
+being switched off ends every session. Five wrong passwords from one address close that email to it for 15 minutes.
+
+The first admin is added with `scripts/staff.mjs` (`add`, `off`, `link`, `list`); `add` and `link` print such a link. On the server with PGlite (only one process can open the
 database, so the app is stopped):
 
 ```bash
@@ -1037,8 +1045,8 @@ After editing a settings file, `sudo systemctl restart navispaces`. Rotate at on
 
 ### Remove a staff member
 
-1. `staff.mjs off EMAIL` (see "Staff"). Their history stays.
-2. Remove the email from the Cloudflare Access policy, and revoke their sessions in Zero Trust.
+1. Switch them off under "Staff" in `/admin`, or `staff.mjs off EMAIL`. That ends their sessions. Their history stays.
+2. If Cloudflare Access is used: remove the email from the Cloudflare Access policy, and revoke their sessions in Zero Trust.
 3. Remove their access to Cloudflare, GitHub, AWS, MSG91, the email provider and the password manager.
 4. Rotate any secret they could read. Reassign their open leads.
 

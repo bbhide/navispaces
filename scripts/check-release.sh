@@ -188,7 +188,8 @@ case "$code" in
   *) fail "/api/desk is $code without signing in" ;;
 esac
 
-# Cloudflare Access sends a stranger to its sign-in page. Reached without it, the app answers 200 with a refusal and nothing else.
+# Cloudflare Access sends a stranger to its sign-in page. Without it, the app answers 200 with its own
+# sign-in form, or a refusal, and nothing else.
 for page in /desk /admin /admin/projects; do
   code=$(get "$page")
   case "$code" in
@@ -200,9 +201,8 @@ for page in /desk /admin /admin/projects; do
     401 | 403 | 503) pass "$page is closed ($code)" ;;
     200)
       # The refusal is the only paragraph with these words, and the frame of the staff pages must not be there.
-      if grep -qE 'role="alert">(Staff sign-in is not configured|Sign in as staff first)' "$tmp/body" && ! grep -qE 'class="admin"|class="desk[ "]' "$tmp/body"; then
-        pass "$page is closed (the app's own refusal)"
-        case "$BASE" in https://*) echo "warn  Cloudflare Access did not answer first on $page" ;; esac
+      if grep -qE 'role="alert">(Staff sign-in is not configured|Sign in as staff first)|data-staff-sign-in' "$tmp/body" && ! grep -qE 'class="admin"|class="desk[ "]' "$tmp/body"; then
+        pass "$page is closed (the app's own refusal or sign-in form)"
       else
         fail "$page is open without signing in"
       fi ;;

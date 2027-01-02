@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Desk } from "@/components/Desk";
-import { checkStaff } from "@/lib/staff";
+import { StaffSignIn, StaffSignOut } from "@/components/StaffSignIn";
+import { checkStaff, usesAccess } from "@/lib/staff";
 import "./desk.css";
 
 export const metadata: Metadata = { title: "Sales desk", robots: { index: false, follow: false } };
@@ -12,12 +13,14 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
     return (
       <main className="page" data-clarity-mask="true">
         <h1>Sales desk</h1>
-        <p className="error desk-foot" role="alert">{check.error}</p>
+        {check.form ? <StaffSignIn /> : <p className="error desk-foot" role="alert">{check.error}</p>}
+        {check.status === 403 && !usesAccess() && <StaffSignOut />}
       </main>
     );
   const { lead } = await searchParams;
   return (
     <div data-clarity-mask="true">
+      {!usesAccess() && <StaffSignOut />}
       <Desk initialLead={typeof lead === "string" ? lead : undefined} />
     </div>
   );

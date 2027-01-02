@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate } from "../../lib/migrate.ts";
+import { hashToken } from "../../lib/password.ts";
 import { loadPlaces } from "../../scripts/load-reference-data.mjs";
 import { loadSample } from "../../scripts/load-sample-data.mjs";
 import { assertThrowaway, throwawayEnv } from "../../scripts/throwaway-env.mjs";
@@ -44,6 +45,8 @@ async function prepare() {
   });
   await db.query("insert into slug_aliases (slug, project_id) select 'old-address-kharghar', id from projects where slug = 'hillcrest-kharghar'");
   await db.query("insert into staff (email, name, role) values ('asha@example.com', 'Asha Test', 'admin')");
+  // The link the release spec opens. The token is "e2e-link".
+  await db.query("insert into staff_password_links (staff_id, token, expires_at) select id, $1, now() + interval '1 hour' from staff", [hashToken("e2e-link")]);
   await db.close();
 }
 

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { listStaff } from "@/lib/admin/staff";
 import { gate } from "../_ui/gate";
+import { usesAccess } from "@/lib/staff";
+import { PasswordLink } from "../_ui/PasswordLink";
 import { SaveButton, SaveForm } from "../_ui/SaveForm";
 
 export const metadata: Metadata = { title: "Staff" };
@@ -11,13 +13,16 @@ export default async function StaffPage() {
   const { staff, refused } = await gate("admin");
   if (refused) return refused;
   const people = await listStaff();
+  const access = usesAccess();
   return (
     <>
       <h1>Staff</h1>
-      <p className="desk-foot">A person also needs to be allowed in by Cloudflare Access. This list decides what they can do once in.</p>
+      <p className="desk-foot">{access
+        ? "A person also needs to be allowed in by Cloudflare Access. This list decides what they can do once in."
+        : "After adding someone, make a password link and send it to them. They choose their own password with it."}</p>
       <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
         <table className="admin-table">
-          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Access</th></tr></thead>
+          <thead><tr><th scope="col">Person</th><th scope="col">Role</th><th scope="col">Access</th>{!access && <th scope="col">Password</th>}</tr></thead>
           <tbody>
             {people.map((p) => (
               <tr key={p.id}>
@@ -36,6 +41,12 @@ export default async function StaffPage() {
                       label={p.active ? "Switch off" : "Switch on"} ask={p.active ? `Switch off ${p.name}? They can no longer open the desk or admin.` : undefined} />
                   )}
                 </td>
+                {!access && (
+                  <td>
+                    <span className={p.has_password ? "tag tag-ok" : "tag"}>{p.has_password ? "Set" : "Not set"}</span>
+                    {p.active && <PasswordLink id={p.id} name={p.name} />}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

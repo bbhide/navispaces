@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 import { q } from "./db";
+import { sessionEmail } from "./staff-auth";
 
 export type Role = "admin" | "sales" | "data";
 export interface Staff {
@@ -9,7 +10,7 @@ export interface Staff {
   name: string;
   role: Role;
 }
-export type StaffCheck = { ok: true; staff: Staff } | { ok: false; status: 401 | 403 | 503; error: string };
+export type StaffCheck = { ok: true; staff: Staff } | { ok: false; status: 401 | 403 | 503; error: string; form?: true };
 
 const refuse = (status: 401 | 403 | 503, error: string): StaffCheck => ({ ok: false, status, error });
 
@@ -21,7 +22,13 @@ function keysFor(issuer: string) {
   return keys;
 }
 
-/** The email Cloudflare Access vouches for, or the reason there is none. */
+/**
+ * Cloudflare Access is used as soon as either of its settings is there, and then it is the only way in: with one of
+ * them missing nobody gets in, rather than falling back to passwords. Without both, staff use an email and a password.
+ */
+export const usesAccess = () => Boolean(process.env.CF_ACCESS_TEAM || process.env.CF_ACCESS_AUD);
+
+/** The email this browser is signed in as, or the reason there is none. `form` means a password would do. */
 async function signedInEmail(): Promise<string | StaffCheck> {
   const production = process.env.NODE_ENV === "production";
   const team = process.env.CF_ACCESS_TEAM;
@@ -31,12 +38,8 @@ async function signedInEmail(): Promise<string | StaffCheck> {
   // Local development has no Cloudflare in front of it. In production this setting is never read.
   if (!production && !token && process.env.STAFF_DEV_EMAIL) return process.env.STAFF_DEV_EMAIL;
 
-  // Without both settings nothing can be verified, so nobody gets in.
-  if (!team || !audience) {
-    return production
-      ? refuse(503, "Staff sign-in is not configured.")
-      : refuse(401, "Staff sign-in is not configured. For local work, set STAFF_DEV_EMAIL to a staff member's email.");
-  }
+  if (!usesAccess()) return (await sessionEmail()) ?? { ok: false, status: 401, error: "Sign in as staff first.", form: true };
+  if (!team || !audience) return refuse(503, "Staff sign-in is not configured.");
   if (!token) return refuse(401, "Sign in as staff first.");
   const issuer = `https://${team}.cloudflareaccess.com`;
   try {

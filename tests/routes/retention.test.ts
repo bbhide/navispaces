@@ -27,12 +27,20 @@ test("deletes what is past its date and keeps the rest", async () => {
   await q(`insert into address_use (day, ip_hash, kind, n) values
     ((now() at time zone 'utc')::date - 3, 'i', 'event', 1), ((now() at time zone 'utc')::date, 'i', 'event', 1)`);
 
+  await q(`insert into staff (id, email, name, role) values (901, 'a@example.com', 'A', 'data'), (902, 'b@example.com', 'B', 'data')`);
+  await q(`insert into staff_sessions (token, staff_id, expires_at) values ('old', 901, now() - interval '1 minute'), ('new', 901, now() + interval '1 hour')`);
+  await q(`insert into staff_password_links (staff_id, token, expires_at) values (901, 'old', now() - interval '1 minute'), (902, 'new', now() + interval '1 hour')`);
+  await q(`insert into staff_tries (email_hash, ip_hash, created_at) values ('e', 'old', now() - interval '3 days'), ('e', 'new', now())`);
+
   expect(await tx(purge)).toEqual({
     sessions: 1, codes: 1, browserCodes: 1, sendRecords: 2, addressCounts: 1, anonymousEvents: 2, anonymousVisitors: 1, idleLeads: 1,
+    staffSessions: 1, staffLinks: 1, staffTries: 1,
   });
   expect((await q("select id from leads order by id")).map((r) => r.id)).toEqual(["back", "new"]);
   expect((await q("select id from visitors order by id")).map((r) => r.id)).toEqual(["v-back", "v-mixed"]);
   expect(await q("select challenge_hash from otp_codes")).toEqual([{ challenge_hash: "recent" }]);
   expect(await q("select 1 from address_use")).toHaveLength(1);
+  expect(await q("select token from staff_sessions union all select token from staff_password_links union all select ip_hash from staff_tries"))
+    .toEqual([{ token: "new" }, { token: "new" }, { token: "new" }]);
   expect(await q("select lead_id from consent_log")).toEqual([{ lead_id: "back" }]);
 });

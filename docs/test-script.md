@@ -29,7 +29,7 @@ Good to know:
 - After a change in the admin panel, reload the public page. If it looks old, wait a minute and reload.
 - Try the site on a mobile phone as well as a computer. On a phone, the links at the top are behind the button with
   three lines (called "Menu").
-- A staff sign-in is the email you give Cloudflare. To test another role, use another email, or a private window.
+- A staff sign-in is a work email and its password. To test another role, use another email, or a private window.
 
 ## 1. Finding a project
 

@@ -23,6 +23,11 @@ export async function purge(q) {
   // The sending limits look back 24 hours.
   done.sendRecords = await count("delete from otp_sends where created_at < now() - interval '2 days'");
 
+  // Staff sign-in (lib/staff-auth.ts) looks back 15 minutes.
+  done.staffSessions = await count("delete from staff_sessions where expires_at <= now()");
+  done.staffLinks = await count("delete from staff_password_links where expires_at <= now()");
+  done.staffTries = await count("delete from staff_tries where created_at < now() - interval '2 days'");
+
   // Daily counts against a hashed network address. lib/limits.ts also clears these; this covers a quiet site.
   done.addressCounts = await count("delete from address_use where day < (now() at time zone 'utc')::date - 2");
 

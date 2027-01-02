@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { StaffSignOut } from "@/components/StaffSignIn";
 
 const LINKS = [
   { href: "/admin/projects", name: "Projects" },
@@ -13,7 +14,7 @@ const LINKS = [
   { href: "/admin/activity", name: "Activity", admin: true },
 ];
 
-export function AdminNav({ admin, name }: { admin: boolean; name: string }) {
+export function AdminNav({ admin, name, signOut }: { admin: boolean; name: string; signOut: boolean }) {
   const path = usePathname();
   return (
     <nav className="admin-nav" aria-label="Admin">
@@ -27,6 +28,7 @@ export function AdminNav({ admin, name }: { admin: boolean; name: string }) {
         {admin && <li><Link href="/desk" prefetch={false}>Sales desk</Link></li>}
       </ul>
       <p className="small muted">Signed in as {name}</p>
+      {signOut && <StaffSignOut />}
     </nav>
   );
 }

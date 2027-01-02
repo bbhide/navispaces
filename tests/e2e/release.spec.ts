@@ -105,10 +105,35 @@ test.describe("before launch", () => {
     expect(await res.text()).not.toMatch(/demoCode|\d{6}/);
     for (const path of ["/desk", "/admin/projects"]) {
       await page.goto(path);
-      await expect(page.getByText("Staff sign-in is not configured.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Staff sign in" })).toBeVisible();
       expect(await robotsOf(page)).toContain("noindex");
     }
   });
+});
+
+test("staff choose a password with a link, sign out, and sign in again", async ({ page, browserName }) => {
+  test.skip(browserName === "webkit", "Safari keeps no secure cookie on http://localhost");
+  await page.goto("/desk/password#e2e-link");
+  await expect(page).toHaveURL(/\/desk\/password$/); // the token is out of the address bar
+  await page.getByLabel("New password").fill("a phrase for the test");
+  await page.getByLabel("The same again").fill("a phrase for the test");
+  await page.getByRole("button", { name: "Save and sign in" }).click();
+  await expect(page.getByText("Signed in as Asha Test")).toBeVisible();
+  await page.goto("/admin/staff");
+  await page.getByRole("button", { name: "Make a password link" }).click();
+  await expect(page.getByLabel("Password link for Asha Test")).toHaveValue(/\/desk\/password#[\w-]{43}$/);
+  await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Sign out" }).click()]);
+  await page.getByLabel("Work email").fill("asha@example.com");
+  await page.getByLabel("Password").fill("wrong");
+  await page.getByRole("button", { name: "Staff sign in" }).click();
+  await expect(page.getByText("That email and password do not match.")).toBeVisible();
+  await page.getByLabel("Password").fill("a phrase for the test");
+  await page.getByRole("button", { name: "Staff sign in" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
+  await page.goto("/desk");
+  await expect(page.getByRole("heading", { level: 1, name: "Sales desk" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("button", { name: "Staff sign in" })).toBeVisible();
 });
 
 test.describe("once live", () => {

@@ -12,7 +12,7 @@ What is not finished or not switched on, as of 23 December 2026. Go-live needs t
 | WhatsApp sales number on the site (`WHATSAPP_SALES_NUMBER`) | Empty | "Chat on WhatsApp" records the request but opens no chat |
 | Email provider for sales alerts | Not set up. Tested against a stand-in for Resend, **never against a provider** | Nobody is emailed about a call back request, and nothing is escalated. Staff must watch the desk |
 | TeleCRM, the customer's CRM | No workspace or token yet. Tested against a stand-in, **never against TeleCRM** | Leads stay on our own desk. The sync is off |
-| Cloudflare Access (staff sign-in) | Must be set up for each site | Until then `/desk` and `/admin` are closed to everyone |
+| Cloudflare Access (staff sign-in) | Optional | Without it staff sign in with an email and a password, with no second factor |
 | Managed Postgres with point-in-time restore | Not in place. The database runs inside the app | Up to a day of leads can be lost. The five-minute recovery target **cannot** be met |
 | Object storage for pictures (R2) | Not set up. Tested against MinIO, a real S3 store, **not against R2**. Pictures are kept on the server | Pictures depend on the server and its backup |
 | Storage and a key for off-server backups | Must be set up on the server | No backup runs until then |
@@ -61,7 +61,7 @@ code. `lib/site.ts` is the one place that reads them.
 | Written permission for developer images, plans, brochures and walkthroughs | Pictures stay hidden without it. The Kalpataru walkthrough is on the demo site by its link only (owner's decision, 23 December 2026) and is left out of a live build |
 | Names and phone numbers for on call, data owner and lawyer | Runbook in `DEPLOYMENT.md` |
 | A contact for reporting faults | `HANDOVER.md` |
-| Staff names, work emails and roles | Staff list and Cloudflare Access |
+| Staff names, work emails and roles | Staff list |
 
 ## Needs real data
 

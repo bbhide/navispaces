@@ -33,3 +33,11 @@
   .desk-interest td { display: grid; grid-template-columns: 7rem 1fr; gap: 0.6rem; }
   .desk-interest td::before { content: attr(data-label); color: var(--slate); }
 }
+
+/* Staff sign-in with an email and a password. */
+.staff-form { display: grid; gap: 0.9rem; max-width: 360px; margin-top: 1.25rem; justify-items: start; }
+.staff-form .field { width: 100%; }
+.staff-form input { font: inherit; font-size: 1rem; color: var(--ink); background: var(--surface); border: 1.5px solid #9fb0a9; border-radius: 6px; min-height: 44px; padding: 0.4rem 0.7rem; width: 100%; }
+.staff-form p { margin: 0; }
+.staff-out { padding: 0.8rem 1rem; }
+.page > .staff-out { padding-inline: 0; }

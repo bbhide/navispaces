@@ -47,9 +47,11 @@ test("the local sign-in works for a staff member and for nobody else", async () 
   expect((await open()).status).toBe(403);
 });
 
-test("production ignores the local sign-in and says when Access is not set up", async () => {
+test("production ignores the local sign-in and says when Access is half set up", async () => {
   await signIn("admin");
   vi.stubEnv("NODE_ENV", "production");
+  expect((await open()).status).toBe(401);
+  vi.stubEnv("CF_ACCESS_TEAM", "test-team");
   const res = await open();
   expect(res.status).toBe(503);
   expect(res.json.error).toBe("Staff sign-in is not configured.");

@@ -2,6 +2,8 @@ import { z } from "zod";
 import { audit } from "@/lib/audit";
 import { q, tx, type Query } from "@/lib/db";
 import type { Role, Staff } from "@/lib/staff";
+import { usesAccess } from "@/lib/staff";
+import { makeLink, shutOut } from "@/lib/staff-auth";
 import { required } from "./fields";
 import { Refusal } from "./http";
 
@@ -13,9 +15,9 @@ export const staffBody = z.object({
 });
 export const staffEditBody = z.object({ role: role.optional(), active: z.boolean().optional() });
 
-export interface StaffRow { id: number; email: string; name: string; role: Role; active: boolean; created_at: Date }
+export interface StaffRow { id: number; email: string; name: string; role: Role; active: boolean; created_at: Date; has_password: boolean }
 
-export const listStaff = () => q<StaffRow>("select id, email, name, role, active, created_at from staff order by active desc, name, id");
+export const listStaff = () => q<StaffRow>("select id, email, name, role, active, created_at, password_hash is not null as has_password from staff order by active desc, name, id");
 
 export async function addStaff(by: Pick<Staff, "email">, b: z.output<typeof staffBody>): Promise<void> {
   await tx(async (run) => {
@@ -39,8 +41,21 @@ export async function editStaff(by: Pick<Staff, "id" | "email">, id: number, b: 
     if (stops && !active.some((a) => a.id !== id)) throw new Refusal("This is the last admin. Make someone else an admin first.", 409);
     if (id === by.id) throw new Refusal("You cannot switch yourself off or change your own role. Ask another admin.", 409);
     await run("update staff set role = $2, active = $3 where id = $1", [id, next.role, next.active]);
+    if (!next.active) await shutOut(run, id);
     if (next.role !== old.role) await audit(by, "staff_role", `staff:${old.email}`, { from: old.role, to: next.role }, run);
     if (next.active !== old.active) await audit(by, next.active ? "staff_on" : "staff_off", `staff:${old.email}`, null, run);
+  });
+}
+
+/** A new one-time link for choosing a password. Their present password works until they use it. */
+export async function linkFor(by: Pick<Staff, "email">, id: number): Promise<string> {
+  if (usesAccess()) throw new Refusal("Staff sign in through Cloudflare Access here, without a password.", 409);
+  return tx(async (run) => {
+    const [person] = await run<{ email: string; active: boolean }>("select email, active from staff where id = $1 for update", [id]);
+    if (!person) throw new Refusal("That person is not on the staff list.", 404);
+    if (!person.active) throw new Refusal("Switch this person on first.", 409);
+    await audit(by, "staff_password_link", `staff:${person.email}`, null, run);
+    return makeLink(run, id);
   });
 }
 
