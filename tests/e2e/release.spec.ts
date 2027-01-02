@@ -112,7 +112,7 @@ test.describe("before launch", () => {
 });
 
 test("staff choose a password with a link, sign out, and sign in again", async ({ page, browserName }) => {
-  test.skip(browserName === "webkit", "Safari keeps no secure cookie on http://localhost");
+  test.skip(browserName !== "chromium", "the link works once, and all browsers share one server");
   await page.goto("/desk/password#e2e-link");
   await expect(page).toHaveURL(/\/desk\/password$/); // the token is out of the address bar
   await page.getByLabel("New password").fill("a phrase for the test");

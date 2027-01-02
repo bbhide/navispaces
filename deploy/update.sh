@@ -7,9 +7,9 @@
 #          /srv/navispaces/current      link to the release the service runs
 #
 # Settings, all optional, in /etc/navispaces-deploy.env: SITE_URL, SITE_LIVE, CSP_ENFORCE, DEMO_WALKTHROUGHS, DOMAIN,
-# HTTPS_ONLY, GITHUB_REPO, GITHUB_TOKEN, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*, and the client's
+# HTTPS_ONLY, CLOUDFLARE_API_TOKEN, CF_ZONE, NEXT_PUBLIC_*, and the client's
 # facts in FACTS below.
-# For one run: SKIP_CI_CHECK=1 (emergency), REBUILD=1 (build the live commit again), ALLOW_NO_REALIP=1 (a server
+# For one run: REBUILD=1 (build the live commit again, with its packages installed afresh), ALLOW_NO_REALIP=1 (a server
 # without Cloudflare in front of it).
 set -euo pipefail
 
@@ -41,40 +41,6 @@ check_realip() {
   fi
   if [ "${ALLOW_NO_REALIP:-}" = 1 ]; then warn "$REALIP is missing or incomplete. Carrying on, on request."; return 0; fi
   die "$REALIP is missing or incomplete, so all visitors would share the same limits. Make it as DEPLOYMENT.md says under \"Set up a new server\", step 4, or set ALLOW_NO_REALIP=1 if this server is not behind Cloudflare."
-}
-
-# Refuses a commit whose GitHub Actions run is not green. It can only refuse when it can ask.
-check_ci() {
-  local sha=$1 repo token json verdict
-  if [ "${SKIP_CI_CHECK:-}" = 1 ]; then warn "CI check skipped on request."; return 0; fi
-  repo=$(envget "$DEPLOY_ENV" GITHUB_REPO)
-  repo=${repo:-bbhide/navispaces}
-  token=$(envget "$DEPLOY_ENV" GITHUB_TOKEN)
-  local query="repos/$repo/actions/runs?head_sha=$sha&event=push&per_page=50"
-  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-    json=$(gh api "$query") || { warn "could not ask GitHub. CI was not checked."; return 0; }
-  elif [ -n "$token" ]; then
-    # The token goes in on standard input so it does not show in the process list.
-    json=$(printf 'Authorization: Bearer %s\n' "$token" | curl -fsS -m 20 -H @- "https://api.github.com/$query") ||
-      { warn "could not ask GitHub. CI was not checked."; return 0; }
-  else
-    warn "no gh and no GITHUB_TOKEN. CI was not checked."
-    return 0
-  fi
-  verdict=$(printf '%s' "$json" | node -e '
-    const runs = JSON.parse(require("fs").readFileSync(0, "utf8")).workflow_runs || [];
-    const ok = new Set(["success", "skipped", "neutral"]);
-    if (!runs.length) console.log("none");
-    else console.log(runs.every((r) => r.status === "completed" && ok.has(r.conclusion)) ? "green" : "red");')
-  case "$verdict" in
-    green) echo "CI is green" ;;
-    none)
-      if compgen -G "$APP/.github/workflows/*.y*ml" >/dev/null; then
-        die "GitHub has no CI run for $sha yet. Wait for it, or set SKIP_CI_CHECK=1 in an emergency."
-      fi
-      warn "this repository has no CI workflow yet." ;;
-    *) die "CI for $sha is failing or still running." ;;
-  esac
 }
 
 # Without these the app refuses to start. Asked before anything is built or restarted.
@@ -128,7 +94,14 @@ build() {
   echo "$sha" >"$rel/RELEASE"
   (
     cd "$rel"
-    npm ci --no-audit --no-fund
+    # Most releases change no package. Links to the live release's take a moment, where installing takes a minute.
+    if [ "${REBUILD:-}" != 1 ] && [ -d "$CURRENT/node_modules" ] && cmp -s package-lock.json "$CURRENT/package-lock.json"; then
+      echo "packages have not changed, using the live release's"
+      cp -al "$CURRENT/node_modules" node_modules
+      npm run postinstall
+    else
+      npm ci --no-audit --no-fund
+    fi
     # Public values are compiled into the pages, so the build needs them.
     while IFS= read -r line; do
       export "${line?}"
@@ -334,7 +307,7 @@ prune() {
 }
 
 main() {
-  local sha full rel live
+  local sha rel live
   cd "$APP"
   exclude_releases
   if [ "${1:-}" != "--pulled" ]; then
@@ -353,7 +326,6 @@ main() {
   check_realip
   check_app_settings
   check_required_facts
-  full=$(git rev-parse HEAD)
   sha=$(git rev-parse --short=12 HEAD)
   live=$(live_release)
 
@@ -364,7 +336,6 @@ main() {
     database_url=$(envget "$APP_ENV" DATABASE_URL)
     if [ -n "$database_url" ]; then (cd "$rel" && export DATABASE_URL="$database_url" NODE_ENV=production && npm run db:migrate && npm run db:reference); fi
   else
-    check_ci "$full"
     rel="$RELEASES/$sha"
     if [ "${REBUILD:-}" = 1 ] && [ -e "$rel" ]; then rel="$rel-$(date +%s)"; fi
     if [ -f "$rel/.built" ]; then echo "already built, switching to it"; else build "$rel" "$sha"; fi

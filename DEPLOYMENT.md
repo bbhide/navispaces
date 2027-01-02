@@ -40,7 +40,10 @@ Every change goes laptop, GitHub, server, in that order. Nothing is copied to th
    git add -A && git commit -m "What changed" && git push
    ```
 
-2. Wait for the GitHub Actions run to go green, then on the server:
+   There is no CI: nothing on GitHub checks a commit. Before pushing, run `npm run lint`, `npm run typecheck`, `npm test`
+   and `npm run test:e2e` on the laptop, and `npm run test:pg` with a test Postgres when a query changed.
+
+2. On the server:
 
    ```bash
    ssh ubuntu@SERVER /srv/navispaces/deploy/update.sh
@@ -53,15 +56,13 @@ What `update.sh` does, in order:
 1. Stops if files were edited on the server, then pulls `main`. It also stops if nginx does not have Cloudflare's
    address list (`/etc/nginx/conf.d/cloudflare-realip.conf`, see "Set up a new server", step 4), because all visitors
    would then share one set of limits. Check the file is on the server before the first release with this rule.
-2. Refuses a commit whose GitHub Actions run is failing, unfinished or missing. If it cannot ask GitHub (no `gh` and
-   no `GITHUB_TOKEN`), it warns and carries on. `SKIP_CI_CHECK=1` overrides it in an emergency.
-3. Builds in `releases/<commit>`. The running site is not touched. A failed build leaves nothing behind.
-4. With `DATABASE_URL` set, runs `npm run db:migrate` and then `npm run db:reference` before the build and the
+2. Builds in `releases/<commit>`, with the live release's packages when `package-lock.json` is the same. The running site is not touched. A failed build leaves nothing behind.
+3. With `DATABASE_URL` set, runs `npm run db:migrate` and then `npm run db:reference` before the build and the
    switch. The second loads what is real whatever projects there are: stations, schools, hospitals and areas. It
    writes only what differs, and removing the sample leaves it.
-5. Points `current` at the new release, restarts, and asks `/api/health` for the new commit. If that fails, it puts
+4. Points `current` at the new release, restarts, and asks `/api/health` for the new commit. If that fails, it puts
    the previous release back by itself, waits until that one answers, and deletes the failed one.
-6. Clears the Cloudflare cache, installs nginx config and timers if they changed, and removes old releases.
+5. Clears the Cloudflare cache, installs nginx config and timers if they changed, and removes old releases.
 
 The restart takes a second or two, during which nginx answers 502. A release that builds but does not pass the health
 check costs more: the site was down for 31 and 51 seconds in two rehearsals while it was tried and the old one put
@@ -141,7 +142,7 @@ Rehearsed in a container on 23 December 2026, not on the server. The release cha
    deployed <new commit and its message>
    ```
 
-   Warnings that the Cloudflare cache was not cleared, that CI was not checked, and that backups, the import or
+   Warnings that the Cloudflare cache was not cleared, and that backups, the import or
    `ALERT_WEBHOOK` are not set up are expected until those are. A line starting `Stopped:` means the old site is still
    the one being served, unless it says otherwise. Correct what it names and run the same command again.
 7. Check, on the server:
@@ -310,7 +311,6 @@ and `TEST_DB_TEMPLATE` from it) and `NEXT_DIST_DIR` (another build folder, so tw
 | `NEXT_PUBLIC_*` | Public values compiled into pages. `NEXT_PUBLIC_TURNSTILE_SITE_KEY` shows the Turnstile widget. May also be in `navispaces.env` | Build | No widget |
 | `DOMAIN` | Host name put into the nginx config | Deploy | `navispaces.com` |
 | `HTTPS_ONLY` | `1` makes port 80 redirect only. Set only after SSL mode is Full (strict) | Deploy | Port 80 serves the site |
-| `GITHUB_TOKEN`, `GITHUB_REPO` | For the CI check. A fine-grained token with read access to Actions | Deploy | Uses `gh` if signed in, else warns and skips |
 | `CLOUDFLARE_API_TOKEN`, `CF_ZONE` | Clears the cache after a release. A token with Cache Purge only. Needs the `cf` CLI | Deploy | Warns; purge by hand |
 
 The client's facts, in the same file. `lib/site.ts` is the one place that reads them, and a page shows a placeholder for
@@ -334,7 +334,7 @@ it are optional.
 | `LEGAL_APPROVED` | `1` once a lawyer has approved the privacy notice and the terms | Build | Both say "Draft, awaiting legal review" |
 | `RATES_CONFIRMED_ON` | The day an accountant signed off the rates in `lib/cost.ts`, as YYYY-MM-DD. Any other form stops the build | Build | "still to be confirmed" |
 
-Set for one command only: `SKIP_CI_CHECK=1`, `REBUILD=1`, `ALLOW_NO_REALIP=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
+Set for one command only: `REBUILD=1`, `ALLOW_NO_REALIP=1` (`update.sh`); `CF_HOST`, `DRY_RUN=1` (`cloudflare.sh`);
 `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`, `JOB_KEY` (`check-release.sh`); `NAVISPACES_ROOT`, `HEALTH_TRIES` (trying the
 scripts against a throwaway folder).
 
@@ -1039,7 +1039,7 @@ After editing a settings file, `sudo systemctl restart navispaces`. Rotate at on
 | `R2_*` | New R2 token, replace, restart, delete the old |
 | Backup storage key | New key limited to the bucket, replace in the backup file, run a backup, delete the old |
 | Backup encryption key | New pair, replace the public key, run a backup. Keep the old private key for 35 days |
-| `GITHUB_TOKEN`, `CLOUDFLARE_API_TOKEN` | Create new, replace in the deploy file, revoke the old |
+| `CLOUDFLARE_API_TOKEN` | Create new, replace in the deploy file, revoke the old |
 | Origin certificate | Create a new one in Cloudflare, replace the two files, `sudo nginx -t && sudo systemctl reload nginx`, revoke the old |
 | SSH key | Replace in `~ubuntu/.ssh/authorized_keys` and in Lightsail |
 
