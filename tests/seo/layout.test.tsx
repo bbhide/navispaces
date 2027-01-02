@@ -16,11 +16,11 @@ async function built(live: string) {
   return { robots: layout.metadata.robots, html: await new Response(prelude as ReadableStream).text() };
 }
 
-test("before launch every page is noindex and carries the prototype banner", async () => {
+test("before launch every page is noindex, with no banner about sample data", async () => {
   for (const value of ["", "0", "true"]) {
     const { robots, html } = await built(value);
     expect(robots).toEqual({ index: false, follow: false });
-    expect(html).toContain("Prototype with sample data");
+    expect(html).not.toContain("Prototype");
   }
 });
 

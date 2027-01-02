@@ -48,7 +48,7 @@ test.describe("before launch", () => {
       const res = await page.goto(path);
       expect(res?.status()).toBe(200);
       await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-      await expect(page.locator("p.notice")).toContainText("Prototype");
+      await expect(page.locator("p.notice:not(.notice-own)")).toHaveCount(0); // the banner about sample data is gone
       expect(await robotsOf(page)).toContain("noindex");
       await page.setViewportSize({ width: 390, height: 844 });
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

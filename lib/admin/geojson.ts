@@ -13,8 +13,11 @@ const MIN_KM2 = 0.05;
 
 /** Refused only for its size, which the area page then shows. */
 export class OverLimit extends Error {
-  constructor(readonly km2: number) {
+  readonly km2: number;
+
+  constructor(km2: number) {
     super(`This outline cannot be saved. It covers about ${Math.ceil(km2)} sq km, and the limit for one area is ${MAX_KM2}.`);
+    this.km2 = km2;
   }
 }
 

@@ -29,6 +29,7 @@
     "crm:sync": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/sync-crm.mjs",
     "try": "node --experimental-strip-types --no-warnings scripts/try-service.mjs",
     "import:rera": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/import-rera.mjs",
+    "catalogue:open": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/open-catalogue.mjs",
     "import:prune": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/prune-import.mjs",
     "enrich:list": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/enrich-list.mjs",
     "enrich:apply": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/apply-enrichment.mjs"

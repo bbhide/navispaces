@@ -193,8 +193,11 @@ const hash = (plan: PlanRow[]) => createHash("sha256").update(JSON.stringify(pla
 
 /** Thrown to undo the preview's transaction. */
 class Undo extends Error {
-  constructor(readonly plan: PlanRow[]) {
+  readonly plan: PlanRow[];
+
+  constructor(plan: PlanRow[]) {
     super("preview");
+    this.plan = plan;
   }
 }
 
