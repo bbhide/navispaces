@@ -15,7 +15,7 @@ import { call, freshDb, resetCookies } from "../helpers";
 import { fixture, folder, many, type Files } from "./extract-folder";
 
 const TODAY = "2026-12-23";
-const run = (files: Files, more: object = {}) => runImport({ dir: folder(files), startedBy: "test", today: TODAY, ...more });
+const run = (files: Files, more: object = {}) => runImport({ dir: folder(files), startedBy: "test", everything: true, today: TODAY, ...more });
 const NEW = "P99900000003"; // Sample Bluegate, one phase, in Kharghar
 
 const outline = (slug: string, w: number, s: number, e: number, n: number, status = "confirmed") =>
@@ -234,7 +234,7 @@ describe("refusing", () => {
   });
 
   test("a wrong version, a wrong count, a damaged file and a missing one", async () => {
-    const start = (dir: string) => runImport({ dir, startedBy: "test" });
+    const start = (dir: string) => runImport({ dir, startedBy: "test", everything: true });
     expect((await start(folder(fixture(), { version: 2 }))).status).toBe("refused");
     const cut = folder(fixture());
     writeFileSync(path.join(cut, "prices.ndjson"), "");

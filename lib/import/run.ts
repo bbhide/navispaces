@@ -6,7 +6,7 @@ import type { Phase } from "../types";
 import { loadAreas } from "./areas";
 import { assess, batches, lockCatalogue, todayUtc } from "./assess";
 import { readExtract, Refused, type Extract, type PhaseFacts } from "./extract";
-import { bestPoint, middleRate, projectStatus, RULES } from "./rules";
+import { bestPoint, inScope, listedStatus, middleRate, RULES } from "./rules";
 
 /*
  * Imports one extract folder. Safe to run again: rows are matched by registration number, compared with what is
@@ -38,6 +38,8 @@ interface Options {
   acceptFall?: boolean;
   /** How many registrations they were shown when they accepted. A different number now has not been looked at. */
   fallSeen?: number;
+  /** Also create projects that are out of scope (inScope in rules.ts). They come in held. */
+  everything?: boolean;
 }
 
 /** Claims the one place for a running import. Null when another holds it. */
@@ -257,7 +259,7 @@ function projectRow(phases: PhaseFacts[], hasPrices: boolean, today: string): Re
     name: phases[0].project_name,
     // Only the brand. The company that filed is on the phase; buyers do not know it by that name.
     developer: agreed(phases.map((p) => p.brand_name)),
-    status: projectStatus(phases, today),
+    status: listedStatus(phases, today),
     // The day the last phase is due, of those that give one.
     possession: dates.reduce((a, b) => (a === null || (b !== null && b > a) ? b : a), null),
     towers: total(phases.map((p) => p.tower_count)),
@@ -334,8 +336,9 @@ async function importAll(
 
   const plans = new Map<number, Plan>();
   const fresh: Plan[] = [];
-  let regrouped = 0;
+  let regrouped = 0, left = 0;
   for (const phases of groups.values()) {
+    const wanted = o.everything || inScope(phases, today);
     phases.sort((a, b) => (a.registration_no < b.registration_no ? -1 : 1));
     const homes = new Set(phases.flatMap((p) => byNumber.get(p.registration_no)?.project_id ?? []));
     if (homes.size > 1) regrouped++;
@@ -347,12 +350,14 @@ async function importAll(
     for (const p of phases) {
       const home = byNumber.get(p.registration_no)?.project_id ?? [...homes][0];
       if (home !== undefined) planFor(home).fromExtract.push(p);
+      else if (!wanted) left++;
       else if (created) created.fromExtract.push(p);
       else {
         fresh.push((created = { id: null, slug: freeSlug(p.project_name, p.registration_no, taken), fromExtract: [p], stored: [] }));
       }
     }
   }
+  if (left) notes.push(`${left} registrations left out: not homes under construction with a registration in force and ${RULES.minUnits} flats or more.`);
   if (regrouped) notes.push(`${regrouped} groups in the extract cover more than one of our projects. Those projects were kept apart.`);
   const inExtract = new Set(x.phases.map((p) => p.registration_no));
   const gone = stored.filter((s) => s.facts && !inExtract.has(s.rera_no)).length;

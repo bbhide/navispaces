@@ -38,7 +38,7 @@ test("every drawn outline is one staff could save, small enough and simple enoug
 test("a drawn outline is loaded as a draft and counts for nothing until it is confirmed", async () => {
   await tx((t) => loadAreas(t));
   expect(await q("select boundary_status, boundary_source from nodes where slug = 'kharghar'")).toEqual([{ boundary_status: "draft", boundary_source: "draft-voronoi" }]);
-  await runImport({ dir: folder(fixture()), startedBy: "test", today: TODAY });
+  await runImport({ dir: folder(fixture()), startedBy: "test", everything: true, today: TODAY });
   const inKharghar = { lat: 19.0525, lon: 73.0735 };
   expect(await nodeForPoint(inKharghar)).toBeNull();
   expect(await q("select 1 from position_reviews where state = 'trusted'")).toEqual([]);

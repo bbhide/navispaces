@@ -74,6 +74,25 @@ function yearsBefore(today: string, years: number): string {
   return `${Number(today.slice(0, 4)) - years}${today.slice(4)}`;
 }
 
+/** A registration this recent makes an unfinished project a new launch. */
+export const NEW_LAUNCH_MONTHS = 12;
+
+/** What the page says: an unfinished project whose newest registration is under a year old is a new launch. */
+export function listedStatus(phases: PhaseFacts[], today: string): Status | null {
+  const status = projectStatus(phases, today);
+  if (status !== "under-construction") return status;
+  const newest = phases.reduce<string | null>((a, p) => (p.registration_date && (!a || p.registration_date > a) ? p.registration_date : a), null);
+  return newest && newest > yearsBefore(today, NEW_LAUNCH_MONTHS / 12) ? "new-launch" : status;
+}
+
+/**
+ * What the import brings in: homes still being built, under a registration in force, big enough to list. Everything
+ * else (finished, lapsed, plots, shops, too small, or too little filed to tell) is left out. Decided 2 January 2027.
+ */
+export function inScope(phases: PhaseFacts[], today: string): boolean {
+  return projectStatus(phases, today) === "under-construction" && tierFor(phases, true, today).tier === "register";
+}
+
 /** Register or Held, and why. Full is only ever staff's choice. `today` is YYYY-MM-DD. */
 export function tierFor(phases: PhaseFacts[], positionTrusted: boolean, today: string): { tier: Tier; reason: string | null } {
   const held = (reason: string) => ({ tier: "held" as const, reason });

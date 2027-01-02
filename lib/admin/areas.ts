@@ -189,3 +189,27 @@ export async function misfiled(area: Area): Promise<{ slug: string; name: string
   return rows.map((p) => ({ slug: p.slug, name: p.name, filed: p.node === area.slug, inside: inBoundary(p, area.boundary!) }))
     .filter((p) => p.filed !== p.inside).map(({ slug, name, inside }) => ({ slug, name, inside }));
 }
+
+/**
+ * Confirms every outline that is still a draft, in one go, for someone who has looked at them all on one map
+ * (/admin/areas/map). The same as saving each: positions are worked out again in the same transaction.
+ */
+export async function confirmDrafts(staff: Pick<Staff, "email">): Promise<{ confirmed: string[]; trusted: number }> {
+  const out = await tx(async (run) => {
+    await lockCatalogue(run);
+    const drafts = await run<Area>(`${AREA} where boundary is not null and boundary_status = 'draft' order by slug for no key update`);
+    if (!drafts.length) throw new Refusal("No outline is waiting to be confirmed.");
+    for (const a of drafts) {
+      // As when one is saved: a centre that was only a guess gives way to the middle of the outline.
+      const at = a.centre_approximate ? middle(a.boundary!) : a;
+      await run("update nodes set boundary_status = 'confirmed', lat = $2, lon = $3, centre_approximate = false where slug = $1", [a.slug, at.lat, at.lon]);
+    }
+    const again = await reassess(run, staff);
+    const [{ n }] = await run<{ n: number }>("select count(*)::int as n from position_reviews where state = 'trusted'");
+    const confirmed = drafts.map((a) => a.slug);
+    await audit(staff, "areas_confirm", null, { confirmed, reassessed: again.ids.length }, run);
+    return { confirmed, trusted: n, touched: again.touched };
+  });
+  await refresh(out.touched);
+  return { confirmed: out.confirmed, trusted: out.trusted };
+}

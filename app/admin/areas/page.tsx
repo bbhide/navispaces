@@ -15,7 +15,10 @@ export default async function AreasPage() {
     <>
       <div className="admin-head">
         <h1>Areas</h1>
-        <Link className="btn btn-small" href="/admin/areas/new" prefetch={false}>Add an area</Link>
+        <span>
+          <Link className="btn btn-small" href="/admin/areas/map" prefetch={false}>All on one map</Link>{" "}
+  <Link className="btn btn-small" href="/admin/areas/new" prefetch={false}>Add an area</Link>
+        </span>
       </div>
       <p>An imported pin is trusted only inside an outline someone here has drawn or confirmed. Draw one for each area to bring its projects in.</p>
       <div className="admin-scroll desk-foot" tabIndex={0} role="region" aria-label="Table, scrolls sideways">

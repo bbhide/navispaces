@@ -36,7 +36,8 @@ To use `/desk` and `/admin` locally, add yourself as staff with the server stopp
 | `npm run db:migrate` | Applies `db/migrations/` to the Postgres at `DATABASE_URL` |
 | `npm run db:reference` | Loads the real stations, schools, hospitals and areas into the Postgres at `DATABASE_URL`. Deploys run it |
 | `npm run db:sample` | Loads the invented projects into the Postgres at `DATABASE_URL`. `-- --remove` takes them out, and in production also needs `--yes` |
-| `npm run import:rera -- <folder> [--dry-run] [--accept-fall]` | Imports a RERA Inspector extract. With PGlite, stop the app first |
+| `npm run import:rera -- <folder> [--dry-run] [--accept-fall] [--everything]` | Imports a RERA Inspector extract: only homes under construction with a registration in force and 20 flats or more. `--everything` also brings in the rest, held. With PGlite, stop the app first |
+| `npm run import:prune [-- --yes]` | Deletes imported projects the import would no longer bring in, unless someone has published, edited or saved them. Says how many without `--yes`. Copy the database first |
 | `npm run staff -- add\|off\|list` | Manages staff |
 | `npm run retention` | Deletes what we no longer keep. With PGlite, stop the app first |
 | `npm run alerts` | Asks the running app to send price and possession alerts. Needs `JOB_KEY` |
