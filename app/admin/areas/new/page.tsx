@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { gate } from "../../_ui/gate";
 import { NewArea } from "./NewArea";
 
@@ -10,7 +9,6 @@ export default async function NewAreaPage() {
   if (refused) return refused;
   return (
     <>
-      <p className="small"><Link href="/admin/areas">Areas</Link></p>
       <h1>Add an area</h1>
       <p>It starts off the public site and without an outline. The address cannot be changed later.</p>
       <NewArea />

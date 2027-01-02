@@ -1,10 +1,11 @@
 import { revalidatePath } from "next/cache";
+import { clampPage } from "./admin/table";
 import { listNames } from "./compare";
 import { q, tx, type Query } from "./db";
 import { mayLoadSample } from "./embedded";
 import { km } from "./geo";
 import { cached, clearCached } from "./nodes";
-import { promotersOf, publishCheck, type Reason } from "./publish";
+import { promotersOf, publishCheck, type Reason, type ReasonCode } from "./publish";
 import type { Card, Config, Media, NearPlace, Phase, Place, Project, Status, Tier } from "./types";
 
 /**
@@ -376,11 +377,27 @@ export async function roadLinks(projectId: number) {
 
 // Staff reads and the change log.
 
+export const ADMIN_SORTS = ["name", "area", "tier", "status", "checked"] as const;
+export type AdminSort = (typeof ADMIN_SORTS)[number];
+
 export interface AdminFilter {
   tier?: Tier;
+  /** An area's slug, or "none" for projects in no area. */
   node?: string;
   /** Part of the name, developer, slug or MahaRERA number. */
   search?: string;
+  status?: Status;
+  /** Part of the developer's name, or of a registered promoter's. */
+  developer?: string;
+  pictures?: boolean;
+  slugs?: string[];
+  // Worked out by lib/publish.ts, not stored.
+  state?: "yes" | "no" | "ready" | "blocked";
+  reason?: ReasonCode;
+  stale?: boolean;
+  /** Without one, in the order they were added. */
+  sort?: AdminSort;
+  desc?: boolean;
   limit?: number;
   offset?: number;
 }
@@ -392,18 +409,73 @@ export async function publicProject(run: Query, id: number): Promise<Project | n
   return p?.isPublic ? toPublic(p) : null;
 }
 
+const ADMIN_WHERE = `
+  ($1::text is null or p.tier = $1)
+  and ($2::text is null or case when $2 = 'none' then p.node is null else p.node = $2 end)
+  and ($3::text is null or strpos(lower(concat_ws(' ', p.slug, s.name, r.name, s.developer, r.developer)), lower($3)) > 0
+       or exists (select 1 from phases h where h.project_id = p.id and strpos(lower(h.rera_no), lower($3)) > 0))
+  and ($4::text is null or coalesce(s.status, r.status) = $4)
+  and ($5::text is null or strpos(lower(concat_ws(' ', s.developer, r.developer)), lower($5)) > 0
+       or exists (select 1 from phases h join phase_register f on f.phase_id = h.id where h.project_id = p.id and strpos(lower(f.promoter), lower($5)) > 0))
+  and ($6::boolean is null or exists (select 1 from media f where f.project_id = p.id) = $6)
+  and ($7::text[] is null or p.slug = any($7))`;
+const adminParams = (f: AdminFilter) => [
+  f.tier ?? null, f.node || null, f.search?.trim() || null, f.status ?? null, f.developer?.trim() || null, f.pictures ?? null, f.slugs ?? null,
+];
+const ORDER: Record<AdminSort, string> = {
+  name: "lower(coalesce(s.name, r.name, p.slug))",
+  area: "n.name",
+  tier: "array_position(array['full', 'register', 'held'], p.tier::text)",
+  status: "array_position(array['new-launch', 'under-construction', 'ready'], coalesce(s.status, r.status)::text)",
+  checked: "case when p.tier = 'full' then s.last_checked else r.read_on end",
+};
+
+/** Whether a project passes the filters that are worked out, not stored. */
+function passes(p: AdminProject, f: AdminFilter): boolean {
+  const blocked = p.reasons.length > 0;
+  if (f.state === "yes" && !p.isPublic) return false;
+  if (f.state === "no" && p.isPublic) return false;
+  if (f.state === "ready" && (blocked || p.published)) return false;
+  if (f.state === "blocked" && !blocked) return false;
+  if (f.reason && !p.reasons.some((r) => r.code === f.reason)) return false;
+  return f.stale === undefined || p.stale === f.stale;
+}
+const workedOut = (f: AdminFilter) => Boolean(f.state || f.reason || f.stale !== undefined);
+
 /** Every project, held and hidden ones included, with the reasons each is not public. Never cached. */
 export async function adminProjects(f: AdminFilter = {}): Promise<AdminProject[]> {
   await fillEmbedded();
-  const rows = await q<Row>(
-    `${SELECT}
-     where ($1::text is null or p.tier = $1) and ($2::text is null or p.node = $2)
-       and ($3::text is null or strpos(lower(concat_ws(' ', p.slug, s.name, r.name, s.developer, r.developer)), lower($3)) > 0
-            or exists (select 1 from phases h where h.project_id = p.id and strpos(lower(h.rera_no), lower($3)) > 0))
-     order by p.id limit $4 offset $5`,
-    [f.tier ?? null, f.node ?? null, f.search?.trim() || null, f.limit ?? null, f.offset ?? 0],
-  );
-  return rows.map(merge);
+  const all = workedOut(f);
+  const order = f.sort ? `${ORDER[f.sort]} ${f.desc ? "desc" : "asc"} nulls last, p.id` : "p.id";
+  const from = f.offset ?? 0;
+  const rows = await q<Row>(`${SELECT} where ${ADMIN_WHERE} order by ${order} limit $8 offset $9`, [
+    ...adminParams(f), all ? null : (f.limit ?? null), all ? 0 : from,
+  ]);
+  const list = rows.map(merge);
+  return all ? list.filter((p) => passes(p, f)).slice(from, f.limit === undefined ? undefined : from + f.limit) : list;
+}
+
+/** One page of a staff list, and how many there are in all. A page past the end is answered with the last one. */
+export async function adminProjectsPage(f: AdminFilter, page: number, size: number): Promise<{ rows: AdminProject[]; total: number; page: number }> {
+  if (workedOut(f)) {
+    const all = await adminProjects(f);
+    const at = clampPage(page, size, all.length);
+    return { rows: all.slice((at - 1) * size, at * size), total: all.length, page: at };
+  }
+  await fillEmbedded();
+  const [{ n: total }] = await q<{ n: number }>(
+    `select count(*)::int as n from projects p left join project_staff s on s.project_id = p.id
+     left join project_register r on r.project_id = p.id where ${ADMIN_WHERE}`, adminParams(f));
+  const at = clampPage(page, size, total);
+  return { rows: await adminProjects({ ...f, limit: size, offset: (at - 1) * size }), total, page: at };
+}
+
+/** Developers and registered promoters, for the suggestions in the filter. */
+export async function developerNames(): Promise<string[]> {
+  const rows = await q<{ name: string }>(
+    `select name from (select developer as name from project_staff union select developer from project_register union select promoter from phase_register) d
+     where name <> '' order by lower(name) limit 1000`);
+  return rows.map((r) => r.name);
 }
 
 export async function adminProject(slug: string): Promise<AdminProject | undefined> {

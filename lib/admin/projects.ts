@@ -8,7 +8,7 @@ import type { Staff } from "@/lib/staff";
 import type { Boundary, Tier } from "@/lib/types";
 import { choice, date, monthOrDate, number, required, slugify, text, today } from "./fields";
 import { Refusal } from "./http";
-import { changeProject, refresh, type Stored } from "./save";
+import { changeProject, refresh, type FieldChange, type Stored } from "./save";
 
 type Who = Pick<Staff, "email">;
 
@@ -407,4 +407,25 @@ export async function projectExtras(id: number) {
     q<{ slug: string }>("select slug from slug_aliases where project_id = $1 order by created_at", [id]),
   ]);
   return { position, configs, phases, points, aliases: aliases.map((a) => a.slug) };
+}
+
+export interface HistoryRow { key: string; at: Date; who: string; action: string; changes: FieldChange[] }
+
+/** The latest of what staff did to a project, under this address and its old ones, and of what the import changed. Newest first. */
+export async function projectHistory(id: number, slugs: string[], limit = 50): Promise<HistoryRow[]> {
+  const [staff, imported] = await Promise.all([
+    q<{ id: number; who: string; action: string; detail: { changes?: FieldChange[] } | null; at: Date }>(
+      "select id, who, action, detail, at from audit where target = any($1) order by at desc, id desc limit $2", [slugs.map((s) => `project:${s}`), limit]),
+    q<{ id: number; field: string; old: string | null; new: string | null; at: Date }>(
+      "select id, field, old, new, at from catalogue_changes where project_id = $1 and source = 'import' order by at desc, id desc limit $2", [id, limit]),
+  ]);
+  const rows: HistoryRow[] = staff.map((r) => ({ key: `s${r.id}`, at: r.at, who: r.who, action: r.action, changes: r.detail?.changes ?? [] }));
+  // One run writes a line for each field at the same moment. Here they are one entry.
+  const runs = new Map<number, HistoryRow>();
+  for (const r of imported) {
+    const run = runs.get(r.at.getTime()) ?? { key: `i${r.id}`, at: r.at, who: "MahaRERA import", action: "import", changes: [] };
+    run.changes.push({ field: r.field, from: r.old, to: r.new });
+    runs.set(r.at.getTime(), run);
+  }
+  return [...rows, ...runs.values()].sort((a, b) => b.at.getTime() - a.at.getTime()).slice(0, limit);
 }

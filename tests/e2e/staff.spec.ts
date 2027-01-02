@@ -15,6 +15,8 @@ test.afterAll(async () => { await page.close(); });
 const PROJECT = "/admin/projects/hillcrest-kharghar";
 const lead = () => page.locator(".lead", { hasText: LEAD_MASKED });
 const detail = () => page.locator(".desk-detail");
+/** Opens a part of the project page. */
+const tab = (name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) }).click();
 const part = (heading: string) => page.locator("section").filter({ has: page.getByRole("heading", { level: 2, name: heading, exact: true }) });
 
 test.describe("sales desk", () => {
@@ -71,6 +73,7 @@ test.describe("admin", () => {
     await page.goto("/admin/projects");
     await page.getByRole("link", { name: "Hillcrest", exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Hillcrest" })).toBeVisible();
+    await tab("Flats and prices");
     const price = part("Price");
     await price.getByLabel("New rate, rupees per sq ft of carpet").fill("15900");
     await price.getByLabel("Source").fill("Test cost sheet");
@@ -84,7 +87,7 @@ test.describe("admin", () => {
   });
 
   test("records that a price was checked today", async () => {
-    await page.goto(PROJECT);
+    await page.goto(`${PROJECT}#prices`);
     await page.getByRole("button", { name: "Checked today, no change" }).click();
     await expect(page.getByText("Marked as checked today.")).toBeVisible();
   });
@@ -106,6 +109,16 @@ test.describe("admin", () => {
     await page.getByRole("button", { name: "Add project" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Test Orchard" })).toBeVisible();
     await expect(page.locator(".window.is-closed li")).not.toHaveCount(0);
+    // Each thing that is missing leads to the tab where it is put right.
+    await page.locator(".checklist").getByRole("link", { name: "Position" }).click();
+    await expect(page.getByRole("tab", { name: /^Position/ })).toHaveAttribute("aria-selected", "true");
+    await expect(part("Position")).toBeVisible();
+    // And a save there leaves that tab open.
+    await part("Position").getByLabel("Latitude").fill("18.99");
+    await part("Position").getByLabel("Longitude").fill("73.11");
+    await part("Position").getByRole("button", { name: "Save position" }).click();
+    await expect(part("Position").getByText("Saved.")).toBeVisible();
+    await expect(page).toHaveURL(/#position$/);
     await page.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(page.locator("main [role=alert]").first()).toBeVisible();
     expect((await page.request.get(page.url().replace("/admin", ""))).status()).toBe(404);
@@ -122,12 +135,12 @@ test.describe("admin", () => {
     await expect(page.getByText("0 to add, 1 to change, 0 with no change, 0 with errors.")).toBeVisible();
     await page.getByRole("button", { name: "Apply 1 row" }).click();
     await expect(page.getByText("Applied. The catalogue is up to date.")).toBeVisible();
-    await page.goto("/admin/projects/karnala-heights-panvel");
+    await page.goto("/admin/projects/karnala-heights-panvel#facts");
     await expect(part("Facts").getByLabel("Homes")).toHaveValue("487");
   });
 
   test("shows a picture to the public only with permission", async () => {
-    await page.goto(PROJECT);
+    await page.goto(`${PROJECT}#pictures`);
     const pictures = part("Pictures");
     const buffer = await page.screenshot({ clip: { x: 0, y: 0, width: 640, height: 400 } });
     const upload = async (alt: string, permission: boolean) => {
@@ -190,7 +203,7 @@ test.describe("admin", () => {
   });
 
   test("asks before a pin outside its area's outline takes the project off the site", async () => {
-    await page.goto(PROJECT);
+    await page.goto(`${PROJECT}#position`);
     const position = part("Position");
     await position.getByLabel("Latitude").fill("18.975");
     await position.getByLabel("Longitude").fill("73.12");
@@ -210,6 +223,80 @@ test.describe("admin", () => {
     await page.goto("/admin/review");
     await expect(page.getByRole("heading", { level: 1, name: "Position review" })).toBeVisible();
     await expect(page.locator(".admin-jump").first()).toContainText(/\([1-9]\d*\)/);
+  });
+
+  test("the list is filtered, put in order and paged from its address", async () => {
+    await page.goto("/admin/projects?size=25");
+    const rows = page.locator(".admin-table tbody tr");
+    await expect(rows).toHaveCount(25);
+    await expect(page.locator(".pager-range")).toHaveText(/^1 to 25 of \d+$/);
+    await page.getByRole("link", { name: "Next" }).click();
+    await expect(page.locator(".pager-range")).toHaveText(/^26 to /);
+    await page.getByRole("combobox", { name: "Area" }).selectOption({ label: "Kharghar" });
+    await expect(page).toHaveURL(/area=kharghar/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(rows.first()).toContainText("Kharghar");
+    await page.getByRole("columnheader", { name: "Project" }).getByRole("link").click();
+    await expect(page.getByRole("columnheader", { name: "Project" })).toHaveAttribute("aria-sort", "descending");
+    await page.getByLabel("Search", { exact: true }).fill("no such project");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await expect(page.getByText("No projects match.")).toBeVisible();
+    await page.goBack();
+    await expect(rows.first()).toContainText("Kharghar");
+    await page.getByRole("link", { name: "Remove Area: Kharghar" }).click();
+    await expect(page).not.toHaveURL(/area=/);
+  });
+
+  for (const [size, width, height] of [["a desktop", 1440, 900], ["a phone", 390, 844]] as const) {
+    test(`many projects are changed at once on ${size}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto("/admin/projects?size=25");
+      const bar = page.getByRole("region", { name: "Change the chosen projects" });
+      await expect(bar).toHaveCount(0);
+      await page.getByRole("checkbox", { name: "Choose every row on this page" }).check();
+      await bar.getByRole("button", { name: /^Choose all \d+ that match$/ }).click();
+      const all = Number((await page.locator(".pager-range").innerText()).split(" of ")[1].replaceAll(",", ""));
+      await expect(bar).toContainText(`${all} chosen`);
+      await bar.getByRole("button", { name: "Clear" }).click();
+      await expect(bar).toHaveCount(0);
+
+      await page.getByRole("checkbox", { name: "Choose Karnala Heights", exact: true }).check();
+      await expect(bar).toBeInViewport({ ratio: 0.95 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await bar.getByRole("button", { name: "Unpublish" }).click();
+      await expect(page.getByText("1 project unpublished.")).toBeVisible();
+
+      // One can be published and one cannot, and the one that cannot says why.
+      await page.goto("/admin/projects?size=100&search=Test Orchard");
+      await page.getByRole("checkbox", { name: "Choose Test Orchard", exact: true }).check();
+      await bar.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(page.getByRole("alert").filter({ hasText: "1 project was left as it was." })).toContainText("Test Orchard");
+      await expect(bar).toContainText("1 chosen");
+
+      await page.goto("/admin/projects?search=Karnala Heights");
+      await page.getByRole("checkbox", { name: "Choose Karnala Heights", exact: true }).check();
+      const [file] = await Promise.all([page.waitForEvent("download"), bar.getByRole("button", { name: "Export CSV" }).click()]);
+      expect(await readFile(await file.path(), "utf8")).toContain("Ready to publish");
+      await bar.getByRole("button", { name: "Publish", exact: true }).click();
+      await expect(page.getByText("1 project published.")).toBeVisible();
+      await page.setViewportSize({ width: 1440, height: 900 });
+    });
+  }
+
+  test("on a phone the menu opens as a drawer and closes again", async () => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/admin");
+    const areas = page.getByRole("link", { name: "Areas", exact: true });
+    await expect(areas).toBeHidden();
+    await page.getByRole("button", { name: "Menu" }).click();
+    await expect(areas).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(areas).toBeHidden();
+    await page.getByRole("button", { name: "Menu" }).click();
+    await areas.click();
+    await expect(page.getByRole("heading", { level: 1, name: "Areas" })).toBeVisible();
+    await expect(areas).toBeHidden();
+    await page.setViewportSize({ width: 1440, height: 900 });
   });
 
   test("adds a member of staff and switches them off", async () => {

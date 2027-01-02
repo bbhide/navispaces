@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { statusLabel } from "@/lib/format";
 import { STATUSES } from "@/lib/admin/projects";
 import { adminNodes } from "@/lib/nodes";
@@ -31,7 +30,6 @@ export default async function NewProjectPage() {
           <label className="field">Address on our site. Made from the name if empty.<input type="text" name="slug" maxLength={100} /></label>
         </div>
       </SaveForm>
-      <p className="desk-foot"><Link href="/admin/projects">Back to projects</Link></p>
     </>
   );
 }

@@ -6,6 +6,7 @@ import { usesAccess } from "@/lib/staff";
 import { makeLink, shutOut } from "@/lib/staff-auth";
 import { required } from "./fields";
 import { Refusal } from "./http";
+import { clampPage } from "./table";
 
 const role = z.enum(["admin", "sales", "data"], { error: "Choose a role." });
 export const staffBody = z.object({
@@ -63,13 +64,18 @@ export interface AuditRow { id: number; who: string; action: string; target: str
 
 export const ACTIVITY_PAGE = 50;
 
-/** The audit list, newest first: one more row than a page, to tell whether there is a next one. */
-export function activity(f: { who?: string; action?: string; page: number }): Promise<AuditRow[]> {
-  return q<AuditRow>(
-    `select id, who, action, target, detail, at from audit
-     where ($1::text is null or who = $1) and ($2::text is null or action = $2) order by id desc limit $3 offset $4`,
-    [f.who || null, f.action || null, ACTIVITY_PAGE + 1, (f.page - 1) * ACTIVITY_PAGE],
-  );
+export interface ActivityFilter { who?: string; action?: string; /** Days as YYYY-MM-DD in India, both included. */ from?: string; to?: string }
+
+/** The audit list, newest first, with how many entries match. A page past the end is answered with the last one. */
+export async function activity(f: ActivityFilter, page = 1, size = ACTIVITY_PAGE): Promise<{ rows: AuditRow[]; total: number; page: number }> {
+  const where = `($1::text is null or who = $1) and ($2::text is null or action = $2)
+    and ($3::date is null or at >= $3::date::timestamp at time zone 'Asia/Kolkata')
+    and ($4::date is null or at < ($4::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
+  const params = [f.who || null, f.action || null, f.from || null, f.to || null];
+  const [{ n: total }] = await q<{ n: number }>(`select count(*)::int as n from audit where ${where}`, params);
+  const at = clampPage(page, size, total);
+  const rows = await q<AuditRow>(`select id, who, action, target, detail, at from audit where ${where} order by id desc limit $5 offset $6`, [...params, size, (at - 1) * size]);
+  return { rows, total, page: at };
 }
 
 export async function activityFilters(): Promise<{ people: string[]; actions: string[] }> {

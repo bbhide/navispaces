@@ -6,6 +6,7 @@ import { freshness } from "@/lib/import/freshness";
 import { tierCounts } from "@/lib/import/review";
 import { HIDE_AFTER_DAYS } from "@/lib/publish";
 import { checkStaff } from "@/lib/staff";
+import { DataTable, type TableColumn } from "../_ui/DataTable";
 import { ImportButtons } from "./ImportButtons";
 
 export const metadata: Metadata = { title: "Imports" };
@@ -23,6 +24,12 @@ const n = (v: number | null) => (v === null ? "" : v.toLocaleString("en-IN"));
 const ago = (days: number | null) => (days === null ? "" : days < 1 ? "today" : days === 1 ? "1 day ago" : `${n(days)} days ago`);
 const STATUS = { running: "Running", done: "Finished", refused: "Refused", failed: "Failed" };
 
+const RUN_COLUMNS: TableColumn[] = [
+  { key: "started", label: "Started" }, { key: "result", label: "Result" }, { key: "extract", label: "Extract of" },
+  ...["Registrations", "New", "Changed", "Unchanged", "Bad rows", "New projects", "Prices changed"].map((label) => ({ key: label, label, number: true })),
+];
+const AREA_COLUMNS: TableColumn[] = [{ key: "area", label: "Area" }, ...["Full", "Register", "Held"].map((label) => ({ key: label, label, number: true }))];
+
 export default async function ImportsPage() {
   const check = await checkStaff("data");
   if (!check.ok) return null; // the layout says why
@@ -31,7 +38,6 @@ export default async function ImportsPage() {
 
   return (
     <>
-      <h1>Imports</h1>
       <p>
         MahaRERA registrations and registered prices, from RERA Inspector&apos;s extract. An import never changes what staff entered,
         never publishes a project, and never marks a position as checked.
@@ -59,39 +65,27 @@ export default async function ImportsPage() {
 
       <section>
         <h2>Runs</h2>
-        {runs.length ? (
-          <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
-            <table className="admin-table">
-              <thead><tr>
-                <th>Started</th><th>Result</th><th>Extract of</th><th>Registrations</th><th>New</th><th>Changed</th><th>Unchanged</th>
-                <th>Bad rows</th><th>New projects</th><th>Prices changed</th>
-              </tr></thead>
-              <tbody>
-                {runs.map((r) => (
-                  <tr key={r.id} className={r.status === "refused" || r.status === "failed" ? "is-bad" : undefined}>
-                    <td>{when(r.started_at)}<br /><span className="small muted">{r.started_by}</span></td>
-                    <td>
-                      {STATUS[r.status]}{r.dry_run && " (dry run, nothing kept)"}
-                      {r.refused_reason && <div className="small">{r.refused_reason}</div>}
-                      {r.notes.map((note) => <div key={note} className="small muted">{note}</div>)}
-                    </td>
-                    <td>{r.extract_at && when(r.extract_at)}</td>
-                    <td>{n(r.registrations)}</td><td>{n(r.created)}</td><td>{n(r.changed)}</td><td>{n(r.unchanged)}</td>
-                    <td>
-                      {r.bad_rows.length ? (
-                        <details>
-                          <summary>{n(r.bad)}</summary>
-                          <ul className="small">{r.bad_rows.map((b) => <li key={`${b.file} ${b.line}`}>{b.file} line {b.line}: {b.why}</li>)}</ul>
-                        </details>
-                      ) : n(r.bad)}
-                    </td>
-                    <td>{n(r.projects_created)}</td><td>{n(r.prices_changed)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <p className="muted">Nothing has been imported yet.</p>}
+        <DataTable label="Runs" columns={RUN_COLUMNS} empty="Nothing has been imported yet."
+          rows={runs.map((r) => ({
+            id: String(r.id), bad: r.status === "refused" || r.status === "failed",
+            cells: [
+              <>{when(r.started_at)}<br /><span className="small muted">{r.started_by}</span></>,
+              <>
+                <span className={r.status === "done" ? "tag tag-ok" : r.status === "running" ? "tag" : "tag tag-stop"}>{STATUS[r.status]}</span>{r.dry_run && " (dry run, nothing kept)"}
+                {r.refused_reason && <div className="small">{r.refused_reason}</div>}
+                {r.notes.map((note) => <div key={note} className="small muted">{note}</div>)}
+              </>,
+              r.extract_at && when(r.extract_at),
+              n(r.registrations), n(r.created), n(r.changed), n(r.unchanged),
+              r.bad_rows.length ? (
+                <details>
+                  <summary>{n(r.bad)}</summary>
+                  <ul className="small">{r.bad_rows.map((b) => <li key={`${b.file} ${b.line}`}>{b.file} line {b.line}: {b.why}</li>)}</ul>
+                </details>
+              ) : n(r.bad),
+              n(r.projects_created), n(r.prices_changed),
+            ],
+          }))} />
       </section>
 
       <section>
@@ -100,20 +94,12 @@ export default async function ImportsPage() {
           A project is placed in an area once its position is trusted or accepted in <Link href="/admin/review">position review</Link>. Until
           then it is counted by the place name in its filing.
         </p>
-        <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
-          <table className="admin-table">
-            <thead><tr><th>Area</th><th>Full</th><th>Register</th><th>Held</th></tr></thead>
-            <tbody>
-              {areas.map((a) => (
-                <tr key={`${a.area} ${a.placed}`}>
-                  <td>{a.area}{!a.placed && <span className="small muted"> (by filed name)</span>}</td>
-                  <td>{n(a.full)}</td><td>{n(a.register)}</td><td>{n(a.held)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot><tr><th>All</th><td>{n(total.full)}</td><td>{n(total.register)}</td><td>{n(total.held)}</td></tr></tfoot>
-          </table>
-        </div>
+        <DataTable label="Projects by area and tier" columns={AREA_COLUMNS} empty="No projects yet."
+          rows={areas.map((a) => ({
+            id: `${a.area} ${a.placed}`,
+            cells: [<>{a.area}{!a.placed && <span className="small muted"> (by filed name)</span>}</>, n(a.full), n(a.register), n(a.held)],
+          }))}
+          foot={<tfoot role="rowgroup"><tr role="row"><th scope="row" role="rowheader">All</th><td role="cell" className="cell-number">{n(total.full)}</td><td role="cell" className="cell-number">{n(total.register)}</td><td role="cell" className="cell-number">{n(total.held)}</td></tr></tfoot>} />
       </section>
     </>
   );

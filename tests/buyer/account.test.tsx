@@ -9,7 +9,7 @@ import { changeConsent, leave } from "@/components/account";
 import { q } from "@/lib/db";
 
 let path = "/";
-vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), usePathname: () => path }));
+vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), usePathname: () => path, useRouter: () => ({ refresh() {}, push() {} }) }));
 // So that a link followed inside the app can be told from one the browser loads afresh.
 vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a data-in-app="" href={href}>{children}</a> }));
 
@@ -66,11 +66,8 @@ describe("staff pages stay apart from the analytics scripts", () => {
     expect(foot.find((l) => l.href === "/about")?.inApp).toBe(true);
     const head = <AuthProvider><Header name="N" /></AuthProvider>;
     expect(links(await html(head)).every((l) => l.inApp)).toBe(true);
-    for (path of ["/desk", "/admin/projects"]) {
-      const all = links(await html(head));
-      expect(all.length).toBeGreaterThan(4);
-      expect(all.some((l) => l.inApp)).toBe(false);
-    }
+    // Staff pages have a menu of their own.
+    for (path of ["/desk", "/admin", "/admin/projects"]) expect(links(await html(head))).toEqual([]);
   });
 
   test("the scripts are not put on staff pages", async () => {
@@ -86,7 +83,7 @@ describe("staff pages stay apart from the analytics scripts", () => {
     const roots = async () => {
       const pages = [() => AdminLayout({ children: "x" }), () => DeskPage({ searchParams: Promise.resolve({}) })];
       const out = [];
-      for (const page of pages) out.push((await call(async () => new Response(await html(await page())))).text);
+      for (const page of pages) out.push((await call(async () => new Response(await html(await page())))).text.replace(/^(<link[^>]*>)+/, "")); // the logo is fetched early, by a tag that goes in the head
       return out;
     };
     for (const page of await roots()) expect(page).toMatch(/^<main[^>]* data-clarity-mask="true"/);

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { audit } from "@/lib/audit";
 import { allCards, invalidateCatalogue, logChanges, publicProject, type Change, type RegisterFields, type StaffFields } from "@/lib/catalog";
 import { tx, type Query } from "@/lib/db";
@@ -194,8 +195,23 @@ async function listed(nodes: string[]): Promise<string[] | null> {
   }
 }
 
+/** Saves waiting for one refresh at the end, while `together` runs. */
+const waiting = new AsyncLocalStorage<Touched[]>();
+
+/** Runs many saves with one refresh of the public pages after the last, not one after each. Those that were kept are refreshed even if `work` throws. */
+export async function together<T>(work: () => Promise<T>): Promise<T> {
+  const list: Touched[] = [];
+  try {
+    return await waiting.run(list, work);
+  } finally {
+    if (list.length) await refresh(list);
+  }
+}
+
 /** After a save commits: clears our own copy, then Cloudflare's if a visitor would see a difference, then tells search engines about pages that are public. */
 export async function refresh(touched: Touched[]): Promise<void> {
+  const later = waiting.getStore();
+  if (later) return void later.push(...touched);
   const visible = touched.filter((t) => t.visible);
   const purging = purgeReady() && visible.length > 0;
   const nodes = [...new Set(visible.flatMap((t) => t.nodes))];

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Range } from "@/app/admin/_ui/Pager";
 import { LeadDetail } from "./desk/LeadDetail";
 import { STATUSES, statusName, type DeskLead, type DeskPage } from "./desk/types";
 import { ago, deskFetch } from "./desk/words";
@@ -90,21 +91,20 @@ export function Desk({ initialLead }: { initialLead?: string }) {
     setExporting(false);
   }
 
-  if (!data) return <main className="page"><h1>Sales desk</h1><p className="muted desk-foot">{error || "Loading leads."}</p></main>;
+  if (!data) return <p className="muted">{error || "Loading leads."}</p>;
 
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
   const filtered = Boolean(filters.status || filters.owner || filters.search);
   const staff = data.staff ?? [];
 
   return (
-    <main className="desk">
+    <div className="desk">
       <div className="desk-list" id="leads">
         <div className="desk-top">
-          <h1>Sales desk</h1>
           <p>
             {data.total} {data.total === 1 ? "lead" : "leads"}{filtered ? " match" : ""}, {data.reachable} can be contacted today. {data.anonymous} unverified {data.anonymous === 1 ? "visitor" : "visitors"} in the last 24 hours.
           </p>
-          <p><span className="live"><i />Updates every {POLL_MS / 1000} seconds</span>{data.me && <> Signed in as {data.me.name}.</>}</p>
+          <p><span className="live"><i />Updates every {POLL_MS / 1000} seconds</span></p>
           {error && <p className="error" role="alert">{error}</p>}
           <form className="desk-filters" onSubmit={(e) => { e.preventDefault(); search(); }}>
             <label className="field">Status
@@ -151,11 +151,15 @@ export function Desk({ initialLead }: { initialLead?: string }) {
             </button>
           );
         })}
-        {pages > 1 && (
-          <nav className="desk-pages" aria-label="Pages of leads">
-            <button className="btn btn-quiet btn-small" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
-            <span className="small">Page {page} of {pages}</span>
-            <button className="btn btn-quiet btn-small" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+        {data.total > 0 && (
+          <nav className="pager desk-pages" aria-label="Pages of leads">
+            <Range page={Math.min(page, pages)} size={data.pageSize} total={data.total} />
+            {pages > 1 && (
+              <span className="pager-steps">
+                <button className="btn btn-quiet btn-small" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+                <button className="btn btn-quiet btn-small" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+              </span>
+            )}
           </nav>
         )}
       </div>
@@ -171,6 +175,6 @@ export function Desk({ initialLead }: { initialLead?: string }) {
       ) : (
         <div className="desk-detail"><p className="muted">Pick a lead to see what they did and to work it.</p></div>
       )}
-    </main>
+    </div>
   );
 }

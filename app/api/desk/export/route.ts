@@ -1,4 +1,5 @@
 import { audit } from "@/lib/audit";
+import { csvFile } from "@/lib/csv";
 import { q } from "@/lib/db";
 import { scorePending } from "@/lib/score";
 import { requireStaff } from "@/lib/staff";
@@ -7,12 +8,6 @@ import { statusName } from "@/components/desk/types";
 import { fail, LEAD_COLUMNS, leadWhere, readBody, toDeskLeads, type LeadRow } from "../_lib";
 
 const HEAD = ["Lead", "Number (masked)", "Status", "Owner", "Score", "Can be contacted", "Wants alerts", "First verified", "Last seen", "Last enquiry", "Projects viewed", "Sample"];
-
-/** Quotes a cell, and stops a spreadsheet from running text that starts like a formula. */
-function cell(v: string | number): string {
-  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
 
 /** India time, in a form spreadsheets read as a date. */
 const ist = (iso: string | null) =>
@@ -42,18 +37,9 @@ export async function POST(req: Request) {
     owner: body.owner || null,
     search: body.search || null,
   });
-  const lines = leads.map((l) =>
-    [
-      l.id, l.phone, statusName(l.status), l.ownerName ?? "", l.score, l.contact.ok ? "Yes" : "No", l.consentAlerts ? "Yes" : "No",
-      ist(l.createdAt), ist(l.lastSeen), ist(l.lastEnquiry), l.projects.join("; "), l.sample ? "Yes" : "No",
-    ].map(cell).join(","),
-  );
-  // The leading mark tells Excel the file is UTF-8.
-  return new Response(`\uFEFF${[HEAD.join(","), ...lines].join("\r\n")}\r\n`, {
-    headers: {
-      "content-type": "text/csv; charset=utf-8",
-      "content-disposition": `attachment; filename="navispaces-leads-${new Date().toISOString().slice(0, 10)}.csv"`,
-      "cache-control": "no-store",
-    },
-  });
+  const lines = leads.map((l) => [
+    l.id, l.phone, statusName(l.status), l.ownerName ?? "", l.score, l.contact.ok ? "Yes" : "No", l.consentAlerts ? "Yes" : "No",
+    ist(l.createdAt), ist(l.lastSeen), ist(l.lastEnquiry), l.projects.join("; "), l.sample ? "Yes" : "No",
+  ]);
+  return csvFile("navispaces-leads", HEAD, lines);
 }

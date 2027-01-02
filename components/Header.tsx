@@ -6,12 +6,19 @@ import { useEffect, useRef, useState } from "react";
 import { changeConsent, leave } from "./account";
 import { useAuth } from "./Auth";
 import { useSavedSlugs } from "./SaveButton";
-import { SiteLink } from "./SiteLink";
+import { isStaffPath, SiteLink } from "./SiteLink";
 
 /** The areas in the menu. The layout may pass others; there is no room for every node here. */
 const AREAS = [{ slug: "panvel", name: "Panvel" }, { slug: "kharghar", name: "Kharghar" }, { slug: "ulwe", name: "Ulwe" }];
 
-export function Header({ name, areas = AREAS }: { name: string; areas?: { slug: string; name: string }[] }) {
+interface Props { name: string; areas?: { slug: string; name: string }[] }
+
+/** Staff pages have a frame of their own (app/admin/_ui/StaffShell.tsx), so the public header stays off them. */
+export function Header(props: Props) {
+  return isStaffPath(usePathname()) ? null : <PublicHeader {...props} />;
+}
+
+function PublicHeader({ name, areas = AREAS }: Props) {
   // On a narrow screen the links are behind a button. Remembering the page it was opened on closes it on the next.
   const path = usePathname();
   const [openOn, setOpenOn] = useState<string | null>(null);

@@ -111,6 +111,26 @@ test.describe("before launch", () => {
   });
 });
 
+test("staff sign-in on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin");
+  const password = page.getByLabel("Password");
+  await expect(page.getByRole("button", { name: "Staff sign in" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0); // none of the public header
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await password.fill("a wrong one");
+  await expect(password).toHaveAttribute("type", "password");
+  await page.getByRole("button", { name: "Show" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Hide" }).click();
+  await expect(password).toHaveAttribute("type", "password");
+  await password.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "A", bubbles: true, modifierCapsLock: true })));
+  await expect(page.getByText("Caps Lock is on.")).toBeVisible();
+  await page.getByLabel("Work email").fill("nobody@example.com");
+  await page.getByRole("button", { name: "Staff sign in" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "That email and password do not match." })).toBeInViewport();
+});
+
 test("staff choose a password with a link, sign out, and sign in again", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "the link works once, and all browsers share one server");
   await page.goto("/desk/password#e2e-link");
@@ -118,10 +138,11 @@ test("staff choose a password with a link, sign out, and sign in again", async (
   await page.getByLabel("New password").fill("a phrase for the test");
   await page.getByLabel("The same again").fill("a phrase for the test");
   await page.getByRole("button", { name: "Save and sign in" }).click();
-  await expect(page.getByText("Signed in as Asha Test")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Your account: Asha Test" })).toBeVisible();
   await page.goto("/admin/staff");
   await page.getByRole("button", { name: "Make a password link" }).click();
   await expect(page.getByLabel("Password link for Asha Test")).toHaveValue(/\/desk\/password#[\w-]{43}$/);
+  await page.getByRole("button", { name: "Your account: Asha Test" }).click();
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Sign out" }).click()]);
   await page.getByLabel("Work email").fill("asha@example.com");
   await page.getByLabel("Password").fill("wrong");
@@ -132,6 +153,7 @@ test("staff choose a password with a link, sign out, and sign in again", async (
   await expect(page.getByRole("heading", { level: 1, name: "Staff" })).toBeVisible();
   await page.goto("/desk");
   await expect(page.getByRole("heading", { level: 1, name: "Sales desk" })).toBeVisible();
+  await page.getByRole("button", { name: "Your account: Asha Test" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Staff sign in" })).toBeVisible();
 });

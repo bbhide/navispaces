@@ -1,43 +1,43 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LABELS } from "@/lib/admin/labels";
+import { actionName, LABELS } from "@/lib/admin/labels";
 import type { FieldChange } from "@/lib/admin/save";
-import { activity, ACTIVITY_PAGE, activityFilters, type AuditRow } from "@/lib/admin/staff";
+import { activity, activityFilters, type AuditRow } from "@/lib/admin/staff";
+import { readSize } from "@/lib/admin/table";
 import { Changes } from "../_ui/Changes";
-import { gate, one, pageNumber, when } from "../_ui/gate";
+import { DataTable, type TableColumn } from "../_ui/DataTable";
+import { Filters } from "../_ui/Filters";
+import { gate, one, pageNumber, when, type Search } from "../_ui/gate";
 import { Pager } from "../_ui/Pager";
 
 export const metadata: Metadata = { title: "Activity" };
 
-const words = (action: string) => action.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+const PATH = "/admin/activity";
+const COLUMNS: TableColumn[] = [{ key: "when", label: "When" }, { key: "who", label: "Who" }, { key: "action", label: "Action" }, { key: "on", label: "On" }, { key: "detail", label: "Detail" }];
+/** A real day, or nothing. */
+const aDay = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.startsWith(v) ? v : "");
 
 /** What staff did, newest first. Entries cannot be changed or removed. */
-export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+export default async function ActivityPage({ searchParams }: { searchParams: Search }) {
   const { refused } = await gate("admin");
   if (refused) return refused;
   const params = await searchParams;
-  const [who, action, page] = [one(params.who), one(params.action), pageNumber(params.page)];
-  const [rows, options] = await Promise.all([activity({ who, action, page }), activityFilters()]);
+  const values = { who: one(params.who), action: one(params.action), from: aDay(one(params.from)), to: aDay(one(params.to)) };
+  const size = readSize(one(params.size));
+  const [{ rows, total, page }, options] = await Promise.all([activity(values, pageNumber(params.page), size), activityFilters()]);
+  const keep = { size: String(size) };
   return (
     <>
-      <h1>Activity</h1>
-      <form className="admin-filters">
-        <label className="field">Person<select name="who" defaultValue={who}><option value="">Everyone</option>{options.people.map((v) => <option key={v}>{v}</option>)}</select></label>
-        <label className="field">Action<select name="action" defaultValue={action}><option value="">All</option>{options.actions.map((v) => <option key={v} value={v}>{words(v)}</option>)}</select></label>
-        <button className="btn btn-quiet btn-small">Show</button>
-      </form>
-      <div className="admin-scroll" tabIndex={0} role="region" aria-label="Table, scrolls sideways">
-        <table className="admin-table">
-          <thead><tr><th scope="col">When</th><th scope="col">Who</th><th scope="col">Action</th><th scope="col">On</th><th scope="col">Detail</th></tr></thead>
-          <tbody>
-            {rows.slice(0, ACTIVITY_PAGE).map((r) => (
-              <tr key={r.id}><td>{when(r.at)}</td><td>{r.who}</td><td>{words(r.action)}</td><td><Target value={r.target} /></td><td><Detail row={r} /></td></tr>
-            ))}
-            {!rows.length && <tr><td colSpan={5}>Nothing matches.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      <Pager path="/admin/activity" filters={{ who, action }} page={page} more={rows.length > ACTIVITY_PAGE} />
+      <p>What staff did, newest first. Entries cannot be changed or removed.</p>
+      <Filters path={PATH} values={values} keep={keep} fields={[
+        { name: "who", label: "Person", any: "Everyone", options: options.people.map((v) => [v, v] as const) },
+        { name: "action", label: "Action", any: "All", options: options.actions.map((v) => [v, actionName(v)] as const) },
+        { name: "from", label: "From", type: "date" },
+        { name: "to", label: "To", type: "date" },
+      ]} />
+      <DataTable label="Activity" columns={COLUMNS} empty={<p><b>Nothing matches.</b></p>}
+        rows={rows.map((r) => ({ id: String(r.id), cells: [when(r.at), r.who, actionName(r.action), <Target key="on" value={r.target} />, <Detail key="detail" row={r} />] }))} />
+      <Pager path={PATH} params={{ ...values, ...keep }} page={page} size={size} total={total} sizes />
     </>
   );
 }
@@ -55,7 +55,7 @@ function Detail({ row }: { row: AuditRow }) {
   const other = Object.entries(rest).filter(([, v]) => v !== null && v !== undefined);
   return (
     <>
-      {other.length > 0 && <div className="small">{other.map(([k, v]) => `${k.replaceAll("_", " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(" · ").slice(0, 400)}</div>}
+      {other.length > 0 && <div className="small">{other.map(([k, v]) => `${k.replaceAll("_", " ")}: ${typeof v === "object" ? JSON.stringify(v) : v}`).join(", ").slice(0, 400)}</div>}
       {Array.isArray(changes) && <Changes list={changes} labels={LABELS} />}
     </>
   );

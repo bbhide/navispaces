@@ -3,8 +3,10 @@ import Link from "next/link";
 import { listAreas } from "@/lib/admin/areas";
 import { PER_PAGE, reviewPage, STATES, trustedBatch, trustedBatches, type ReviewState } from "@/lib/import/review";
 import { TRUST, type TrustCode } from "@/lib/import/rules";
+import { hrefWith } from "@/lib/admin/table";
 import { checkStaff } from "@/lib/staff";
 import { SaveButton } from "../_ui/SaveForm";
+import { Pager } from "../_ui/Pager";
 import { BatchReview } from "./BatchReview";
 import { ReviewQueue } from "./ReviewQueue";
 import "./review.css";
@@ -25,21 +27,19 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
   // The map draws only what the import goes by. A draft drawn beside it would look as good as a confirmed outline.
   const nodes = areas.map((a) => (a.boundary_status === "confirmed" ? a : { ...a, boundary: null }));
 
-  const href = (s: ReviewState, c?: string, p = 1) => `/admin/review?${new URLSearchParams({ state: s, ...(c && { code: c }), ...(p > 1 && { page: String(p) }) })}`;
+  const href = (s: ReviewState, c = "") => hrefWith("/admin/review", { state: s, code: c });
   const count = (s: ReviewState) => counts.filter((x) => x.state === s).reduce((n, x) => n + x.n, 0).toLocaleString("en-IN");
-  const pages = Math.max(1, Math.ceil(total / PER_PAGE));
 
   return (
     <>
       <div className="admin-head">
-        <h1>Position review</h1>
+        <p>
+          The register&apos;s map pins are worked out from addresses, and many are wrong. A pin is trusted only when few other projects share
+          it and it falls inside a <Link href="/admin/areas">confirmed area outline</Link>. Saving an outline
+          works this out again by itself. No project is shown to the public until someone accepts its position.
+        </p>
         <SaveButton url="/api/admin/review/recheck" label="Check all again" done="Checked again." quiet />
       </div>
-      <p>
-        The register&apos;s map pins are worked out from addresses, and many are wrong. A pin is trusted only when few other projects share
-        it and it falls inside a <Link href="/admin/areas">confirmed area outline</Link>. Saving an outline
-        works this out again by itself. No project is shown to the public until someone accepts its position.
-      </p>
       {batches.length > 0 && (
         <section>
           <h2>Ready to accept together</h2>
@@ -51,7 +51,7 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
           </ul>
         </section>
       )}
-      <nav className="admin-jump" aria-label="Queue">
+      <nav className="admin-jump is-tabs" aria-label="Queue">
         {STATES.map((s) => <Link key={s} href={href(s)} prefetch={false} aria-current={s === state ? "page" : undefined}>{NAMES[s]} ({count(s)})</Link>)}
       </nav>
       {state === "waiting" && (
@@ -66,12 +66,8 @@ export default async function ReviewPage({ searchParams }: { searchParams: Promi
       {items.length ? (
         // A new list starts the map and the choice again.
         <ReviewQueue key={items.map((i) => i.id).join()} items={items} state={state} nodes={nodes} />
-      ) : <p className="muted review-none">Nothing here.</p>}
-      <div className="admin-pages">
-        {page > 1 ? <Link href={href(state, code, page - 1)} prefetch={false}>Previous</Link> : <span />}
-        <span className="small muted">Page {page} of {pages}</span>
-        {page < pages ? <Link href={href(state, code, page + 1)} prefetch={false}>Next</Link> : <span />}
-      </div>
+      ) : <div className="table-empty"><p><b>Nothing here.</b></p><p>{state === "waiting" ? "Every position has been dealt with, or no import has run yet." : "No position is in this state."}</p></div>}
+      <Pager path="/admin/review" params={{ state, code: code ?? "" }} page={page} size={PER_PAGE} total={total} />
     </>
   );
 }
@@ -81,7 +77,7 @@ async function AreaBatch({ slug }: { slug: string }) {
   return (
     <>
       <p className="small"><Link href="/admin/review" prefetch={false}>Position review</Link></p>
-      <h1>Accept trusted positions</h1>
+      <h2>Accept trusted positions</h2>
       {batch ? <BatchReview key={batch.key} batch={batch} /> : (
         <p className="muted review-none">No trusted positions are waiting in this area. It needs a <Link href="/admin/areas" prefetch={false}>confirmed outline</Link>, or they have all been accepted.</p>
       )}

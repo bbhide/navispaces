@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Map as MlMap, Marker } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import { whenNear } from "@/components/whenNear";
 import { createMap } from "@/lib/mapkit";
 import { useSave } from "./SaveForm";
 
@@ -26,7 +27,8 @@ export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, cen
 
   useEffect(() => {
     let dead = false;
-    (async () => {
+    // Its tab may be out of sight, where a map would be made with no size.
+    const stop = whenNear(el.current!, () => void (async () => {
       const start = lat0 === null || lon0 === null ? centre : { lat: lat0, lon: lon0 };
       const { ml, map: made } = await createMap(el.current!, { center: [start.lon, start.lat], zoom: lat0 === null ? 12 : 15 });
       if (dead) return made.remove();
@@ -42,9 +44,10 @@ export function PositionForm({ url, lat: lat0, lon: lon0, checked: checked0, cen
       made.on("click", (e) => move(e.lngLat));
       marker.current = pin;
       setReady(true);
-    })().catch(() => {}); // the boxes work without the map
+    })().catch(() => {})); // the boxes work without the map
     return () => {
       dead = true;
+      stop();
       map.current?.remove();
       map.current = null;
     };

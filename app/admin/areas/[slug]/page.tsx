@@ -20,7 +20,6 @@ export default async function AreaPage({ params }: { params: Promise<{ slug: str
   const confirmed = area.boundary_status === "confirmed";
   return (
     <>
-      <p className="small"><Link href="/admin/areas">Areas</Link></p>
       <div className="admin-head">
         <h1>{area.name} <span className={area.published ? "tag tag-ok" : "tag"}>{area.published ? "Public" : "Not public"}</span></h1>
         <SaveButton url={url} method="PATCH" body={{ published: !area.published }} label={area.published ? "Unpublish" : "Publish"} quiet={area.published}

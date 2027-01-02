@@ -127,7 +127,7 @@ Open the test site address with `/desk` at the end.
 
 | # | What to do | What you should see | Pass / Fail |
 |---|---|---|---|
-| 7.1 | Sign in to Cloudflare as `sales` and open `/desk`. | "Sales desk", a count of leads, "Updates every 15 seconds" and "Signed in as" your name. | |
+| 7.1 | Sign in to Cloudflare as `sales` and open `/desk`. | "Sales desk", a count of leads and "Updates every 15 seconds". Press your name at the top right: "Signed in as" your name, and "Sign out". | |
 | 7.2 | Find the lead you made in section 6. | Number partly hidden, a score, the tag "Call back", "Can contact". | |
 | 7.3 | Press the lead. | "Why this score", and "What they did, newest first". | |
 | 7.4 | Press "Show the number". | The full number, with "Call" and "WhatsApp" buttons. The "Call back" tag goes within 15 seconds: opening the number counts as answering. | |
@@ -175,7 +175,7 @@ the admins after 30 working minutes (10:00 to 19:00 India time) cannot be tested
 | # | What to do | What you should see | Pass / Fail |
 |---|---|---|---|
 | 7.16 | Open `/desk`. | "Your role does not allow this." | |
-| 7.17 | Open `/admin`. | The admin panel, without "Staff", "Activity" or "Sales desk" in its menu. | |
+| 7.17 | Open `/admin`. | The dashboard, with a menu down the side that has no "Staff", "Activity" or "Sales desk". | |
 
 If some leads carry a "Sample lead" or "Sample" tag, they are invented and have no number to show.
 
@@ -187,16 +187,19 @@ Open `/admin`. Use the `data` sign-in unless a step says `admin`.
 
 | # | What to do | What you should see | Pass / Fail |
 |---|---|---|---|
-| 8.1 | Under "Projects", press "Add a project". Type Name `Test Towers`, "Developer, as buyers know it" `Test Developer`, choose Area "Panvel". Press "Add project". | The edit page. Tags "Not public" and "Held", and a box "Before this can be published" listing what is missing, each with a link to the place to fix it. | |
+| 8.1 | Under "Projects", press "Add a project". Type Name `Test Towers`, "Developer, as buyers know it" `Test Developer`, choose Area "Panvel". Press "Add project". | The edit page. Tags "Not public" and "Held", and a box "Before this can be published" listing what is missing, each with a link to the tab where it is fixed. | |
 | 8.2 | Press "Publish". | "This project cannot be published yet.", with the reasons. | |
 | 8.3 | Search the public site for `Test Towers`. Then open `/projects/test-towers-panvel`. | Not in the list. The address shows "That page does not exist". | |
-| 8.28 | On the same project, under "Tier and address", choose "Full: prices and cost sheet" and press "Change tier". | The box now also asks for the cost sheet: for example "The cost sheet is not complete: enter floors." and "There are no flats: enter at least one, with its carpet area and price." | |
-| 8.4 | Open Karnala Heights in the admin. Under "Record a price change", type a higher "New rate, rupees per sq ft of carpet", a "Source", and higher flat prices. Press "Record price". | "Price recorded." Open "Price history": the new row is there. | |
+| 8.28 | On the same project, in the "Overview" tab under "Tier", choose "Full: prices and cost sheet" and press "Change tier". | The box now also asks for the cost sheet: for example "The cost sheet is not complete: enter floors." and "There are no flats: enter at least one, with its carpet area and price." | |
+| 8.4 | Open Karnala Heights in the admin, then the tab "Flats and prices". Under "Record a price change", type a higher "New rate, rupees per sq ft of carpet", a "Source", and higher flat prices. Press "Record price". | "Price recorded." Open "Price history": the new row is there. | |
 | 8.5 | Press "See the public page". | The new rate and prices, and a new point on the chart. | |
-| 8.6 | Back on the admin page, press "Checked today, no change". | "Marked as checked today." | |
-| 8.7 | Under "Facts", change "Homes" and press "Save facts". | "Saved." The public page shows the new figure. | |
-| 8.8 | Under "Flats", press "Add a flat", fill in BHK, "Carpet, sq ft" and "Price, rupees", and press "Save flats". | "Saved." The flat shows on the public page under "Choose a flat". | |
+| 8.6 | Back on the same tab of the admin page, press "Checked today, no change". | "Marked as checked today." | |
+| 8.7 | In the tab "Facts", change "Homes" and press "Save facts". | "Saved." The public page shows the new figure. | |
+| 8.8 | In the tab "Flats and prices", under "Flats", press "Add a flat", fill in BHK, "Carpet, sq ft" and "Price, rupees", and press "Save flats". | "Saved." The flat shows on the public page under "Choose a flat". | |
 | 8.29 | Press "Unpublish" and confirm. Open the public page. Then press "Publish". | First "That page does not exist". After "Publish" the page is back. | |
+| 8.34 | Open "Projects". Choose an area under "Area", then press a heading such as "Last checked". | The list narrows and is put in order. "Area: ..." shows above the list, with a cross to take it off. The line under the list says, for example, "1 to 50 of 120". | |
+| 8.35 | Tick three projects, one of them not complete (such as Test Towers). Press "Publish" in the bar at the foot of the screen, and confirm. | The complete ones are published. A box says which one was left as it was, and why, and it stays ticked. Press "Clear". | |
+| 8.36 | Tick the box at the top of the list, then press "Choose all ... that match". Press "Export CSV". | A file with every project that matches, and what blocks each one. | |
 
 ### Spreadsheet
 
@@ -211,7 +214,7 @@ Open `/admin`. Use the `data` sign-in unless a step says `admin`.
 
 | # | What to do | What you should see | Pass / Fail |
 |---|---|---|---|
-| 8.13 | On Karnala Heights, under "Pictures" and "Add a picture", choose your own JPEG in "File", fill in "What it shows", leave the three permission boxes empty, press "Upload". | "Uploaded." The picture is marked "Hidden: no permission on file". It is not on the public page. | |
+| 8.13 | On Karnala Heights, in the tab "Pictures" under "Add a picture", choose your own JPEG in "File", fill in "What it shows", leave the three permission boxes empty, press "Upload". | "Uploaded." The picture is marked "Hidden: no permission on file". It is not on the public page. | |
 | 8.14 | Press "Edit" under it, fill "Permission given by", "Date of the permission" and "Reference", press "Save picture". | "Can be shown". The public page has a "Pictures" section with it. | |
 | 8.15 | Press "Edit", tick "Permission has been withdrawn. Hide this picture." and press "Save picture". | "Hidden: no permission on file". The picture leaves the public page. | |
 | 8.30 | Press "Edit", then "Delete picture", and confirm. | The picture is gone. | |
@@ -240,8 +243,8 @@ and a message beside it says why: zoom in and draw it again.
 | 8.16 | Open "Areas", then "Kharghar". If an outline is already drawn, press "Clear". Zoom in, then click the map to add at least four points around the dots of the area. | "... of at least 4 points." while you start, then "About ... sq km." and "... imported positions inside." | |
 | 8.17 | Press "Undo", then add the point again. Press "Save and confirm". | "Saved and confirmed." and "... positions in Kharghar are now trusted." (0 if there was no import). | |
 | 8.18 | Open "Areas", press "Add an area", give a "Name", click the map for its centre, press "Add area". | The new area opens, marked "Not public", with "No outline yet." | |
-| 8.19 | Open Karnala Heights (Panvel, which you have not outlined). Under "Position", drag the pin a little, tick "Position checked...", press "Save position". | "Saved." and "Checked by" your email and the time. The project stays in Panvel. | |
-| 8.33 | After 8.17, open a public project in Kharghar. Under "Position", drag the pin far outside the outline, tick "Position checked...", press "Save position". Do not confirm. | "This pin is outside the outline of Kharghar. Move the pin, or change the area first." A note that a project with no area is not shown to the public, and a button "Save anyway and move it to ...". Nothing is saved. | |
+| 8.19 | Open Karnala Heights (Panvel, which you have not outlined). In the tab "Position", drag the pin a little, tick "Position checked...", press "Save position". | "Saved." and "Checked by" your email and the time. The project stays in Panvel. | |
+| 8.33 | After 8.17, open a public project in Kharghar. In the tab "Position", drag the pin far outside the outline, tick "Position checked...", press "Save position". Do not confirm. | "This pin is outside the outline of Kharghar. Move the pin, or change the area first." A note that a project with no area is not shown to the public, and a button "Save anyway and move it to ...". Nothing is saved. | |
 | 8.20 | Open "Position review". Look at "Not trusted", "Trusted, to accept", "Accepted" and "Rejected". | Each shows a count. Projects have a reason and a map. A tab with nothing says "Nothing here." | |
 | 8.22 | If "Ready to accept together" is shown (after 8.24 and 8.17): open "... trusted positions in Kharghar", check some pins, press "Accept ... trusted positions in Kharghar" and confirm. | They move to "Accepted". | |
 | 8.21 | After the import: under "Not trusted", choose a project and press "Accept this position" (click the map first if it has no pin). Choose another with a pin and press "Reject the pin". | "Accepted." and "Rejected." The counts change. | |
@@ -253,6 +256,7 @@ and a message beside it says why: zoom in and draw it again.
 | 8.26 | Open "Staff". Under "Add a person", fill in "Name", "Work email" (a test one) and "Role", press "Add". Then press "Switch off" for them and confirm. | "Added." and "On", then "Off". | |
 | 8.32 | Change another person's "Role" and press "Change". (You cannot change your own.) | "Saved." When that person reloads, they see only what the new role allows. | |
 | 8.27 | Open "Activity". | Your changes and number views, with who and when. No full phone number. | |
+| 8.37 | Under "From" and "To", choose today and press "Apply". | Only what was done today. | |
 
 ## 9. Privacy
 

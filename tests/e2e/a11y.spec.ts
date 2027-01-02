@@ -117,7 +117,7 @@ for (const [size, viewport] of Object.entries(SIZES)) {
     });
 
     test("admin pages", async ({ page }, info) => {
-      for (const path of ["/admin/projects", "/admin/projects/karnala-heights-panvel", "/admin/areas/kharghar", "/admin/spreadsheet", "/admin/imports", "/admin/review", "/admin/staff", "/admin/activity"]) {
+      for (const path of ["/admin", "/admin/projects", "/admin/projects/karnala-heights-panvel", "/admin/projects/karnala-heights-panvel#prices", "/admin/areas", "/admin/areas/kharghar", "/admin/spreadsheet", "/admin/imports", "/admin/review", "/admin/staff", "/admin/activity"]) {
         await page.goto(info.project.metadata.dev + path);
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         expect.soft(await violations(page), path).toEqual([]);

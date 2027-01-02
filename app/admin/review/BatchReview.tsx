@@ -59,7 +59,7 @@ export function BatchReview({ batch }: { batch: Batch }) {
         ))}
       </ul>
       <div className="review-one">
-        <h2>{name}</h2>
+        <h3>{name}</h3>
         <p>
           {sample.length < total ? `${sample.length} of the ${n} trusted positions, picked at random.` : `All ${n} trusted positions.`} Choose
           one to see where its pin is. If several are wrong, do not accept: the outline or the register&apos;s pins need a closer look.

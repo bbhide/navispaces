@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { StaffSignIn, StaffSignOut } from "@/components/StaffSignIn";
+import { StaffDoor } from "@/components/StaffSignIn";
 import { checkStaff, usesAccess } from "@/lib/staff";
-import { AdminNav } from "./_ui/AdminNav";
+import { StaffShell } from "./_ui/StaffShell";
 import "../desk/desk.css";
 import "./admin.css";
 
@@ -10,18 +10,10 @@ export const metadata: Metadata = { title: { default: "Admin", template: "%s | A
 /** The frame round every admin page. Each page checks the sign-in again for itself: a layout is not run on every visit. */
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const check = await checkStaff("data");
-  if (!check.ok)
-    return (
-      <main className="page" data-clarity-mask="true">
-        <h1>Admin</h1>
-        {check.form ? <StaffSignIn /> : <p className="error desk-foot" role="alert">{check.error}</p>}
-        {check.status === 403 && !usesAccess() && <StaffSignOut />}
-      </main>
-    );
-  return (
-    <div className="admin" data-clarity-mask="true">
-      <AdminNav admin={check.staff.role === "admin"} name={check.staff.name} signOut={!usesAccess()} />
-      <main className="admin-main">{children}</main>
-    </div>
-  );
+  if (!check.ok) {
+    // Someone who works on the sales desk may have followed the wrong link.
+    const desk = check.status === 403 && (await checkStaff("sales")).ok;
+    return <StaffDoor title="Admin" form={check.form} error={check.error} signOut={check.status === 403 && !usesAccess()} other={desk ? { href: "/desk", name: "Go to the sales desk" } : undefined} />;
+  }
+  return <StaffShell name={check.staff.name} role={check.staff.role} signOut={!usesAccess()}>{children}</StaffShell>;
 }

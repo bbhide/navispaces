@@ -5,10 +5,9 @@
 .review-list button:hover { background: var(--wash); }
 .review-list button[aria-current="true"] { background: #fdf6d8; box-shadow: inset 4px 0 0 var(--ink); }
 .review-list span { display: block; }
-.review-one h2 { font-size: 1.5rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
+.review-one h2, .review-one h3 { font-size: 1.5rem; margin-bottom: 0.5rem; overflow-wrap: anywhere; }
 .review-one p { margin: 0 0 0.6rem; }
 .review .admin-map { height: 440px; margin-top: 0.8rem; }
-.admin-jump a[aria-current="page"] { color: var(--ink); font-weight: 700; text-decoration: none; }
 .review-none { margin-top: 1.5rem; }
 @media (max-width: 860px) {
   .review { grid-template-columns: minmax(0, 1fr); }

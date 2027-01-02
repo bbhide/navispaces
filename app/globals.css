@@ -463,10 +463,9 @@ body:has(.furnished) .tray { display: none; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; align-items: start; }
 
 /* Sales desk */
-.desk { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; min-height: calc(100dvh - var(--head-h) - 30px); }
+.desk { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; min-height: calc(100dvh - var(--head-h)); }
 .desk-list { border-right: 1px solid var(--line); background: var(--surface); }
 .desk-top { padding: 1rem; border-bottom: 2px solid var(--ink); }
-.desk-top h1 { font-size: 1.9rem; }
 .desk-top p { margin: 0.35rem 0 0; font-size: 0.9rem; color: var(--slate); }
 .live { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--teal-deep); font-weight: 600; }
 .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--teal); display: block; }

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import Activity from "@/app/admin/activity/page";
 import Area from "@/app/admin/areas/[slug]/page";
 import Areas from "@/app/admin/areas/page";
+import Imports from "@/app/admin/imports/page";
 import Layout from "@/app/admin/layout";
+import Dashboard from "@/app/admin/page";
 import Project from "@/app/admin/projects/[slug]/page";
 import NewProject from "@/app/admin/projects/new/page";
 import Projects from "@/app/admin/projects/page";
@@ -33,16 +35,18 @@ const search = (o: Record<string, string> = {}) => ({ searchParams: Promise.reso
 const at = (s: string) => ({ params: Promise.resolve({ slug: s }) });
 
 const PAGES: [string, () => Promise<ReactNode>, RegExp][] = [
+  ["dashboard", () => Dashboard(), /Ready to publish/],
   ["projects", () => Projects(search()), /Karnala Heights/],
   ["search", () => Projects(search({ search: "zzz" })), /No projects match/],
   ["new", () => NewProject(), /Add project/],
   ["project", () => Project(at("karnala-heights-panvel")), /Record a price change/],
-  ["areas", () => Areas(), /Kharghar/],
+  ["areas", () => Areas(search()), /Kharghar/],
   ["area", () => Area(at("panvel")), /Boundary/],
   ["sheet", () => Sheet(), /rate_per_sqft/],
+  ["imports", () => Imports(), /Projects by area and tier/],
 ];
 const ADMIN_ONLY: typeof PAGES = [
-  ["staff", () => Staff(), /Add a person/],
+  ["staff", () => Staff(search()), /Add a person/],
   ["activity", () => Activity(search()), /Mandate ended/],
 ];
 
@@ -69,9 +73,9 @@ test("the project page lists what is missing, each with a link to where it is pu
   await q("update project_staff set floor_rise_from = null, parking = null, last_checked = null");
   const full = await page();
   expect(full).toContain("Before this can be published");
-  for (const [text, href, name] of [["first floor with a rise", "#facts", "Facts"], ["enter parking", "#facts", "Facts"], ["There are no flats", "#flats", "Flats"], ["position on the map", "#position", "Position"], ["last checked is missing", "#price", "Price"]])
+  for (const [text, href, name] of [["first floor with a rise", "#prices", "Flats and prices"], ["enter parking", "#prices", "Flats and prices"], ["There are no flats", "#prices", "Flats and prices"], ["position on the map", "#position", "Position"], ["last checked is missing", "#prices", "Flats and prices"]])
     expect(full, text).toMatch(new RegExp(`<li>[^<]*${text}[^<]*<a href="${href}">${name}</a></li>`));
-  // Every link leads to a section that is there.
+  // Every link leads to a tab that is there.
   for (const [, id] of full.matchAll(/href="#([a-z]+)"/g)) expect(full).toContain(`id="${id}"`);
 
   await q("update projects set tier = 'register'");
@@ -79,4 +83,14 @@ test("the project page lists what is missing, each with a link to where it is pu
   const register = await page();
   expect(register).toMatch(/last checked is missing\. <a href="\/admin\/imports">Imports<\/a>/);
   expect(register).not.toContain("There are no flats");
+});
+
+test("the staff list can be searched and narrowed by role", async () => {
+  await signIn("data");
+  await signIn("admin");
+  const page = (o: Record<string, string>) => html(() => Staff(search(o)));
+  expect(await page({ search: "DATA@" })).toContain("data@example.com");
+  expect(await page({ search: "DATA@" })).not.toContain("admin@example.com</div>");
+  expect(await page({ role: "admin" })).not.toContain("data@example.com");
+  expect(await page({ role: "sales" })).toContain("Nobody matches");
 });

@@ -10,8 +10,7 @@ export default async function SpreadsheetPage() {
   if (refused) return refused;
   return (
     <>
-      <h1>Spreadsheet</h1>
-      <p className="desk-foot">Add or change many projects at once. You see what would change before anything is saved.</p>
+      <p>Add or change many projects at once. You see what would change before anything is saved.</p>
       <SheetForm />
       <section>
         <h2>How to fill it in</h2>
