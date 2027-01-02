@@ -4,7 +4,7 @@ import { q, tx, type Query } from "./db";
 import { mayLoadSample } from "./embedded";
 import { km } from "./geo";
 import { cached, clearCached } from "./nodes";
-import { promotersOf, publishCheck, type Reason } from "./publish";
+import { mayShow, promotersOf, publishCheck, type Reason } from "./publish";
 import type { Card, Config, Media, NearPlace, Phase, Place, Project, Status, Tier } from "./types";
 
 /**
@@ -57,6 +57,7 @@ export interface StaffFields extends SharedFields {
   maintenance_per_sqft: number | null;
   amenities: string[];
   description: string | null;
+  website: string | null;
   tour3d: boolean;
   price_source: string | null;
   last_checked: string | null;
@@ -128,6 +129,7 @@ const SELECT = `
     (select coalesce(jsonb_agg(jsonb_build_object('quarter', g.quarter, 'rate', g.rate, 'sales', g.sales) order by g.quarter), '[]')
       from registered_prices g where g.project_id = p.id) as paid,
     (select coalesce(jsonb_agg(jsonb_build_object('id', f.id, 'kind', f.kind, 'url', f.url, 'alt', f.alt, 'permission', f.permission,
+        'credit', f.credit, 'source_url', f.source_url, 'withdrawn', f.withdrawn,
         'width', f.width, 'height', f.height) order by f.sort, f.id), '[]') from media f where f.project_id = p.id) as media
   from projects p
   left join nodes n on n.slug = p.node
@@ -196,6 +198,7 @@ function merge(row: Row): AdminProject {
     maintenancePerSqft: s?.maintenance_per_sqft ?? null,
     amenities: s?.amenities ?? [],
     description: s?.description ?? null,
+    website: s?.website ?? null,
     reraNo: phases[0]?.reraNo ?? "",
     phases,
     priceHistory: full ? row.points : [],
@@ -219,11 +222,11 @@ function merge(row: Row): AdminProject {
   };
 }
 
-/** Only what the public may see. Pictures without a recorded permission stay out. */
+/** Only what the public may see. Pictures that may not be shown stay out. */
 function toPublic(a: AdminProject): Project {
   const { heldReason, positionChecked, published, isPublic, reasons, daysUnchecked, register, staff, ...p } = a;
   void [heldReason, positionChecked, published, isPublic, reasons, daysUnchecked, register, staff];
-  return { ...p, lat: p.lat!, lon: p.lon!, media: p.media.filter((m) => m.permission?.trim()) };
+  return { ...p, lat: p.lat!, lon: p.lon!, media: p.media.filter(mayShow) };
 }
 
 /**

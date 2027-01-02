@@ -1,3 +1,4 @@
+import { mayShow } from "@/lib/publish";
 import type { Media } from "@/lib/types";
 import { SaveButton, SaveForm } from "./SaveForm";
 
@@ -23,18 +24,22 @@ export function Pictures({ url, media }: { url: string; media: Media[] }) {
               {/* eslint-disable-next-line @next/next/no-img-element -- a staff preview behind sign-in, which the image optimiser cannot fetch */}
               {(m.kind !== "video" && m.kind !== "brochure") && <img src={m.url.startsWith("/media/") ? `/api/admin/media/${m.id}/file` : m.url} alt={m.alt} loading="lazy" />}
               <p className="small">
-                <span className={m.permission?.trim() ? "tag tag-ok" : "tag tag-stop"}>{m.permission?.trim() ? "Can be shown" : "Hidden: no permission on file"}</span>{" "}
+                <span className={mayShow(m) ? "tag tag-ok" : "tag tag-stop"}>
+                  {mayShow(m) ? "Can be shown" : m.withdrawn ? "Hidden: withdrawn" : "Hidden: no permission on file"}
+                </span>{" "}
                 {KIND[m.kind]}{m.width && m.height ? `, ${m.width} × ${m.height}` : ""}<br />{m.permission}
+                {m.credit && <><br />Credit: {m.credit}</>}
+                {m.source_url && <><br /><a href={m.source_url} rel="noopener noreferrer" target="_blank">Where it came from</a></>}
               </p>
               <details>
                 <summary>Edit</summary>
-                <SaveForm url={`/api/admin/media/${m.id}`} method="PATCH" label="Save picture" version={`${m.alt} ${m.permission}`}>
+                <SaveForm url={`/api/admin/media/${m.id}`} method="PATCH" label="Save picture" version={`${m.alt} ${m.permission} ${m.withdrawn}`}>
                   <div className="admin-grid">
                     <label className="field">What it shows<input type="text" name="alt" defaultValue={m.alt} required maxLength={200} /></label>
                     <Permission />
                   </div>
                   <p className="small muted">Leave the three permission boxes empty to keep what is on file.</p>
-                  {m.permission && <label className="admin-tick"><input type="checkbox" name="withdraw" /><span>Permission has been withdrawn. Hide this picture.</span></label>}
+                  {mayShow(m) && <label className="admin-tick"><input type="checkbox" name="withdraw" /><span>Permission has been withdrawn. Hide this picture.</span></label>}
                 </SaveForm>
                 <div className="desk-foot"><SaveButton url={`/api/admin/media/${m.id}`} method="DELETE" label="Delete picture" quiet ask="Delete this picture? This cannot be undone." /></div>
               </details>

@@ -6,6 +6,7 @@ import { freshness } from "@/lib/import/freshness";
 import { tierCounts } from "@/lib/import/review";
 import { HIDE_AFTER_DAYS } from "@/lib/publish";
 import { checkStaff } from "@/lib/staff";
+import { Enrichment } from "./Enrichment";
 import { ImportButtons } from "./ImportButtons";
 
 export const metadata: Metadata = { title: "Imports" };
@@ -38,6 +39,8 @@ export default async function ImportsPage() {
       </p>
       <ImportButtons ready={Boolean(process.env.RERA_EXTRACT_DIR)} running={runs.some((r) => r.status === "running")}
         fallTo={check.staff.role === "admin" && runs[0]?.refused_reason?.includes("--accept-fall") ? runs[0].registrations : null} />
+
+      <Enrichment />
 
       {fresh.extractAt && (
         <section>

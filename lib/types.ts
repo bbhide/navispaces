@@ -50,6 +50,11 @@ export interface Media {
   url: string;
   alt: string;
   permission: string | null;
+  /** Whose picture it is, and the page it was taken from. Both are set on pictures from a developer's own site. */
+  credit: string | null;
+  source_url: string | null;
+  /** Taken down: hidden whatever else is on file. */
+  withdrawn: boolean;
   width: number | null;
   height: number | null;
 }
@@ -81,6 +86,8 @@ export interface Project {
   maintenancePerSqft: number | null;
   amenities: string[];
   description: string | null;
+  /** The developer's own page for the project, https only. */
+  website: string | null;
   /** The first phase's number. A project with several lists them in `phases`. */
   reraNo: string;
   phases: Phase[];

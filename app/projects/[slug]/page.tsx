@@ -120,6 +120,9 @@ export default async function ProjectPage({ params }: Params) {
               MahaRERA {registrations.length > 1 ? "registrations" : "registration"}{" "}
               <a href="#rera">{filed?.reraNo}{registrations.length > 1 && ` and ${registrations.length - 1} more`}</a>
             </p>
+            {p.website?.startsWith("https://") && (
+              <p className="small" style={{ margin: "0.3rem 0 0" }}><a href={p.website} rel="nofollow noopener">Developer&rsquo;s website</a></p>
+            )}
             {p.tier === "register" && !p.sample && (
               <p className="small" style={{ margin: "0.3rem 0 0" }}>
                 {filed?.qrUrl?.startsWith("https://") && <><a href={filed.qrUrl} rel="noopener">MahaRERA record</a>{" "}</>}
